@@ -26,6 +26,8 @@ let currentView = isLaptop ? "week" : "list"; // "list", "week" or "month"
 let focusDate = pickStartDate(); // which day, week or month to show
 let scrollListToFocus = true;    // list view: jump to focusDate on the next render
 let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
+let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
+let shiftIdBeingEdited = null;   // which shift the Edit panel is open for
 
 
 // ===== Date helpers =====
@@ -99,6 +101,10 @@ function shiftsOn(dateText) {
   return sortByDateAndTime(shifts.filter((s) => s.date === dateText));
 }
 
+function isManager() {
+  return currentUser === "Manager";
+}
+
 function needsCover(shift) {
   return shift.status === "offered" || shift.status === "open";
 }
@@ -170,6 +176,9 @@ function shiftCard(shift, showClaim) {
   }
   if (shift.status === "pending" && currentUser === "Manager") {
     addButton(actions, "Approve", () => handleApproveClick(shift.id), true);
+  }
+  if (isManager()) {
+    addButton(actions, "Edit", () => openEditShiftForm(shift.id), false);
   }
 
   if (actions.children.length === 0) {
@@ -287,6 +296,16 @@ function renderWeek() {
     heading.textContent = formatDay(date);
     column.appendChild(heading);
 
+    if (isManager()) {
+      const addButtonForDay = document.createElement("button");
+      addButtonForDay.type = "button";
+      addButtonForDay.className = "add-day-btn";
+      addButtonForDay.textContent = "+ Add";
+      addButtonForDay.setAttribute("aria-label", `Add a shift on ${formatDay(date)}`);
+      addButtonForDay.addEventListener("click", () => openAddShiftForm(dateText));
+      column.appendChild(addButtonForDay);
+    }
+
     const dayShifts = shiftsOn(dateText);
     if (dayShifts.length === 0) {
       column.insertAdjacentHTML("beforeend", `<p class="empty">No shifts</p>`);
@@ -322,7 +341,7 @@ function renderMonth() {
 }
 
 // One day in the month grid. Phones see colored dots; laptops see short chips.
-// Tapping a day opens List view at that day.
+// Tapping a day opens List view at that day, or, for the manager, the Add shift panel.
 function monthDayCell(date, month) {
   const dateText = toDateText(date);
   const dayShifts = shiftsOn(dateText);
@@ -354,6 +373,10 @@ function monthDayCell(date, month) {
   `;
 
   cell.addEventListener("click", () => {
+    if (isManager()) {
+      openAddShiftForm(dateText);
+      return;
+    }
     focusDate = date;
     currentView = "list";
     scrollListToFocus = true;
@@ -390,6 +413,7 @@ function render() {
     button.setAttribute("aria-pressed", button.dataset.view === currentView);
   }
   document.getElementById("date-nav").hidden = currentView === "list";
+  document.getElementById("add-shift-btn").hidden = !isManager();
 
   if (currentView === "list") {
     renderList();
@@ -480,6 +504,126 @@ function hideDropError() {
 }
 
 
+// ===== Add / Edit shift panel (manager only) =====
+
+// Role choices come from the roles list (the manager's Settings), never typed here.
+function fillRoleOptions(selectedRole) {
+  const select = document.getElementById("shift-role");
+  select.innerHTML = "";
+  for (const role of roles) {
+    // new Option(text, value) makes an <option>.
+    select.append(new Option(role, role));
+  }
+  select.value = selectedRole;
+}
+
+// Only employees with the chosen role can be picked. If the person picked before
+// doesn't have this role, the choice goes back to "Nobody yet".
+function fillEmployeeOptions(role, selectedName) {
+  const select = document.getElementById("shift-employee");
+  select.innerHTML = "";
+  select.append(new Option("Nobody yet", ""));
+  for (const person of employees.filter((e) => e.role === role)) {
+    select.append(new Option(person.name, person.name));
+  }
+  const stillMatches = employees.some((e) => e.name === selectedName && e.role === role);
+  select.value = stillMatches ? selectedName : "";
+}
+
+// Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
+function openAddShiftForm(dateText) {
+  shiftFormMode = "add";
+  shiftIdBeingEdited = null;
+  document.getElementById("shift-form").reset();
+  document.getElementById("shift-title").textContent = "Add shift";
+  document.getElementById("shift-submit").textContent = "Add shift";
+  document.getElementById("shift-people-field").hidden = false;
+  document.getElementById("shift-date").value = dateText;
+  fillRoleOptions(roles[0]);
+  fillEmployeeOptions(roles[0], null);
+  hideShiftFormError();
+  document.getElementById("shift-dialog").showModal();
+}
+
+// Opens the panel in "edit" mode, filled in from the shift.
+function openEditShiftForm(shiftId) {
+  const shift = findShift(shiftId);
+  shiftFormMode = "edit";
+  shiftIdBeingEdited = shiftId;
+  document.getElementById("shift-form").reset();
+  document.getElementById("shift-title").textContent = "Edit shift";
+  document.getElementById("shift-submit").textContent = "Save changes";
+  // One shift holds one person, so "People needed" only makes sense when adding.
+  document.getElementById("shift-people-field").hidden = true;
+  document.getElementById("shift-date").value = shift.date;
+  document.getElementById("shift-start").value = shift.start;
+  document.getElementById("shift-end").value = shift.end;
+  fillRoleOptions(shift.role);
+  fillEmployeeOptions(shift.role, shift.assignedTo);
+  hideShiftFormError();
+  document.getElementById("shift-dialog").showModal();
+}
+
+function closeShiftForm() {
+  document.getElementById("shift-dialog").close();
+}
+
+// Everything typed into the panel, as one object:
+// { date, start, end, role, peopleNeeded, assignedTo }
+function readShiftForm() {
+  return {
+    date: document.getElementById("shift-date").value,
+    start: document.getElementById("shift-start").value,
+    end: document.getElementById("shift-end").value,
+    role: document.getElementById("shift-role").value,
+    peopleNeeded: Number(document.getElementById("shift-people").value), // "3" → 3
+    // "" (Nobody yet) becomes null; `||` picks the right side when the left is empty.
+    assignedTo: document.getElementById("shift-employee").value || null,
+  };
+}
+
+function showShiftFormError(message) {
+  const error = document.getElementById("shift-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function hideShiftFormError() {
+  document.getElementById("shift-error").hidden = true;
+}
+
+// Runs when the panel's main button is pressed.
+// Edit is done here; Add goes to your handleAddShiftSubmit (bottom of file).
+function handleShiftFormSubmit(event) {
+  event.preventDefault(); // stop the page from reloading
+  if (shiftFormMode === "add") {
+    handleAddShiftSubmit();
+    return;
+  }
+  try {
+    editShift(findShift(shiftIdBeingEdited), readShiftForm(), employees, roles);
+    closeShiftForm();
+    render();
+  } catch (error) {
+    showShiftFormError(error.message);
+  }
+}
+
+
+// ===== Shared by all the panels =====
+
+// Tapping the dimmed area outside a panel closes it.
+// The panel's padding is on its <form>, so a click whose target is the <dialog>
+// itself can only be a click outside the panel.
+function closeOnBackdropClick(dialog, closePanel) {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      closePanel();
+    }
+  });
+}
+
+
 // ===== Set up the controls once when the page loads =====
 
 function setUp() {
@@ -526,14 +670,24 @@ function setUp() {
   document.getElementById("drop-keep").addEventListener("click", closeDropPanel);
   // "submit" fires when "Drop shift" is pressed. handleDropSubmit is yours (bottom of file).
   document.getElementById("drop-form").addEventListener("submit", handleDropSubmit);
-  // Tapping the dimmed area outside the panel closes it, like "Keep my shift".
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) {
-      closeDropPanel();
-    }
-  });
+  closeOnBackdropClick(dialog, closeDropPanel);
   dialog.addEventListener("close", () => {
     shiftIdBeingDropped = null;
+  });
+
+  // Add / Edit shift panel
+  const shiftDialog = document.getElementById("shift-dialog");
+  document.getElementById("add-shift-btn").addEventListener("click", () => openAddShiftForm(toDateText(focusDate)));
+  document.getElementById("shift-role").addEventListener("change", (event) => {
+    const picked = document.getElementById("shift-employee").value;
+    fillEmployeeOptions(event.target.value, picked);
+  });
+  document.getElementById("shift-form").addEventListener("input", hideShiftFormError);
+  document.getElementById("shift-cancel").addEventListener("click", closeShiftForm);
+  document.getElementById("shift-form").addEventListener("submit", handleShiftFormSubmit);
+  closeOnBackdropClick(shiftDialog, closeShiftForm);
+  shiftDialog.addEventListener("close", () => {
+    shiftIdBeingEdited = null;
   });
 }
 
@@ -592,4 +746,20 @@ function handleApproveClick(shiftId) {
   } catch (error) {
     alert(error.message);
   }
+}
+
+// Runs when "Add shift" is pressed in the Add shift panel.
+// (handleShiftFormSubmit calls this; Edit is already handled there.)
+function handleAddShiftSubmit() {
+  // TODO (you), after writing addShift in shifts.js:
+  // 1. const details = readShiftForm();
+  //    It gives { date, start, end, role, peopleNeeded, assignedTo }.
+  // 2. try {
+  //      addShift(shifts, details, employees, roles);
+  //      closeShiftForm();
+  //      render();
+  //    } catch (error) {
+  //      showShiftFormError(error.message);   // shows inside the panel, like the Drop form
+  //    }
+  showShiftFormError("handleAddShiftSubmit isn't written yet");
 }

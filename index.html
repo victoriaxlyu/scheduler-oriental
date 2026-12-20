@@ -41,6 +41,9 @@
           <button type="button" id="today-btn">Today</button>
           <button type="button" id="next-btn">Next ›</button>
         </div>
+
+        <!-- Manager only: app.js shows it when "Viewing as" is Manager. -->
+        <button type="button" id="add-shift-btn" class="btn-primary" hidden>+ Add shift</button>
       </div>
 
       <!-- app.js fills this in with the list, week or month view. -->
@@ -79,6 +82,49 @@
       <div class="sheet-actions">
         <button type="button" id="drop-keep">Keep my shift</button>
         <button type="submit" class="btn-danger">Drop shift</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit shift panel (manager only). Same look as the Drop panel.
+       app.js switches the title, the button text and the "People needed" field
+       between Add and Edit. -->
+  <dialog id="shift-dialog" class="sheet" aria-labelledby="shift-title">
+    <form id="shift-form" novalidate>
+      <h2 id="shift-title">Add shift</h2>
+
+      <div class="field-grid">
+        <div class="field field-wide">
+          <label for="shift-date" class="field-label">Date</label>
+          <input type="date" id="shift-date">
+        </div>
+        <div class="field">
+          <label for="shift-start" class="field-label">Start time</label>
+          <input type="time" id="shift-start">
+        </div>
+        <div class="field">
+          <label for="shift-end" class="field-label">End time</label>
+          <input type="time" id="shift-end">
+        </div>
+        <div class="field">
+          <label for="shift-role" class="field-label">Role</label>
+          <select id="shift-role"></select>
+        </div>
+        <div class="field" id="shift-people-field">
+          <label for="shift-people" class="field-label">People needed</label>
+          <input type="number" id="shift-people" min="1" value="1" inputmode="numeric">
+        </div>
+        <div class="field field-wide">
+          <label for="shift-employee" class="field-label">Employee <span class="required">(optional)</span></label>
+          <select id="shift-employee"></select>
+        </div>
+      </div>
+
+      <p id="shift-error" class="form-error" role="alert" hidden></p>
+
+      <div class="sheet-actions">
+        <button type="button" id="shift-cancel">Cancel</button>
+        <button type="submit" id="shift-submit" class="btn-primary">Add shift</button>
       </div>
     </form>
   </dialog>

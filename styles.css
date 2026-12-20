@@ -481,13 +481,19 @@ main {
   max-width: 100%;
   max-height: 90vh;
   margin: auto 0 0;
-  padding: 20px 16px;
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  padding: 0; /* the padding goes on the form inside, see .sheet > form */
   border: none;
   border-radius: 16px 16px 0 0;
   background: var(--card);
   color: var(--text);
   overflow-y: auto;
+}
+
+/* Padding lives on the form, not the dialog, so that a tap on the dialog itself
+   can only mean a tap on the dimmed area outside the panel (which closes it). */
+.sheet > form {
+  padding: 20px 16px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 
 /* ::backdrop is the dimmed layer behind an open dialog. */
@@ -594,9 +600,13 @@ main {
   .sheet {
     width: 440px;
     margin: auto; /* centered */
-    padding: 24px;
     border-radius: 14px;
   }
+
+  .sheet > form {
+    padding: 24px;
+  }
+
 }
 
 /* ===== Drop details (manager only) ===== */
@@ -629,4 +639,57 @@ main {
 .drop-reason {
   margin-top: 4px;
   overflow-wrap: anywhere; /* long words wrap instead of stretching the card */
+}
+
+/* ===== Add / Edit shift form ===== */
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr; /* stacked on phone; two columns on laptop (see the @media block) */
+  gap: 12px;
+}
+
+.sheet input[type="date"],
+.sheet input[type="time"],
+.sheet input[type="number"],
+.sheet select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; /* 16px or more stops iPhone from zooming in */
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Manager's "+ Add" under each day in Week view */
+.add-day-btn {
+  width: 100%;
+  margin-bottom: 8px;
+  border-style: dashed;
+  color: var(--muted);
+  background: transparent;
+}
+
+#add-shift-btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+@media (min-width: 768px) {
+  #add-shift-btn {
+    width: auto;
+    margin-top: 0;
+  }
+
+  /* Shift form: two columns, with date and employee across both. */
+  .field-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .field-wide {
+    grid-column: 1 / -1;
+  }
 }
