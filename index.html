@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- width=device-width makes phones use their real width instead of zooming out.
+       viewport-fit=cover lets the page reach under the iPhone notch and home bar
+       (styles.css adds padding so nothing important is hidden there). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Oriental Cafe Scheduler</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top-bar">
+    <h1>Oriental Cafe</h1>
+    <label class="user-picker">
+      Viewing as
+      <select id="user-select"></select>
+    </label>
+  </header>
+
+  <!-- Tabs: at the bottom on iPhone, across the top on laptop (see styles.css). -->
+  <nav class="tabs" aria-label="Main">
+    <button type="button" class="tab" data-tab="schedule">Schedule</button>
+    <button type="button" class="tab" data-tab="available">
+      Available Shifts <span id="available-count" class="count"></span>
+    </button>
+  </nav>
+
+  <main>
+    <section id="schedule-tab">
+      <div class="controls">
+        <div class="view-toggle" role="group" aria-label="View">
+          <button type="button" data-view="list">List</button>
+          <button type="button" data-view="week">Week</button>
+          <button type="button" data-view="month">Month</button>
+        </div>
+
+        <div class="date-nav" id="date-nav">
+          <button type="button" id="prev-btn">‹ Prev</button>
+          <span id="range-label"></span>
+          <button type="button" id="today-btn">Today</button>
+          <button type="button" id="next-btn">Next ›</button>
+        </div>
+      </div>
+
+      <!-- app.js fills this in with the list, week or month view. -->
+      <div id="schedule-view"></div>
+    </section>
+
+    <section id="available-tab" hidden>
+      <h2 class="tab-title">Available Shifts</h2>
+      <p class="tab-help">Shifts that need cover, plus claims waiting for approval.</p>
+      <div id="available-list"></div>
+    </section>
+  </main>
+
+  <!-- Order matters: app.js uses things defined in the two files before it. -->
+  <script src="shifts.js"></script>
+  <script src="sample-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

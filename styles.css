@@ -1,0 +1,468 @@
+/* Phone styles come first. The @media block at the bottom changes things for laptops. */
+
+:root {
+  /* Custom properties: named colors reused below with var(--name). */
+  --bg: #f7f5f2;
+  --card: #ffffff;
+  --text: #222222;
+  --muted: #666666;
+  --border: #dddddd;
+  --accent: #a83c25;
+
+  --offered: #8a5a00;      /* amber: needs cover */
+  --offered-bg: #fff4d6;
+  --offered-line: #e0a100;
+  --open: #b42318;         /* red: open, nobody assigned */
+  --open-bg: #fde2e1;
+  --open-line: #d92d20;
+  --pending: #1d4ed8;      /* blue: waiting for approval */
+  --pending-bg: #e0ecff;
+  --pending-line: #3b82f6;
+}
+
+* {
+  box-sizing: border-box; /* width includes padding and border */
+}
+
+/* Make sure anything with the hidden attribute stays hidden. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;        /* Apple's minimum comfortable tap size */
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ===== Header ===== */
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top)); /* room for the iPhone notch */
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.user-picker {
+  font-size: 0.9rem;
+}
+
+.user-picker select {
+  font-size: 16px;          /* 16px or more stops iPhone from zooming in */
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: none;
+}
+
+/* ===== Tabs (bottom bar on phone) ===== */
+.tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom); /* room for the iPhone home bar */
+}
+
+.tab {
+  flex: 1;
+  min-height: 56px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--accent);
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.count:not(:empty) {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--open);
+  color: #ffffff;
+  font-size: 0.8rem;
+}
+
+/* ===== Main area ===== */
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom)); /* space above the bottom tabs */
+}
+
+.tab-title {
+  margin: 16px 0 4px;
+  font-size: 1.2rem;
+}
+
+.tab-help {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* The view toggle and date arrows stay at the top while you scroll. */
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding: 12px 0;
+}
+
+.view-toggle {
+  display: flex;
+}
+
+.view-toggle button {
+  flex: 1;
+  border-radius: 0;
+  margin-left: -1px;
+}
+
+.view-toggle button:first-child {
+  border-radius: 10px 0 0 10px;
+  margin-left: 0;
+}
+
+.view-toggle button:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+.view-toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.date-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.date-nav button {
+  flex: 1;
+}
+
+#range-label {
+  order: -1;          /* on phone the label sits on its own line above the buttons */
+  flex-basis: 100%;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ===== Shift cards ===== */
+.shift-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.shift-card.status-offered {
+  background: var(--offered-bg);
+  border-left-color: var(--offered-line);
+}
+
+.shift-card.status-open {
+  background: var(--open-bg);
+  border-left-color: var(--open-line);
+}
+
+.shift-card.status-pending {
+  background: var(--pending-bg);
+  border-left-color: var(--pending-line);
+}
+
+.shift-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.shift-time {
+  font-weight: 700;
+}
+
+.shift-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.role {
+  text-transform: capitalize; /* "kitchen" shows as "Kitchen" */
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--card);
+}
+
+.badge-offered { color: var(--offered); border: 1px solid var(--offered-line); }
+.badge-open    { color: var(--open);    border: 1px solid var(--open-line); }
+.badge-pending { color: var(--pending); border: 1px solid var(--pending-line); }
+
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.card-actions button {
+  flex: 1;
+}
+
+/* ===== List view (and Available Shifts) ===== */
+.day-group {
+  scroll-margin-top: 80px; /* when jumped to, don't hide under the sticky controls */
+}
+
+.day-group h2 {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+}
+
+.day-group:first-child h2 {
+  margin-top: 4px;
+}
+
+/* ===== Week view: days stacked on phone ===== */
+.week-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.week-day h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.week-day.is-today h3 {
+  color: var(--accent);
+}
+
+/* ===== Month view ===== */
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)); /* 7 equal columns */
+  gap: 3px;
+}
+
+.month-weekday {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding: 4px 0;
+}
+
+.month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 4px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.month-day.other-month {
+  opacity: 0.45;
+}
+
+.day-number {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.month-day.is-today .day-number {
+  color: #ffffff;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9aa3ad;
+}
+
+.dot.status-offered { background: var(--offered-line); }
+.dot.status-open    { background: var(--open-line); }
+.dot.status-pending { background: var(--pending-line); }
+
+.cover-flag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--open);
+}
+
+.chips {
+  display: none; /* chips are for laptop; phones show dots instead */
+}
+
+.chip {
+  display: block;
+  width: 100%;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  background: #eef0f2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis; /* "..." when text doesn't fit */
+}
+
+.chip.status-offered { background: var(--offered-bg); color: var(--offered); font-weight: 600; }
+.chip.status-open    { background: var(--open-bg);    color: var(--open);    font-weight: 600; }
+.chip.status-pending { background: var(--pending-bg); color: var(--pending); font-weight: 600; }
+
+/* ===== Laptop: screens 768px wide or more ===== */
+@media (min-width: 768px) {
+  .tabs {
+    position: static;           /* tabs go back to the top, under the header */
+    justify-content: flex-start;
+    padding: 0 16px;
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    flex: none;
+    min-height: 48px;
+    padding: 0 20px;
+  }
+
+  .tab[aria-selected="true"] {
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  main {
+    padding-bottom: 32px;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .view-toggle {
+    width: 320px;
+  }
+
+  .date-nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    margin-top: 0;
+  }
+
+  .date-nav button {
+    flex: none;
+  }
+
+  #range-label {
+    order: 0;
+    flex-basis: auto;
+    flex: 1;
+  }
+
+  .week-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .week-grid .shift-card {
+    font-size: 0.85rem;
+    padding: 8px;
+  }
+
+  .week-grid .card-actions {
+    flex-direction: column;
+  }
+
+  .month-day {
+    min-height: 110px;
+  }
+
+  .dots,
+  .cover-flag {
+    display: none;
+  }
+
+  .chips {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+  }
+}

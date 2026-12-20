@@ -1,0 +1,98 @@
+# Oriental Cafe Scheduler: Spec
+
+A web app for scheduling cafe staff. It must work well on iPhone and laptop.
+Items marked (assumed) are defaults to confirm with the manager.
+
+## People
+- **Manager**: sets periods, shifts, staff and settings.
+- **Employee**: views all shifts, sets availability, drops, claims and swaps shifts.
+- Each employee has exactly one role (e.g. kitchen, cashier).
+- Role names are not hardcoded. The manager adds, renames and removes them in Settings, and the
+  app reads the list from there.
+
+## Schedule periods
+- Default length is 2 weeks. The manager can change it.
+- A period is a **draft** until the manager publishes it. Employees only see published periods. (assumed)
+- Publishing notifies all employees.
+- The manager sets how many days before a period starts the schedule comes out. The app reminds
+  the manager when it is due; the manager still presses Publish. (assumed: reminder, not automatic)
+- There is no weekly hours limit.
+
+## Shift templates
+- A template has: days of the week, start time, end time, role, number of people needed.
+- The manager can apply one template to several days at once (e.g. Mon-Fri 10:30-3:30).
+- Weekends can have different times.
+- Times and number of people needed can be changed for each period.
+- A new period is filled from the templates. The manager can then add, edit or remove single shifts.
+
+## Shift rules
+Statuses: `scheduled`, `offered`, `open`, `pending`
+
+- **Drop, not an emergency**: a reason is required. Status becomes `offered`. The original employee
+  stays responsible for finding a cover until one is confirmed. There is no cutoff: a shift can be
+  dropped at any time before it starts. If nobody covers it, the original employee must work it.
+- **Drop, sick or emergency**: status becomes `open`, nobody is assigned, and the manager is
+  notified right away. Do not ask for medical details. The employee is asked to help find a cover,
+  but the shift stays `open`, so anyone with the matching role can claim it.
+- **Every drop records who dropped it** (`droppedBy`), because an open shift has nobody assigned.
+- **Claim**: only an employee with the matching role, who is available and has no overlapping
+  shift, can claim.
+- **Approval setting** (manager chooses):
+  - On: a claim becomes `pending` until the manager approves or declines it. If declined, the shift
+    goes back to `offered` (someone is still assigned) or `open` (nobody is).
+  - Off: the claim is confirmed immediately and the manager is notified.
+- **Swap**: two employees trade shifts. Both must agree and both must match the roles.
+  The approval setting applies to swaps too.
+
+## Availability
+- Employees mark dates or times they are unavailable, ahead of time.
+- The manager sets how many days before a period starts availability is due. Employees see the
+  due date. After it passes, changes are still allowed but are marked late for the manager. (assumed)
+- The manager sees a warning when placing someone who is unavailable.
+- Marking a date unavailable does not remove an already published shift. The employee must drop
+  it using the normal rules. (assumed)
+
+## Screens
+Everyone:
+1. **Schedule**: toggle between calendar view and list view (date, time, role, who is working).
+   Shifts that need cover stand out with both a color and a label.
+2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
+3. **My Availability**: calendar to mark unavailable dates.
+
+Manager only:
+4. **Schedule Builder**: calendar of the period, unfilled spots highlighted, and a list of
+   available staff with the right role for the selected shift.
+5. **Requests**: claims and swaps waiting for approval.
+6. **Settings**: period length, availability due date, schedule release date, shift templates, staff,
+   role names (add, rename, remove), approval on/off.
+
+## Notifications (phone and email)
+| Event | Who is told |
+|---|---|
+| Schedule published or changed | Affected employees |
+| Shift dropped, offered or open | Manager and eligible employees |
+| Sick or emergency call-off | Manager, immediately |
+| Claim or swap requested, approved or declined | Manager and the employees involved |
+
+## Design
+- Clean, simple and easy to navigate, with large tap targets.
+- iPhone: bottom tabs, with list view as the default. (assumed)
+- Laptop: full calendar as the default. (assumed)
+
+## Build order
+1. Shift rules in `shifts.js`
+2. Schedule page with sample data: calendar and list views, Available Shifts tab
+3. Working Drop, Claim and Approve buttons
+4. Availability and Schedule Builder
+5. Database and logins, with permissions enforced in the database as well as on screen
+6. Email, then phone notifications
+7. AI assistant: turns a message like "I'm out of town from 3/2 to 3/9" into an availability
+   change, and shows the dates for the employee to confirm before saving
+
+Only build the phase I ask for. Do not start later phases early.
+
+## How we work together
+- I'm relearning JavaScript and want to write about half the code.
+- I write: shift rules and button click handlers. Leave these as TODOs with hints.
+- Claude Code writes: page layout, styling, setup, database connection.
+- Use plain HTML, CSS and JavaScript for phases 1-3. Keep it beginner-readable and explain new ideas.
