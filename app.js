@@ -1343,7 +1343,7 @@ function handleCancelDropClick(shiftId) {
 function handleClaimClick(shiftId) {
   const shift = findShift(shiftId);
   try {
-    claimShift(shift, currentUser);
+    claimShift(shift, currentUser, employees);
     render();
   } catch (error) {
     alert(error.message);

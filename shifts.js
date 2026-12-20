@@ -18,15 +18,10 @@ function dropShift(shift, reason, isEmergency) {
 }
 
 function claimShift(shift, employee, employees) {
-  // TODO 9 (you): refuse anyone who doesn't have the shift's role.
-  // employees is the list of { name, roles } objects (the page passes in its employees list).
-  // 1. const person = employees.find((e) => e.name === employee);
-  // 2. If there's no person, or !person.roles.includes(shift.role),
-  //    throw new Error(`${employee} doesn't work ${shift.role}`);
-  //    Backticks with ${...} build the text, e.g. "Amy doesn't work cashier".
-  // 3. Then update handleClaimClick in app.js to pass employees:
-  //    claimShift(shift, currentUser, employees);
-  // shifts.test.js: "claimShift refuses an employee without the shift's role" passes when this is done.
+  const person = employees.find((e) => e.name === employee);
+  if (!person || !person.roles.includes(shift.role)) {
+    throw new Error(`${employee} doesn't work ${shift.role}`);
+  }
   if (shift.status !== "offered" && shift.status !== "open") {
     throw new Error("This shift isn't available");
   }
@@ -273,41 +268,41 @@ function restoreShift(shiftList, shift) {
 // The form calls addShift once for each date the manager picked.
 // Returns an array of the new shift objects.
 function addShift(shiftList, details, employees, roles) {
-  // TODO 7 (you), updated for the new form:
-  // 1. Call checkShiftDetails(details, employees, roles) first. It throws if something's wrong,
-  //    including an empty list ("Add at least one person") and the same person picked twice.
-  //    (peopleNeeded is gone: the number of people is details.assignedTo.length.
-  //     So your peopleNeeded line can go. It also used `num`, which isn't defined anywhere.)
-  // 2. Work out the next id: Math.max(...shiftList.map((s) => s.id)) + 1
-  //    The ... spreads the list of ids into Math.max(5, 9, 2) form.
-  //    Don't use shiftList.length + 1: after a removal that could repeat an id.
-  //    (If shiftList is empty, Math.max() gives -Infinity, so start at 1 in that case.)
-  // 3. Loop over details.assignedTo: for (const person of details.assignedTo) { ... }
-  //    For each entry, build one shift with the same date, start, end and role, and:
-  //    - assignedTo: person (a name, or null)
-  //    - status: "scheduled" if person isn't null, otherwise "open"
-  //    - dropReason, droppedBy, claimedBy: null. dropWasEmergency: false.
-  //    - id: the next id, then add 1 for the following one.
-  // 4. shiftList.push(newShift) for each, and collect them in an array to return.
   checkShiftDetails(details, employees, roles);
-  if (details.peopleNeeded < 1 && num % 1 == 0){
-    throw new Error("People needed must be a whole number, at least 1")
+  let nextId = shiftList.length === 0 ? 1 : Math.max(...shiftList.map((s) => s.id)) + 1;
+  const added = [];
+
+  for (const person of details.assignedTo) {
+    const newShift = {
+      id: nextId,
+      date: details.date,
+      start: details.start,
+      end: details.end,
+      role: details.role,
+      assignedTo: person,
+      status: person !== null ? "scheduled" : "open",
+      dropReason: null,
+      droppedBy: null,
+      claimedBy: null,
+      dropWasEmergency: false,
+    };
+    shiftList.push(newShift);
+    added.push(newShift);
+    nextId = nextId + 1;
   }
-  throw new Error("addShift isn't written yet");
+
+  return added;
 }
 
 // Takes the shift out of shiftList and returns it.
 // The page keeps the returned shift so the manager can Undo the removal for a few seconds.
 function removeShift(shiftList, shiftId) {
-  // TODO 8 (you): (unchanged, but don't lose the return value: Undo needs it)
-  // 1. const index = shiftList.findIndex((s) => s.id === shiftId);
-  //    findIndex gives the position, or -1 if nothing matches.
-  // 2. If index is -1, throw new Error("Shift not found").
-  // 3. const removed = shiftList.splice(index, 1);
-  //    splice changes the array in place: it cuts out 1 item at that position
-  //    and gives back an array of what it cut, so the shift is removed[0].
-  // 4. Return removed[0].
-  throw new Error("removeShift isn't written yet");
+  const index = shiftList.findIndex((s) => s.id === shiftId);
+  if (index === -1) {
+    throw new Error("Shift not found");
+  }
+  const removed = shiftList.splice(index, 1);
+  return removed[0];
 }
 
 // Lets Node's require() use these functions (see shifts.test.js).
