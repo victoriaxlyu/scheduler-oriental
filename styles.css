@@ -598,3 +598,35 @@ main {
     border-radius: 14px;
   }
 }
+
+/* ===== Drop details (manager only) ===== */
+.drop-info {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.tag-emergency {
+  background: var(--open);
+  color: #ffffff;
+}
+
+.tag-regular {
+  background: #eef0f2;
+  color: var(--text);
+}
+
+.drop-reason {
+  margin-top: 4px;
+  overflow-wrap: anywhere; /* long words wrap instead of stretching the card */
+}

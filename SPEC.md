@@ -35,6 +35,7 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   notified right away. Do not ask for medical details. The employee is asked to help find a cover,
   but the shift stays `open`, so anyone with the matching role can claim it.
 - **Every drop records who dropped it** (`droppedBy`), because an open shift has nobody assigned.
+- Each drop also records whether it was an emergency (`dropWasEmergency`).
 - **Cancel drop**: the employee who dropped a shift can cancel the drop while nobody has claimed it
   (status `offered` or `open`, not `pending`). The shift goes back to `scheduled`, assigned to them,
   with the drop reason cleared. If it was a sick or emergency drop, the manager is told it was
@@ -45,6 +46,9 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   - On: a claim becomes `pending` until the manager approves or declines it. If declined, the shift
     goes back to `offered` (someone is still assigned) or `open` (nobody is).
   - Off: the claim is confirmed immediately and the manager is notified.
+- **Edit** (manager): changing the assigned employee clears any drop or claim; the shift becomes
+  `scheduled`, or `open` if nobody. If a role change means a pending claimer no longer matches, the
+  claim is cleared.
 - **Swap**: two employees trade shifts. Both must agree and both must match the roles.
   The approval setting applies to swaps too.
 
@@ -67,6 +71,14 @@ Everyone:
      responsibility until covered; an emergency drop alerts the manager); and "Drop shift" and
      "Keep my shift" buttons. Errors appear inside the form.
    - **Cancel drop**: a button on shifts the current user dropped that nobody has claimed yet.
+   - **Drop details** (manager only): on `offered`, `open` and `pending` shifts the manager sees who
+     dropped it, the reason, and Emergency or Regular drop. Other employees never see the reason.
+   - **Add, Edit, Remove shifts** (manager only): an Add shift button, and Edit and Remove on every
+     shift. The form has date, start, end, role, number of people needed (Add only; N people makes N
+     separate shifts, the chosen employee on the first) and an optional employee with the matching
+     role. Clicking a day in the calendar opens Add with that date filled in. Remove asks for
+     confirmation on the page and names the assigned person, if there is one. A shift with nobody
+     assigned is `open`.
 2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
 3. **My Availability**: calendar to mark unavailable dates.
 

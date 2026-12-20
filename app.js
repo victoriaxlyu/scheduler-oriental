@@ -151,6 +151,11 @@ function shiftCard(shift, showClaim) {
 
   const actions = card.querySelector(".card-actions");
 
+  const details = dropDetails(shift);
+  if (details) {
+    card.insertBefore(details, actions); // put it just above the buttons
+  }
+
   // Did the current user drop this shift, with nobody claiming it yet?
   const droppedByMe = needsCover(shift) && shift.droppedBy === currentUser;
 
@@ -171,6 +176,35 @@ function shiftCard(shift, showClaim) {
     actions.remove(); // no buttons, so no empty space
   }
   return card;
+}
+
+// Manager only: who dropped the shift, whether it was an emergency, and why.
+// Returns null (nothing to show) for everyone else.
+function dropDetails(shift) {
+  const isDropped = needsCover(shift) || shift.status === "pending";
+  if (currentUser !== "Manager" || !shift.droppedBy || !isDropped) {
+    return null;
+  }
+
+  // The reason was typed by a person, so it goes in with textContent, never innerHTML.
+  // textContent shows text exactly as typed: "<b>" appears as the letters <b>,
+  // instead of being treated as HTML.
+  const box = document.createElement("div");
+  box.className = "drop-info";
+
+  const who = document.createElement("span");
+  who.textContent = `Dropped by ${shift.droppedBy}`;
+
+  const tag = document.createElement("span");
+  tag.className = shift.dropWasEmergency ? "tag tag-emergency" : "tag tag-regular";
+  tag.textContent = shift.dropWasEmergency ? "Emergency" : "Regular drop";
+
+  const reason = document.createElement("div");
+  reason.className = "drop-reason";
+  reason.textContent = `Reason: ${shift.dropReason}`;
+
+  box.append(who, " ", tag, reason); // append() can add several things at once
+  return box;
 }
 
 function addButton(parent, text, onClick, isPrimary) {

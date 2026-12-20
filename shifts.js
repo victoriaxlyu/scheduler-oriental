@@ -9,6 +9,7 @@ function dropShift(shift, reason, isEmergency) {
   // TODO 5 (new in SPEC.md): record who dropped it, e.g. shift.droppedBy = shift.assignedTo;
   // Hint: do it BEFORE the emergency branch sets assignedTo to null, or the name is lost.
   shift.droppedBy = shift.assignedTo;
+  // TODO 6: remember the checkbox: shift.dropWasEmergency = isEmergency;
   // TODO 1: emergency → status "open", assignedTo null
   // TODO 2: otherwise → status "offered", assignedTo unchanged
   if (isEmergency) {
@@ -50,6 +51,7 @@ function cancelDrop(shift){
   shift.status = "scheduled";
   shift.dropReason = null;
   shift.droppedBy = null;
+  // TODO 6: also reset shift.dropWasEmergency = false;
 }
 
 // Lets Node's require() use these functions (see shifts.test.js).
