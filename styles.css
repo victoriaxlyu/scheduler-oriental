@@ -869,3 +869,50 @@ main {
 .shift-meta .tag {
   font-size: 0.8rem;
 }
+
+/* ===== Undo message after Remove ===== */
+.toast {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  /* above the bottom tab bar on phones */
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 10px;
+  background: #222;
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+#undo-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#undo-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  background: transparent;
+  color: #ffb4a2;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .toast {
+    left: 50%;
+    right: auto;
+    bottom: 24px;
+    transform: translateX(-50%); /* centered */
+    min-width: 360px;
+  }
+}

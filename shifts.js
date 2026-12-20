@@ -255,6 +255,16 @@ function filledCount(group) {
   return group.shifts.filter((s) => s.assignedTo !== null).length;
 }
 
+// ===== Undo after Remove (written by Claude) =====
+
+// Puts back a shift that removeShift took out. The shift keeps its old id.
+function restoreShift(shiftList, shift) {
+  if (shiftList.some((s) => s.id === shift.id)) {
+    throw new Error("That shift is already back");
+  }
+  shiftList.push(shift);
+}
+
 // ===== YOUR TURN: addShift and removeShift =====
 // shifts.test.js already has tests for these. Run `node shifts.test.js` until they all PASS.
 
@@ -303,6 +313,6 @@ function removeShift(shiftList, shiftId) {
 // Lets Node's require() use these functions (see shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
-  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount };
+  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift };
 }
 

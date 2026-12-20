@@ -1,6 +1,6 @@
 // Tests for the shift rules. Run in the terminal with:  node shifts.test.js
 // require() loads the functions that shifts.js shares through module.exports.
-const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount } = require("./shifts.js");
+const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift } = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -280,6 +280,22 @@ test("filledCount counts offered spots as filled and open ones as not", () => {
     spot(3, "2026-12-22", "10:00", "kitchen", null, "open"),
   ] };
   assert.strictEqual(filledCount(group), 2);
+});
+
+// ===== restoreShift (Undo after Remove) =====
+
+test("restoreShift puts a removed shift back", () => {
+  const { shiftList } = makeTestData();
+  const removed = shiftList.splice(1, 1)[0]; // take shift 2 out, like removeShift does
+  restoreShift(shiftList, removed);
+  assert.strictEqual(shiftList.length, 5);
+  assert.strictEqual(shiftList.find((s) => s.id === 2), removed);
+});
+
+test("restoreShift refuses a shift whose id is already in the list", () => {
+  const { shiftList } = makeTestData();
+  assert.throws(() => restoreShift(shiftList, shiftList[0]), /That shift is already back/);
+  assert.strictEqual(shiftList.length, 5);
 });
 
 // ===== claimShift role check (TODO 9, you write this in shifts.js) =====

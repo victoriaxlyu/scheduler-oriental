@@ -33,6 +33,9 @@ let shiftIdBeingRemoved = null;  // which shift the Remove panel is open for
 // A Set is a list that holds each value once; .has(), .add() and .delete() work with it.
 const openGroupKeys = new Set();
 const closedGroupKeys = new Set(); // groups that start open for you, but you closed
+let undoShift = null;            // the shift the Undo message is offering to put back
+let undoTimer = null;            // the timer that hides the Undo message
+const UNDO_SECONDS = 6;
 let staffMode = "list";          // the Staff panel's view: "list", "add", "edit" or "invite"
 let employeeBeingEdited = null;  // the name of the employee the Edit view is open for
 
@@ -904,6 +907,65 @@ function showRemoveError(message) {
 }
 
 
+// ===== Undo after Remove (manager only) =====
+
+// Shows "Removed Kitchen Tue, Dec 22 10:30 AM" with an Undo button for a few seconds.
+// removedShift is what removeShift returned.
+function showUndoToast(removedShift) {
+  // A new removal while the last message is still up: that earlier removal is now final.
+  if (undoShift) {
+    finalizeRemoval(undoShift);
+  }
+  undoShift = removedShift;
+
+  const day = formatDay(parseDate(removedShift.date));
+  document.getElementById("undo-message").textContent =
+    `Removed ${capitalize(removedShift.role)} ${day} ${formatTime(removedShift.start)}`;
+  document.getElementById("undo-toast").hidden = false;
+
+  // setTimeout runs a function once, after a delay in milliseconds (1000 = 1 second).
+  // It returns a number we keep, so clearTimeout can cancel it if Undo is pressed.
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => {
+    finalizeRemoval(undoShift);
+    hideUndoToast();
+  }, UNDO_SECONDS * 1000);
+}
+
+// Hides the message and forgets the shift. Undo is no longer possible.
+function hideUndoToast() {
+  clearTimeout(undoTimer);
+  undoTimer = null;
+  undoShift = null;
+  document.getElementById("undo-toast").hidden = true;
+}
+
+// Shows an error inside the message, e.g. if Undo fails.
+function showUndoError(message) {
+  document.getElementById("undo-message").textContent = message;
+}
+
+// The removal can't be undone any more, so now it's safe to tell the employee.
+// (If Undo was pressed, this never runs, so nobody hears about a removal that didn't stick.)
+function finalizeRemoval(shift) {
+  if (shift) {
+    notifyShiftRemoved(shift);
+  }
+}
+
+function notifyShiftRemoved(shift) {
+  if (shift.assignedTo === null) {
+    return; // nobody was assigned, so nobody to tell
+  }
+  // TODO (phase 6): tell shift.assignedTo their shift was removed (notifications don't exist yet).
+}
+
+// "kitchen" → "Kitchen"
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+
 // ===== Staff panel (manager only) =====
 
 // Shows one of the panel's views and hides the others.
@@ -1199,6 +1261,9 @@ function setUp() {
     shiftIdBeingEdited = null;
   });
 
+  // Undo after Remove: your handler gets the shift the message is offering back.
+  document.getElementById("undo-btn").addEventListener("click", () => handleUndoRemove(undoShift));
+
   // Staff panel
   document.getElementById("staff-btn").addEventListener("click", openStaffPanel);
   document.getElementById("staff-close").addEventListener("click", closeStaffPanel);
@@ -1309,10 +1374,12 @@ function handleAddShiftSubmit() {
 function handleRemoveConfirm() {
   // TODO (you), after writing removeShift in shifts.js:
   // shiftIdBeingRemoved holds the id of the shift the panel is showing.
+  // removeShift returns the shift it took out; keep it so Undo can put it back.
   // try {
-  //   removeShift(shifts, shiftIdBeingRemoved);
+  //   const removed = removeShift(shifts, shiftIdBeingRemoved);
   //   closeRemovePanel();
   //   render();
+  //   showUndoToast(removed);   // "Removed ..." with Undo for a few seconds
   // } catch (error) {
   //   showRemoveError(error.message);   // shows inside the panel
   // }
@@ -1345,4 +1412,17 @@ function handleEditEmployeeSubmit() {
   //   showStaffError(error.message);
   // }
   showStaffError("handleEditEmployeeSubmit isn't written yet");
+}
+
+// Runs when Undo is pressed. shift is the one removeShift returned.
+function handleUndoRemove(shift) {
+  // TODO (you):
+  // try {
+  //   restoreShift(shifts, shift);   // puts it back (from shifts.js)
+  //   hideUndoToast();               // also cancels the timer, so nobody is notified
+  //   render();
+  // } catch (error) {
+  //   showUndoError(error.message);  // e.g. "That shift is already back"
+  // }
+  showUndoError("handleUndoRemove isn't written yet");
 }
