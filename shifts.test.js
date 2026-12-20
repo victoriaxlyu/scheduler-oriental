@@ -18,11 +18,14 @@ function test(name, fn) {
 }
 
 // ===== Your phase 1 checks =====
+// (role and phase1Employees were added so claimShift can check roles once TODO 9 is written.)
+const phase1Employees = [{ name: "Ben", roles: ["kitchen"] }];
 const shift = {
   id: 1,
   date: "2026-12-22",
   start: "09:00",
   end: "15:00",
+  role: "kitchen",
   assignedTo: "Amy",
   status: "scheduled", // scheduled, offered, open, pending
   dropReason: null,
@@ -31,7 +34,7 @@ const shift = {
 
 dropShift(shift, "Family event", false);
 console.log(shift.status, shift.assignedTo); // offered Amy
-claimShift(shift, "Ben");
+claimShift(shift, "Ben", phase1Employees);
 console.log(shift.status, shift.assignedTo); // pending Amy
 approveClaim(shift);
 console.log(shift.status, shift.assignedTo); // scheduled Ben
@@ -40,26 +43,30 @@ console.log(shift.status, shift.assignedTo); // scheduled Ben
 // A function that builds fresh data, so one test's changes can't leak into the next.
 function makeTestData() {
   const roles = ["kitchen", "cashier"];
+  // Each employee has a list of roles. Ben works both.
   const employees = [
-    { name: "Amy", role: "kitchen" },
-    { name: "Ben", role: "kitchen" },
-    { name: "Carla", role: "cashier" },
+    { name: "Amy", roles: ["kitchen"] },
+    { name: "Ben", roles: ["kitchen", "cashier"] },
+    { name: "Carla", roles: ["cashier"] },
+    { name: "Dev", roles: ["kitchen"] },
   ];
   const blank = { dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null };
   // { ...blank, x: 1 } copies every field of blank, then sets x.
   const shiftList = [
     { ...blank, id: 1, date: "2026-12-22", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Amy", status: "scheduled" },
     { ...blank, id: 2, date: "2026-12-23", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Amy", status: "offered", dropReason: "Family event", droppedBy: "Amy" },
-    { ...blank, id: 3, date: "2026-12-24", start: "09:00", end: "13:00", role: "kitchen", assignedTo: null, status: "pending", dropReason: "Sick", droppedBy: "Amy", dropWasEmergency: true, claimedBy: "Ben" },
+    { ...blank, id: 3, date: "2026-12-24", start: "09:00", end: "13:00", role: "kitchen", assignedTo: null, status: "pending", dropReason: "Sick", droppedBy: "Amy", dropWasEmergency: true, claimedBy: "Dev" },
     { ...blank, id: 4, date: "2026-12-26", start: "09:00", end: "14:00", role: "kitchen", assignedTo: null, status: "open", dropReason: "Sick", droppedBy: "Ben", dropWasEmergency: true },
+    { ...blank, id: 5, date: "2026-12-27", start: "09:00", end: "14:00", role: "cashier", assignedTo: "Carla", status: "offered", dropReason: "Trip", droppedBy: "Carla" },
   ];
   return { roles, employees, shiftList };
 }
 
 // The details a form would send, based on a shift, with some fields changed.
+// assignedTo is always a list: one entry per person, null for an open spot.
 function detailsFrom(shift, changes) {
   const { date, start, end, role, assignedTo } = shift;
-  return { date, start, end, role, assignedTo, ...changes };
+  return { date, start, end, role, assignedTo: [assignedTo], ...changes };
 }
 
 // ===== checkShiftDetails and editShift =====
@@ -67,7 +74,7 @@ function detailsFrom(shift, changes) {
 test("editShift changes date, times and role", () => {
   const { roles, employees, shiftList } = makeTestData();
   const s = shiftList[0];
-  editShift(s, detailsFrom(s, { date: "2026-12-29", start: "11:00", end: "16:00", role: "cashier", assignedTo: "Carla" }), employees, roles);
+  editShift(s, detailsFrom(s, { date: "2026-12-29", start: "11:00", end: "16:00", role: "cashier", assignedTo: ["Carla"] }), employees, roles);
   assert.strictEqual(s.date, "2026-12-29");
   assert.strictEqual(s.start, "11:00");
   assert.strictEqual(s.end, "16:00");
@@ -86,13 +93,20 @@ test("editShift rejects end before start", () => {
 test("editShift rejects an employee with the wrong role", () => {
   const { roles, employees, shiftList } = makeTestData();
   const s = shiftList[0];
-  assert.throws(() => editShift(s, detailsFrom(s, { role: "cashier" }), employees, roles), /Amy works kitchen, not cashier/);
+  assert.throws(() => editShift(s, detailsFrom(s, { role: "cashier" }), employees, roles), /Amy doesn't work cashier/);
   assert.strictEqual(s.role, "kitchen");
+});
+
+test("editShift rejects more than one person", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  const s = shiftList[0];
+  assert.throws(() => editShift(s, detailsFrom(s, { assignedTo: ["Amy", "Dev"] }), employees, roles), /Edit changes one person at a time/);
+  assert.strictEqual(s.assignedTo, "Amy");
 });
 
 test("checkShiftDetails rejects an unknown role", () => {
   const { roles, employees, shiftList } = makeTestData();
-  assert.throws(() => checkShiftDetails(detailsFrom(shiftList[0], { role: "barista", assignedTo: null }), employees, roles), /Pick a role/);
+  assert.throws(() => checkShiftDetails(detailsFrom(shiftList[0], { role: "barista", assignedTo: [null] }), employees, roles), /Pick a role/);
 });
 
 test("checkShiftDetails asks for a date and times", () => {
@@ -101,10 +115,27 @@ test("checkShiftDetails asks for a date and times", () => {
   assert.throws(() => checkShiftDetails(detailsFrom(shiftList[0], { start: "" }), employees, roles), /Pick a start and end time/);
 });
 
+test("checkShiftDetails accepts a multi-role employee for either role", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  checkShiftDetails(detailsFrom(shiftList[0], { role: "kitchen", assignedTo: ["Ben"] }), employees, roles);
+  checkShiftDetails(detailsFrom(shiftList[0], { role: "cashier", assignedTo: ["Ben"] }), employees, roles);
+  // No error means both were accepted.
+});
+
+test("checkShiftDetails rejects a person picked twice", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  assert.throws(() => checkShiftDetails(detailsFrom(shiftList[0], { assignedTo: ["Amy", null, "Amy"] }), employees, roles), /Amy is picked twice/);
+});
+
+test("checkShiftDetails rejects an empty person list", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  assert.throws(() => checkShiftDetails(detailsFrom(shiftList[0], { assignedTo: [] }), employees, roles), /Add at least one person/);
+});
+
 test("editShift assigning someone to an open shift makes it scheduled and clears the drop", () => {
   const { roles, employees, shiftList } = makeTestData();
   const s = shiftList[3];
-  editShift(s, detailsFrom(s, { assignedTo: "Amy" }), employees, roles);
+  editShift(s, detailsFrom(s, { assignedTo: ["Amy"] }), employees, roles);
   assert.strictEqual(s.status, "scheduled");
   assert.strictEqual(s.assignedTo, "Amy");
   assert.strictEqual(s.droppedBy, null);
@@ -116,7 +147,7 @@ test("editShift assigning someone to an open shift makes it scheduled and clears
 test("editShift removing the employee makes it open with no drop record", () => {
   const { roles, employees, shiftList } = makeTestData();
   const s = shiftList[1];
-  editShift(s, detailsFrom(s, { assignedTo: null }), employees, roles);
+  editShift(s, detailsFrom(s, { assignedTo: [null] }), employees, roles);
   assert.strictEqual(s.status, "open");
   assert.strictEqual(s.assignedTo, null);
   assert.strictEqual(s.droppedBy, null);
@@ -133,25 +164,43 @@ test("editShift keeps an offered shift offered when only the time changes", () =
 
 test("editShift clears a pending claim when the claimer no longer matches the role", () => {
   const { roles, employees, shiftList } = makeTestData();
-  const s = shiftList[2];
-  editShift(s, detailsFrom(s, { role: "cashier", assignedTo: null }), employees, roles);
+  const s = shiftList[2]; // claimed by Dev, who only works kitchen
+  editShift(s, detailsFrom(s, { role: "cashier", assignedTo: [null] }), employees, roles);
   assert.strictEqual(s.status, "open");
   assert.strictEqual(s.claimedBy, null);
   assert.strictEqual(s.droppedBy, "Amy");
 });
 
+// ===== claimShift role check (TODO 9, you write this in shifts.js) =====
+
+test("claimShift refuses an employee without the shift's role", () => {
+  const { employees, shiftList } = makeTestData();
+  const s = shiftList[4]; // an offered cashier shift
+  assert.throws(() => claimShift(s, "Amy", employees), /Amy doesn't work cashier/);
+  assert.strictEqual(s.claimedBy, null);
+  assert.strictEqual(s.status, "offered");
+});
+
+test("claimShift lets a multi-role employee claim", () => {
+  const { employees, shiftList } = makeTestData();
+  const s = shiftList[4];
+  claimShift(s, "Ben", employees);
+  assert.strictEqual(s.claimedBy, "Ben");
+  assert.strictEqual(s.status, "pending");
+});
+
 // ===== addShift and removeShift (you write these in shifts.js) =====
 
-// Details for a new kitchen shift, with some fields changed.
+// Details for a new kitchen shift on one date, with some fields changed.
 function newShiftDetails(changes) {
-  return { date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", peopleNeeded: 1, assignedTo: null, ...changes };
+  return { date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: [null], ...changes };
 }
 
-test("addShift with 1 person and an employee adds one scheduled shift", () => {
+test("addShift with one person adds one scheduled shift", () => {
   const { roles, employees, shiftList } = makeTestData();
-  const added = addShift(shiftList, newShiftDetails({ assignedTo: "Amy" }), employees, roles);
+  const added = addShift(shiftList, newShiftDetails({ assignedTo: ["Amy"] }), employees, roles);
   assert.strictEqual(added.length, 1);
-  assert.strictEqual(shiftList.length, 5);
+  assert.strictEqual(shiftList.length, 6);
   assert.strictEqual(added[0].assignedTo, "Amy");
   assert.strictEqual(added[0].status, "scheduled");
   assert.strictEqual(added[0].date, "2027-01-12");
@@ -161,63 +210,57 @@ test("addShift with 1 person and an employee adds one scheduled shift", () => {
   assert.strictEqual(added[0].claimedBy, null);
 });
 
-test("addShift with 3 people makes 3 shifts, only the first assigned", () => {
+test("addShift makes one shift per entry, null spots open", () => {
   const { roles, employees, shiftList } = makeTestData();
-  const added = addShift(shiftList, newShiftDetails({ peopleNeeded: 3, assignedTo: "Ben" }), employees, roles);
+  const added = addShift(shiftList, newShiftDetails({ assignedTo: ["Ben", null, null] }), employees, roles);
   // .map turns each shift into its status, so we can compare the whole list at once.
   assert.deepStrictEqual(added.map((s) => s.status), ["scheduled", "open", "open"]);
   assert.deepStrictEqual(added.map((s) => s.assignedTo), ["Ben", null, null]);
-  assert.strictEqual(shiftList.length, 7);
+  assert.strictEqual(shiftList.length, 8);
 });
 
 test("addShift with nobody makes open shifts", () => {
   const { roles, employees, shiftList } = makeTestData();
-  const added = addShift(shiftList, newShiftDetails({ peopleNeeded: 2 }), employees, roles);
+  const added = addShift(shiftList, newShiftDetails({ assignedTo: [null, null] }), employees, roles);
   assert.deepStrictEqual(added.map((s) => s.status), ["open", "open"]);
 });
 
+// Needs both addShift and removeShift written before it can pass.
 test("addShift gives new ids above the highest id, even after a removal", () => {
   const { roles, employees, shiftList } = makeTestData();
-  removeShift(shiftList, 2); // now 3 shifts, ids 1, 3, 4
-  const added = addShift(shiftList, newShiftDetails({ peopleNeeded: 2 }), employees, roles);
-  assert.deepStrictEqual(added.map((s) => s.id), [5, 6]);
+  removeShift(shiftList, 2); // now ids 1, 3, 4, 5
+  const added = addShift(shiftList, newShiftDetails({ assignedTo: [null, null] }), employees, roles);
+  assert.deepStrictEqual(added.map((s) => s.id), [6, 7]);
   const ids = shiftList.map((s) => s.id);
   assert.strictEqual(new Set(ids).size, ids.length); // a Set drops repeats, so equal sizes = no repeats
 });
 
-test("addShift rejects 0 people", () => {
+test("addShift rejects an empty person list", () => {
   const { roles, employees, shiftList } = makeTestData();
-  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: 0 }), employees, roles), /People needed must be a whole number, at least 1/);
-  assert.strictEqual(shiftList.length, 4);
-});
-
-test("addShift rejects part of a person, or an empty box", () => {
-  const { roles, employees, shiftList } = makeTestData();
-  // The form gives 2.5 if someone types it, and NaN ("not a number") if the box is empty.
-  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: 2.5 }), employees, roles), /People needed must be a whole number, at least 1/);
-  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: NaN }), employees, roles), /People needed must be a whole number, at least 1/);
-  assert.strictEqual(shiftList.length, 4);
+  assert.throws(() => addShift(shiftList, newShiftDetails({ assignedTo: [] }), employees, roles), /Add at least one person/);
+  assert.strictEqual(shiftList.length, 5);
 });
 
 test("addShift uses the same checks as edit", () => {
   const { roles, employees, shiftList } = makeTestData();
   assert.throws(() => addShift(shiftList, newShiftDetails({ start: "16:00", end: "10:00" }), employees, roles), /End time must be after start time/);
-  assert.throws(() => addShift(shiftList, newShiftDetails({ role: "cashier", assignedTo: "Amy" }), employees, roles), /Amy works kitchen, not cashier/);
-  assert.strictEqual(shiftList.length, 4);
+  assert.throws(() => addShift(shiftList, newShiftDetails({ role: "cashier", assignedTo: ["Amy"] }), employees, roles), /Amy doesn't work cashier/);
+  assert.throws(() => addShift(shiftList, newShiftDetails({ assignedTo: ["Amy", "Amy"] }), employees, roles), /Amy is picked twice/);
+  assert.strictEqual(shiftList.length, 5);
 });
 
 test("removeShift takes the shift out and returns it", () => {
   const { shiftList } = makeTestData();
   const removed = removeShift(shiftList, 2);
   assert.strictEqual(removed.id, 2);
-  assert.strictEqual(shiftList.length, 3);
+  assert.strictEqual(shiftList.length, 4);
   assert.strictEqual(shiftList.some((s) => s.id === 2), false);
 });
 
 test("removeShift throws for an unknown id", () => {
   const { shiftList } = makeTestData();
   assert.throws(() => removeShift(shiftList, 99), /Shift not found/);
-  assert.strictEqual(shiftList.length, 4);
+  assert.strictEqual(shiftList.length, 5);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

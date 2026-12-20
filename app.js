@@ -102,6 +102,12 @@ function shiftsOn(dateText) {
   return sortByDateAndTime(shifts.filter((s) => s.date === dateText));
 }
 
+// Does this person have this role? Employees can have several, so we check their list.
+function hasRole(name, role) {
+  const person = employees.find((e) => e.name === name);
+  return Boolean(person && person.roles.includes(role));
+}
+
 function isManager() {
   return currentUser === "Manager";
 }
@@ -172,7 +178,7 @@ function shiftCard(shift, showClaim) {
   if (droppedByMe) {
     addButton(actions, "Cancel drop", () => handleCancelDropClick(shift.id), false);
   }
-  if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && currentUser !== "Manager") {
+  if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && hasRole(currentUser, shift.role)) {
     addButton(actions, "Claim", () => handleClaimClick(shift.id), true);
   }
   if (shift.status === "pending" && currentUser === "Manager") {
@@ -522,10 +528,10 @@ function fillEmployeeOptions(role, selectedName) {
   const select = document.getElementById("shift-employee");
   select.innerHTML = "";
   select.append(new Option("Nobody yet", ""));
-  for (const person of employees.filter((e) => e.role === role)) {
+  for (const person of employees.filter((e) => e.roles.includes(role))) {
     select.append(new Option(person.name, person.name));
   }
-  const stillMatches = employees.some((e) => e.name === selectedName && e.role === role);
+  const stillMatches = hasRole(selectedName, role);
   select.value = stillMatches ? selectedName : "";
 }
 
@@ -569,6 +575,7 @@ function closeShiftForm() {
 
 // Everything typed into the panel, as one object:
 // { date, start, end, role, peopleNeeded, assignedTo }
+// assignedTo is a list, one entry per person (null for an open spot), the same shape addShift uses.
 function readShiftForm() {
   return {
     date: document.getElementById("shift-date").value,
@@ -577,7 +584,7 @@ function readShiftForm() {
     role: document.getElementById("shift-role").value,
     peopleNeeded: Number(document.getElementById("shift-people").value), // "3" → 3
     // "" (Nobody yet) becomes null; `||` picks the right side when the left is empty.
-    assignedTo: document.getElementById("shift-employee").value || null,
+    assignedTo: [document.getElementById("shift-employee").value || null],
   };
 }
 

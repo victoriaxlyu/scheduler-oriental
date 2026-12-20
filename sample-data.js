@@ -5,14 +5,16 @@
 // Settings, so the page code never types a role name itself: it reads them from here.
 const roles = ["kitchen", "cashier"];
 
-// Each employee has exactly one role. The manager has none.
+// Each employee can have several roles (a list). The manager has none.
+// status is "active" (has an account) or "invited" (added in the Staff panel, no account yet).
+// unavailableDates: days they can't work. Phase 4's My Availability screen will fill these in.
 const employees = [
-  { name: "Amy", role: "kitchen" },
-  { name: "Ben", role: "kitchen" },
-  { name: "Carla", role: "cashier" },
-  { name: "Dev", role: "kitchen" },
-  { name: "Eli", role: "cashier" },
-  { name: "Manager", role: null },
+  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailableDates: ["2027-01-06"] },
+  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailableDates: [] },
+  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailableDates: ["2026-12-31"] },
+  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailableDates: ["2026-12-24"] },
+  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailableDates: [] },
+  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailableDates: [] },
 ];
 
 // Same shape as the shift in shifts.test.js, plus role and droppedBy.
