@@ -6,9 +6,24 @@ Items marked (assumed) are defaults to confirm with the manager.
 ## People
 - **Manager**: sets periods, shifts, staff and settings.
 - **Employee**: views all shifts, sets availability, drops, claims and swaps shifts.
-- Each employee has exactly one role (e.g. kitchen, cashier).
+- Each employee has one or more roles (e.g. kitchen, cashier), stored as an array (`employee.roles`).
+  The manager picks them from a multi-select when adding or editing an employee.
 - Role names are not hardcoded. The manager adds, renames and removes them in Settings, and the
   app reads the list from there.
+
+## Staff and invites
+- **Now (sample data):** a manager-only **Staff** panel lists every employee with their roles and a
+  status, **Invited** or **Active**. Sample employees are Active.
+  - **Add employee**: name, email and roles. Saving creates the employee as Invited and shows a
+    placeholder invite link with a Copy button. Nothing is sent.
+  - **Edit**: changes roles. Name and email can't be changed, because shifts refer to people by
+    name. If a removed role still has shifts assigned, a warning lists them; saving is still allowed.
+  - Invited employees can be assigned shifts. Their shifts show an **Invite pending** label.
+  - Invited employees don't appear in "Viewing as", because they have no account yet.
+- **Phase 5 (TODO):** the manager sends the invite link by email. The employee opens it, creates an
+  account and signs in. The account is linked to that employee record, so the manager controls
+  their roles and shifts. Invite links expire and work only once. The invite email and account
+  linking are left as TODOs in the code until then.
 
 ## Schedule periods
 - Default length is 2 weeks. The manager can change it.
@@ -41,7 +56,7 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   with the drop reason cleared. If it was a sick or emergency drop, the manager is told it was
   cancelled. (assumed)
 - **Claim**: only an employee with the matching role, who is available and has no overlapping
-  shift, can claim.
+  shift, can claim. `claimShift` refuses anyone without the shift's role.
 - **Approval setting** (manager chooses):
   - On: a claim becomes `pending` until the manager approves or declines it. If declined, the shift
     goes back to `offered` (someone is still assigned) or `open` (nobody is).
@@ -49,6 +64,16 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - **Edit** (manager): changing the assigned employee clears any drop or claim; the shift becomes
   `scheduled`, or `open` if nobody. If a role change means a pending claimer no longer matches, the
   claim is cleared.
+- **Add** (manager): one dropdown per person needed. Each lists only employees with that role, plus
+  "Leave open". `details.assignedTo` is an array, with `null` for each open spot; the same person
+  can't be picked twice. The data keeps one shift per person. The form can add the same shift to
+  several days at once (From/To dates plus weekday checkboxes, at most 92 days); `addShift` handles
+  one date and is called once per date, after every date has been checked.
+- **Warnings** (manager): assigning someone who is unavailable that day, or who already has an
+  overlapping shift, shows a warning in the form. It never blocks saving.
+- **Remove** (manager): the assigned employee is notified (TODO until notifications exist). An Undo
+  shows for 6 seconds, using the shift `removeShift` returns. The notification is sent only once
+  the Undo window passes, so an undone removal notifies nobody.
 - **Swap**: two employees trade shifts. Both must agree and both must match the roles.
   The approval setting applies to swaps too.
 
@@ -57,6 +82,8 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - The manager sets how many days before a period starts availability is due. Employees see the
   due date. After it passes, changes are still allowed but are marked late for the manager. (assumed)
 - The manager sees a warning when placing someone who is unavailable.
+- Unavailable dates are stored as `employee.unavailableDates` (`"YYYY-MM-DD"` strings). Until
+  phase 4 builds My Availability, they come from sample data.
 - Marking a date unavailable does not remove an already published shift. The employee must drop
   it using the normal rules. (assumed)
 
@@ -74,11 +101,15 @@ Everyone:
    - **Drop details** (manager only): on `offered`, `open` and `pending` shifts the manager sees who
      dropped it, the reason, and Emergency or Regular drop. Other employees never see the reason.
    - **Add, Edit, Remove shifts** (manager only): an Add shift button, and Edit and Remove on every
-     shift. The form has date, start, end, role, number of people needed (Add only; N people makes N
-     separate shifts, the chosen employee on the first) and an optional employee with the matching
-     role. Clicking a day in the calendar opens Add with that date filled in. Remove asks for
-     confirmation on the page and names the assigned person, if there is one. A shift with nobody
-     assigned is `open`.
+     shift. Add has From/To dates and weekday checkboxes, start, end, role, number of people needed
+     and one dropdown per person (see Shift rules). Edit changes one shift: date, times, role and
+     one person. Clicking a day in the calendar opens Add with that date filled in. Remove asks for
+     confirmation on the page and names the assigned person, if there is one, then offers Undo. A
+     shift with nobody assigned is `open`.
+   - **Grouped shifts**: shifts with the same date, times and role show as one card, e.g.
+     "Kitchen 10:30 AM – 3:30 PM · 2 of 3 filled" ("filled" means someone is assigned). It is
+     collapsed, with "Needs cover" if any spot needs it, and opens to show each person with their
+     own buttons. It starts open if it involves you. Available Shifts still lists each spot.
 2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
 3. **My Availability**: calendar to mark unavailable dates.
 
@@ -86,8 +117,8 @@ Manager only:
 4. **Schedule Builder**: calendar of the period, unfilled spots highlighted, and a list of
    available staff with the right role for the selected shift.
 5. **Requests**: claims and swaps waiting for approval.
-6. **Settings**: period length, availability due date, schedule release date, shift templates, staff,
-   role names (add, rename, remove), approval on/off.
+6. **Settings**: period length, availability due date, schedule release date, shift templates, staff
+   (the Staff panel above), role names (add, rename, remove), approval on/off.
 
 ## Notifications (phone and email)
 | Event | Who is told |
@@ -97,6 +128,8 @@ Manager only:
 | Sick or emergency call-off | Manager, immediately |
 | Sick or emergency drop cancelled | Manager (assumed) |
 | Claim or swap requested, approved or declined | Manager and the employees involved |
+| Shift removed by the manager (after the Undo window) | The employee who was assigned |
+| Invite (phase 5) | The new employee, by email |
 
 ## Design
 - Clean, simple and easy to navigate, with large tap targets.
@@ -108,7 +141,8 @@ Manager only:
 2. Schedule page with sample data: calendar and list views, Available Shifts tab
 3. Working Drop, Claim and Approve buttons
 4. Availability and Schedule Builder
-5. Database and logins, with permissions enforced in the database as well as on screen
+5. Database and logins, with permissions enforced in the database as well as on screen; invite
+   emails and account linking
 6. Email, then phone notifications
 7. AI assistant: turns a message like "I'm out of town from 3/2 to 3/9" into an availability
    change, and shows the dates for the employee to confirm before saving

@@ -1,5 +1,7 @@
 # Manager Shift Tools Implementation Plan
 
+> **Superseded in part (2026-12-20)** by `2026-12-20-roles-staff-groups.md`: employees now have several roles (`roles` array), `details.assignedTo` is an array (no `peopleNeeded`), Add can cover several days, multi-person shifts show as grouped cards, and Remove offers Undo. This plan is kept as the record of what was built first.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 > When execution starts, copy this file to `docs/superpowers/plans/2026-12-20-manager-shift-tools.md` (plan mode allowed only this path).
 
