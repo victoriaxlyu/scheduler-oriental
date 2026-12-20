@@ -1,6 +1,6 @@
 // Tests for the shift rules. Run in the terminal with:  node shifts.test.js
 // require() loads the functions that shifts.js shares through module.exports.
-const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift } = require("./shifts.js");
+const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings } = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -45,10 +45,10 @@ function makeTestData() {
   const roles = ["kitchen", "cashier"];
   // Each employee has a list of roles. Ben works both.
   const employees = [
-    { name: "Amy", roles: ["kitchen"] },
-    { name: "Ben", roles: ["kitchen", "cashier"] },
-    { name: "Carla", roles: ["cashier"] },
-    { name: "Dev", roles: ["kitchen"] },
+    { name: "Amy", roles: ["kitchen"], unavailableDates: [] },
+    { name: "Ben", roles: ["kitchen", "cashier"], unavailableDates: [] },
+    { name: "Carla", roles: ["cashier"], unavailableDates: [] },
+    { name: "Dev", roles: ["kitchen"], unavailableDates: ["2026-12-24"] },
   ];
   const blank = { dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null };
   // { ...blank, x: 1 } copies every field of blank, then sets x.
@@ -67,6 +67,11 @@ function makeTestData() {
 function detailsFrom(shift, changes) {
   const { date, start, end, role, assignedTo } = shift;
   return { date, start, end, role, assignedTo: [assignedTo], ...changes };
+}
+
+// Details for a new kitchen shift on one date, with some fields changed.
+function newShiftDetails(changes) {
+  return { date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: [null], ...changes };
 }
 
 // ===== checkShiftDetails and editShift =====
@@ -171,6 +176,75 @@ test("editShift clears a pending claim when the claimer no longer matches the ro
   assert.strictEqual(s.droppedBy, "Amy");
 });
 
+// ===== datesInRange (several days in the Add form) =====
+// Weekdays are numbers like Date's getDay(): Sunday 0, Monday 1 ... Saturday 6.
+const MON_TO_FRI = [1, 2, 3, 4, 5];
+
+test("datesInRange with no end date gives just the start date", () => {
+  assert.deepStrictEqual(datesInRange("2026-12-22", "", MON_TO_FRI), ["2026-12-22"]);
+});
+
+test("datesInRange picks Mon-Fri over two weeks", () => {
+  // Mon Dec 21 to Sun Jan 3: 10 weekdays, across the new year.
+  assert.deepStrictEqual(datesInRange("2026-12-21", "2027-01-03", MON_TO_FRI), [
+    "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25",
+    "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01",
+  ]);
+});
+
+test("datesInRange asks for a start date", () => {
+  assert.throws(() => datesInRange("", "2026-12-24", MON_TO_FRI), /Pick a start date/);
+});
+
+test("datesInRange rejects an end date before the start date", () => {
+  assert.throws(() => datesInRange("2026-12-24", "2026-12-22", MON_TO_FRI), /End date must be on or after start date/);
+});
+
+test("datesInRange rejects weekdays that aren't in the range", () => {
+  // Mon Dec 21 and Tue Dec 22 contain no Saturday.
+  assert.throws(() => datesInRange("2026-12-21", "2026-12-22", [6]), /None of the picked weekdays fall in that range/);
+  assert.throws(() => datesInRange("2026-12-21", "2026-12-22", []), /None of the picked weekdays fall in that range/);
+});
+
+test("datesInRange allows 92 days but not 93", () => {
+  // Dec 21 to Mar 22 is 92 days counting both ends; Mar 23 makes 93.
+  assert.strictEqual(datesInRange("2026-12-21", "2027-03-22", [0, 1, 2, 3, 4, 5, 6]).length, 92);
+  assert.throws(() => datesInRange("2026-12-21", "2027-03-23", [0, 1, 2, 3, 4, 5, 6]), /Pick a range of 92 days or less/);
+});
+
+// ===== shiftWarnings (never block saving, just tell the manager) =====
+
+test("shiftWarnings warns about someone unavailable that day", () => {
+  const { employees, shiftList } = makeTestData();
+  const details = newShiftDetails({ date: "2026-12-24", assignedTo: ["Dev"] });
+  assert.deepStrictEqual(shiftWarnings(details, shiftList, employees, null), ["Dev is unavailable on 2026-12-24"]);
+});
+
+test("shiftWarnings warns about an overlapping shift", () => {
+  const { employees, shiftList } = makeTestData();
+  // Amy works 10:30-15:30 on Dec 22 (shift 1).
+  const details = newShiftDetails({ date: "2026-12-22", start: "12:00", end: "16:00", assignedTo: ["Amy"] });
+  assert.deepStrictEqual(shiftWarnings(details, shiftList, employees, null), ["Amy already works 10:30–15:30 on 2026-12-22"]);
+});
+
+test("shiftWarnings doesn't count shifts that only touch", () => {
+  const { employees, shiftList } = makeTestData();
+  const details = newShiftDetails({ date: "2026-12-22", start: "15:30", end: "18:00", assignedTo: ["Amy"] });
+  assert.deepStrictEqual(shiftWarnings(details, shiftList, employees, null), []);
+});
+
+test("shiftWarnings ignores the shift being edited", () => {
+  const { employees, shiftList } = makeTestData();
+  const details = detailsFrom(shiftList[0], { start: "11:00" });
+  assert.deepStrictEqual(shiftWarnings(details, shiftList, employees, 1), []);
+});
+
+test("shiftWarnings gives nothing for open spots", () => {
+  const { employees, shiftList } = makeTestData();
+  const details = newShiftDetails({ date: "2026-12-24", assignedTo: [null, null] });
+  assert.deepStrictEqual(shiftWarnings(details, shiftList, employees, null), []);
+});
+
 // ===== claimShift role check (TODO 9, you write this in shifts.js) =====
 
 test("claimShift refuses an employee without the shift's role", () => {
@@ -190,11 +264,6 @@ test("claimShift lets a multi-role employee claim", () => {
 });
 
 // ===== addShift and removeShift (you write these in shifts.js) =====
-
-// Details for a new kitchen shift on one date, with some fields changed.
-function newShiftDetails(changes) {
-  return { date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: [null], ...changes };
-}
 
 test("addShift with one person adds one scheduled shift", () => {
   const { roles, employees, shiftList } = makeTestData();

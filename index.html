@@ -95,10 +95,28 @@
       <h2 id="shift-title">Add shift</h2>
 
       <div class="field-grid">
-        <div class="field field-wide">
-          <label for="shift-date" class="field-label">Date</label>
+        <div class="field">
+          <label for="shift-date" class="field-label" id="shift-date-label">From</label>
           <input type="date" id="shift-date">
         </div>
+        <!-- Add only: an optional end date, for adding the same shift to several days. -->
+        <div class="field" id="shift-to-field">
+          <label for="shift-to" class="field-label">To <span class="required">(optional)</span></label>
+          <input type="date" id="shift-to">
+        </div>
+        <!-- Add only, shown once a To date is picked: which weekdays to use. -->
+        <fieldset class="field field-wide weekday-picks" id="shift-weekdays-field" hidden>
+          <legend class="field-label">On these days</legend>
+          <div class="weekday-row">
+            <label><input type="checkbox" value="1"> Mon</label>
+            <label><input type="checkbox" value="2"> Tue</label>
+            <label><input type="checkbox" value="3"> Wed</label>
+            <label><input type="checkbox" value="4"> Thu</label>
+            <label><input type="checkbox" value="5"> Fri</label>
+            <label><input type="checkbox" value="6"> Sat</label>
+            <label><input type="checkbox" value="0"> Sun</label>
+          </div>
+        </fieldset>
         <div class="field">
           <label for="shift-start" class="field-label">Start time</label>
           <input type="time" id="shift-start">
@@ -113,14 +131,14 @@
         </div>
         <div class="field" id="shift-people-field">
           <label for="shift-people" class="field-label">People needed</label>
-          <input type="number" id="shift-people" min="1" value="1" inputmode="numeric">
+          <input type="number" id="shift-people" min="1" max="20" step="1" value="1" inputmode="numeric">
         </div>
-        <div class="field field-wide">
-          <label for="shift-employee" class="field-label">Employee <span class="required">(optional)</span></label>
-          <select id="shift-employee"></select>
-        </div>
+        <!-- app.js puts one dropdown here per person needed. -->
+        <div class="field-wide person-picks" id="shift-person-list"></div>
       </div>
 
+      <p id="shift-dates-summary" class="field-note dates-summary" hidden></p>
+      <p id="shift-warning" class="form-warning" role="status" hidden></p>
       <p id="shift-error" class="form-error" role="alert" hidden></p>
 
       <div class="sheet-actions">

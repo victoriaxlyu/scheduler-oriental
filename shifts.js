@@ -138,6 +138,87 @@ function editShift(shift, details, employees, roles) {
   }
 }
 
+// ===== Several days and warnings (written by Claude) =====
+
+// "2026-12-24" → a Date in your own time zone. (new Date("2026-12-24") would read it as UTC,
+// which can land on the day before in the US.) Months count from 0, hence month - 1.
+function dateFromText(text) {
+  const [year, month, day] = text.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+// A Date → "2026-12-24".
+function textFromDate(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+const MAX_RANGE_DAYS = 92; // about 3 months
+
+// Every date from fromText to toText (both included) that falls on one of the weekdays.
+// weekdays are numbers like getDay() gives: Sunday 0, Monday 1 ... Saturday 6.
+// With no toText, it's just the one date (weekdays are ignored).
+function datesInRange(fromText, toText, weekdays) {
+  if (!fromText) {
+    throw new Error("Pick a start date");
+  }
+  if (!toText) {
+    return [fromText];
+  }
+  // "YYYY-MM-DD" texts compare correctly as text, like times do.
+  if (toText < fromText) {
+    throw new Error("End date must be on or after start date");
+  }
+
+  const dates = [];
+  let date = dateFromText(fromText);
+  const last = dateFromText(toText);
+  let dayCount = 0;
+  while (date <= last) {
+    dayCount++;
+    if (dayCount > MAX_RANGE_DAYS) {
+      throw new Error(`Pick a range of ${MAX_RANGE_DAYS} days or less`);
+    }
+    if (weekdays.includes(date.getDay())) {
+      dates.push(textFromDate(date));
+    }
+    // Next day. JavaScript rolls Dec 32 over to Jan 1 for us.
+    date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  }
+  if (dates.length === 0) {
+    throw new Error("None of the picked weekdays fall in that range");
+  }
+  return dates;
+}
+
+// Warnings for one date's details: people who are unavailable that day, or who already
+// work a shift that overlaps. They never stop a save; the form just shows them.
+// ignoreShiftId is the shift being edited (so it doesn't overlap with itself), or null.
+function shiftWarnings(details, shiftList, employees, ignoreShiftId) {
+  const warnings = [];
+  for (const name of details.assignedTo) {
+    if (name === null) {
+      continue;
+    }
+    const person = employees.find((e) => e.name === name);
+    if (person && (person.unavailableDates || []).includes(details.date)) {
+      warnings.push(`${name} is unavailable on ${details.date}`);
+    }
+    for (const other of shiftList) {
+      if (other.id === ignoreShiftId || other.assignedTo !== name || other.date !== details.date) {
+        continue;
+      }
+      // Two time ranges overlap when each one starts before the other ends.
+      // (10:30-15:30 and 15:30-18:00 only touch, so they don't overlap.)
+      if (details.start < other.end && other.start < details.end) {
+        warnings.push(`${name} already works ${other.start}–${other.end} on ${details.date}`);
+      }
+    }
+  }
+  return warnings;
+}
+
 // ===== YOUR TURN: addShift and removeShift =====
 // shifts.test.js already has tests for these. Run `node shifts.test.js` until they all PASS.
 
@@ -186,6 +267,6 @@ function removeShift(shiftList, shiftId) {
 // Lets Node's require() use these functions (see shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
-  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift };
+  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings };
 }
 

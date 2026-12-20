@@ -784,3 +784,43 @@ main {
 #staff-new-fields .field + .field {
   margin-top: 12px;
 }
+
+/* ===== Add shift: several days and one dropdown per person ===== */
+.weekday-picks {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.weekday-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weekday-row label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.weekday-row input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.person-picks {
+  display: grid;
+  gap: 8px;
+}
+
+.dates-summary {
+  margin: 12px 0 0;
+}

@@ -525,18 +525,89 @@ function fillRoleOptions(selectedRole) {
   select.value = selectedRole;
 }
 
-// Only employees with the chosen role can be picked. If the person picked before
-// doesn't have this role, the choice goes back to "Nobody yet".
-function fillEmployeeOptions(role, selectedName) {
-  const select = document.getElementById("shift-employee");
-  select.innerHTML = "";
-  select.append(new Option("Nobody yet", ""));
-  for (const person of employees.filter((e) => e.roles.includes(role))) {
-    select.append(new Option(person.name, person.name));
+// ----- One dropdown per person -----
+
+// How many people the form asks for: a whole number from 1 to 20.
+// (The box could hold "2.5" or be empty, so we tidy it here.)
+function peopleCount() {
+  const typed = Math.floor(Number(document.getElementById("shift-people").value));
+  if (!typed || typed < 1) {
+    return 1;
   }
-  const stillMatches = hasRole(selectedName, role);
-  select.value = stillMatches ? selectedName : "";
+  return Math.min(typed, 20);
 }
+
+// The names picked in the dropdowns, in order. "Leave open" becomes null.
+// e.g. ["Ben", null, null]
+function readPersonPicks() {
+  const selects = document.querySelectorAll("#shift-person-list select");
+  return [...selects].map((select) => select.value || null);
+}
+
+// Draws `count` dropdowns. Each lists "Leave open" plus only the employees with this role.
+// keepNames are the earlier picks: each one stays if that person still has the role.
+function renderPersonDropdowns(count, role, keepNames) {
+  const list = document.getElementById("shift-person-list");
+  list.innerHTML = "";
+  const people = employees.filter((e) => e.roles.includes(role));
+  for (let i = 0; i < count; i++) {
+    const id = `shift-person-${i}`;
+    const label = document.createElement("label");
+    label.className = "field-label";
+    label.htmlFor = id; // htmlFor is how JavaScript writes the label's "for" attribute
+    label.textContent = shiftFormMode === "edit" ? "Employee" : `Person ${i + 1}`;
+
+    const select = document.createElement("select");
+    select.id = id;
+    select.append(new Option("Leave open", ""));
+    for (const person of people) {
+      const text = person.status === "invited" ? `${person.name} (invite pending)` : person.name;
+      select.append(new Option(text, person.name));
+    }
+    const kept = keepNames[i];
+    select.value = kept && hasRole(kept, role) ? kept : "";
+
+    list.append(label, select);
+  }
+}
+
+// Redraws the dropdowns after the role or the number of people changes, keeping picks.
+function refreshPersonDropdowns() {
+  const count = shiftFormMode === "edit" ? 1 : peopleCount();
+  renderPersonDropdowns(count, document.getElementById("shift-role").value, readPersonPicks());
+}
+
+// ----- Several days (Add only) -----
+
+// The weekday boxes that are ticked, as numbers (Sunday 0 ... Saturday 6).
+function readWeekdays() {
+  const boxes = document.querySelectorAll("#shift-weekdays-field input:checked");
+  return [...boxes].map((box) => Number(box.value));
+}
+
+// Ticks just one weekday box, e.g. the weekday of the From date.
+function tickOnlyWeekday(dayNumber) {
+  for (const box of document.querySelectorAll("#shift-weekdays-field input")) {
+    box.checked = Number(box.value) === dayNumber;
+  }
+}
+
+// The weekday boxes only matter once there's a To date.
+function updateWeekdayVisibility() {
+  const hasTo = document.getElementById("shift-to").value !== "";
+  document.getElementById("shift-weekdays-field").hidden = shiftFormMode === "edit" || !hasTo;
+}
+
+// Every date this form would add to. Throws (with a message for the form) if the range is bad.
+function readShiftDates() {
+  const from = document.getElementById("shift-date").value;
+  if (shiftFormMode === "edit") {
+    return [from];
+  }
+  return datesInRange(from, document.getElementById("shift-to").value, readWeekdays());
+}
+
+// ----- Opening, reading and closing the panel -----
 
 // Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
 function openAddShiftForm(dateText) {
@@ -545,15 +616,21 @@ function openAddShiftForm(dateText) {
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Add shift";
   document.getElementById("shift-submit").textContent = "Add shift";
+  document.getElementById("shift-date-label").textContent = "From";
+  document.getElementById("shift-to-field").hidden = false;
   document.getElementById("shift-people-field").hidden = false;
   document.getElementById("shift-date").value = dateText;
+  tickOnlyWeekday(parseDate(dateText).getDay());
+  updateWeekdayVisibility();
   fillRoleOptions(roles[0]);
-  fillEmployeeOptions(roles[0], null);
+  renderPersonDropdowns(1, roles[0], []);
   hideShiftFormError();
+  updateShiftWarnings();
   document.getElementById("shift-dialog").showModal();
 }
 
-// Opens the panel in "edit" mode, filled in from the shift.
+// Opens the panel in "edit" mode, filled in from the shift. Edit changes one shift,
+// so there's one date and one person.
 function openEditShiftForm(shiftId) {
   const shift = findShift(shiftId);
   shiftFormMode = "edit";
@@ -561,14 +638,17 @@ function openEditShiftForm(shiftId) {
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Edit shift";
   document.getElementById("shift-submit").textContent = "Save changes";
-  // One shift holds one person, so "People needed" only makes sense when adding.
+  document.getElementById("shift-date-label").textContent = "Date";
+  document.getElementById("shift-to-field").hidden = true;
   document.getElementById("shift-people-field").hidden = true;
+  updateWeekdayVisibility();
   document.getElementById("shift-date").value = shift.date;
   document.getElementById("shift-start").value = shift.start;
   document.getElementById("shift-end").value = shift.end;
   fillRoleOptions(shift.role);
-  fillEmployeeOptions(shift.role, shift.assignedTo);
+  renderPersonDropdowns(1, shift.role, [shift.assignedTo]);
   hideShiftFormError();
+  updateShiftWarnings();
   document.getElementById("shift-dialog").showModal();
 }
 
@@ -576,19 +656,61 @@ function closeShiftForm() {
   document.getElementById("shift-dialog").close();
 }
 
-// Everything typed into the panel, as one object:
-// { date, start, end, role, peopleNeeded, assignedTo }
-// assignedTo is a list, one entry per person (null for an open spot), the same shape addShift uses.
+// The panel's details for its first date, in the shape addShift and editShift expect:
+// { date, start, end, role, assignedTo }
+// assignedTo is a list, one entry per person (null for an open spot).
+// For several days, copy it with a different date: { ...readShiftForm(), date: "2026-12-23" }
 function readShiftForm() {
   return {
     date: document.getElementById("shift-date").value,
     start: document.getElementById("shift-start").value,
     end: document.getElementById("shift-end").value,
     role: document.getElementById("shift-role").value,
-    peopleNeeded: Number(document.getElementById("shift-people").value), // "3" → 3
-    // "" (Nobody yet) becomes null; `||` picks the right side when the left is empty.
-    assignedTo: [document.getElementById("shift-employee").value || null],
+    assignedTo: readPersonPicks(),
   };
+}
+
+// Shows which days will be added, and any warnings (unavailable, overlapping).
+// Warnings never stop a save. Runs every time something in the form changes.
+function updateShiftWarnings() {
+  const summary = document.getElementById("shift-dates-summary");
+  const box = document.getElementById("shift-warning");
+  let dates;
+  try {
+    dates = readShiftDates();
+  } catch (error) {
+    // A bad date range: the error shows when they press Add. Nothing to warn about yet.
+    summary.hidden = true;
+    box.hidden = true;
+    return;
+  }
+
+  if (shiftFormMode === "add" && dates.length > 1) {
+    const first = formatDay(parseDate(dates[0]));
+    const last = formatDay(parseDate(dates[dates.length - 1]));
+    summary.textContent = `Adds to ${dates.length} days, ${first} to ${last}.`;
+    summary.hidden = false;
+  } else {
+    summary.hidden = true;
+  }
+
+  const base = readShiftForm();
+  const ignoreId = shiftFormMode === "edit" ? shiftIdBeingEdited : null;
+  let warnings = [];
+  for (const date of dates) {
+    // { ...base, date } copies base with a different date.
+    warnings = warnings.concat(shiftWarnings({ ...base, date }, shifts, employees, ignoreId));
+  }
+  if (warnings.length === 0) {
+    box.hidden = true;
+    return;
+  }
+  const shown = warnings.slice(0, 6); // a long range could list many; show the first few
+  if (warnings.length > shown.length) {
+    shown.push(`…and ${warnings.length - shown.length} more`);
+  }
+  box.textContent = "Heads up (you can still save):\n" + shown.join("\n");
+  box.hidden = false;
 }
 
 function showShiftFormError(message) {
@@ -920,11 +1042,23 @@ function setUp() {
   // Add / Edit shift panel
   const shiftDialog = document.getElementById("shift-dialog");
   document.getElementById("add-shift-btn").addEventListener("click", () => openAddShiftForm(toDateText(focusDate)));
-  document.getElementById("shift-role").addEventListener("change", (event) => {
-    const picked = document.getElementById("shift-employee").value;
-    fillEmployeeOptions(event.target.value, picked);
+  document.getElementById("shift-role").addEventListener("change", refreshPersonDropdowns);
+  document.getElementById("shift-people").addEventListener("input", refreshPersonDropdowns);
+  document.getElementById("shift-to").addEventListener("input", updateWeekdayVisibility);
+  document.getElementById("shift-date").addEventListener("change", () => {
+    const from = document.getElementById("shift-date").value;
+    if (from && document.getElementById("shift-to").value === "") {
+      tickOnlyWeekday(parseDate(from).getDay());
+    }
   });
-  document.getElementById("shift-form").addEventListener("input", hideShiftFormError);
+  // Any change anywhere in the form: clear the old error and recheck the warnings.
+  // ("input" fires while typing; "change" fires when a dropdown or checkbox changes.)
+  for (const eventName of ["input", "change"]) {
+    document.getElementById("shift-form").addEventListener(eventName, () => {
+      hideShiftFormError();
+      updateShiftWarnings();
+    });
+  }
   document.getElementById("shift-cancel").addEventListener("click", closeShiftForm);
   document.getElementById("shift-form").addEventListener("submit", handleShiftFormSubmit);
   closeOnBackdropClick(shiftDialog, closeShiftForm);
@@ -1016,16 +1150,25 @@ function handleApproveClick(shiftId) {
 // Runs when "Add shift" is pressed in the Add shift panel.
 // (handleShiftFormSubmit calls this; Edit is already handled there.)
 function handleAddShiftSubmit() {
-  // TODO (you), after writing addShift in shifts.js:
-  // 1. const details = readShiftForm();
-  //    It gives { date, start, end, role, peopleNeeded, assignedTo }.
-  // 2. try {
-  //      addShift(shifts, details, employees, roles);
-  //      closeShiftForm();
-  //      render();
-  //    } catch (error) {
-  //      showShiftFormError(error.message);   // shows inside the panel, like the Drop form
-  //    }
+  // TODO (you), after writing addShift in shifts.js. The form can now cover several days,
+  // and addShift handles one date, so loop over the dates:
+  // try {
+  //   const dates = readShiftDates();   // e.g. ["2026-12-21", "2026-12-22", ...]; throws if the range is bad
+  //   const base = readShiftForm();     // { date, start, end, role, assignedTo: ["Ben", null] }
+  //   // 1. Check every date first, so a problem adds nothing at all:
+  //   for (const date of dates) {
+  //     checkShiftDetails({ ...base, date }, employees, roles);
+  //   }
+  //   // 2. Then add them. { ...base, date } is a copy of base with a different date.
+  //   for (const date of dates) {
+  //     addShift(shifts, { ...base, date }, employees, roles);
+  //   }
+  //   closeShiftForm();
+  //   render();
+  // } catch (error) {
+  //   showShiftFormError(error.message);   // e.g. "Amy is picked twice"
+  // }
+  // Warnings (unavailable, overlapping) are already shown by the form and don't block saving.
   showShiftFormError("handleAddShiftSubmit isn't written yet");
 }
 
