@@ -1,6 +1,6 @@
 // Tests for the shift rules. Run in the terminal with:  node shifts.test.js
 // require() loads the functions that shifts.js shares through module.exports.
-const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift } = require("./shifts.js");
+const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift } = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -138,6 +138,78 @@ test("editShift clears a pending claim when the claimer no longer matches the ro
   assert.strictEqual(s.status, "open");
   assert.strictEqual(s.claimedBy, null);
   assert.strictEqual(s.droppedBy, "Amy");
+});
+
+// ===== addShift and removeShift (you write these in shifts.js) =====
+
+// Details for a new kitchen shift, with some fields changed.
+function newShiftDetails(changes) {
+  return { date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", peopleNeeded: 1, assignedTo: null, ...changes };
+}
+
+test("addShift with 1 person and an employee adds one scheduled shift", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  const added = addShift(shiftList, newShiftDetails({ assignedTo: "Amy" }), employees, roles);
+  assert.strictEqual(added.length, 1);
+  assert.strictEqual(shiftList.length, 5);
+  assert.strictEqual(added[0].assignedTo, "Amy");
+  assert.strictEqual(added[0].status, "scheduled");
+  assert.strictEqual(added[0].date, "2027-01-12");
+  assert.strictEqual(added[0].role, "kitchen");
+  assert.strictEqual(added[0].dropWasEmergency, false);
+  assert.strictEqual(added[0].droppedBy, null);
+  assert.strictEqual(added[0].claimedBy, null);
+});
+
+test("addShift with 3 people makes 3 shifts, only the first assigned", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  const added = addShift(shiftList, newShiftDetails({ peopleNeeded: 3, assignedTo: "Ben" }), employees, roles);
+  // .map turns each shift into its status, so we can compare the whole list at once.
+  assert.deepStrictEqual(added.map((s) => s.status), ["scheduled", "open", "open"]);
+  assert.deepStrictEqual(added.map((s) => s.assignedTo), ["Ben", null, null]);
+  assert.strictEqual(shiftList.length, 7);
+});
+
+test("addShift with nobody makes open shifts", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  const added = addShift(shiftList, newShiftDetails({ peopleNeeded: 2 }), employees, roles);
+  assert.deepStrictEqual(added.map((s) => s.status), ["open", "open"]);
+});
+
+test("addShift gives new ids above the highest id, even after a removal", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  removeShift(shiftList, 2); // now 3 shifts, ids 1, 3, 4
+  const added = addShift(shiftList, newShiftDetails({ peopleNeeded: 2 }), employees, roles);
+  assert.deepStrictEqual(added.map((s) => s.id), [5, 6]);
+  const ids = shiftList.map((s) => s.id);
+  assert.strictEqual(new Set(ids).size, ids.length); // a Set drops repeats, so equal sizes = no repeats
+});
+
+test("addShift rejects 0 people", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: 0 }), employees, roles), /People needed must be at least 1/);
+  assert.strictEqual(shiftList.length, 4);
+});
+
+test("addShift uses the same checks as edit", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  assert.throws(() => addShift(shiftList, newShiftDetails({ start: "16:00", end: "10:00" }), employees, roles), /End time must be after start time/);
+  assert.throws(() => addShift(shiftList, newShiftDetails({ role: "cashier", assignedTo: "Amy" }), employees, roles), /Amy works kitchen, not cashier/);
+  assert.strictEqual(shiftList.length, 4);
+});
+
+test("removeShift takes the shift out and returns it", () => {
+  const { shiftList } = makeTestData();
+  const removed = removeShift(shiftList, 2);
+  assert.strictEqual(removed.id, 2);
+  assert.strictEqual(shiftList.length, 3);
+  assert.strictEqual(shiftList.some((s) => s.id === 2), false);
+});
+
+test("removeShift throws for an unknown id", () => {
+  const { shiftList } = makeTestData();
+  assert.throws(() => removeShift(shiftList, 99), /Shift not found/);
+  assert.strictEqual(shiftList.length, 4);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.
