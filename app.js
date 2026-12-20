@@ -1,7 +1,6 @@
 // app.js builds the Schedule page.
 // It loads after shifts.js (the rules) and sample-data.js, so it can use
 // dropShift, claimShift, approveClaim, employees and shifts.
-
 // ===== Labels shown next to shifts that stand out =====
 const STATUS_LABELS = {
   scheduled: "",
@@ -542,18 +541,21 @@ function handleCancelDropClick(shiftId) {
 } 
 
 function handleClaimClick(shiftId) {
-  // TODO (you):
-  // 1. Get the shift with findShift(shiftId).
-  // 2. In a try/catch, call claimShift(shift, currentUser).
-  //    currentUser is whoever is picked in "Viewing as".
-  // 3. On an error, alert(error.message).
-  // 4. Call render();
+  const shift = findShift(shiftId);
+  try {
+    claimShift(shift, currentUser);
+    render();
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
 function handleApproveClick(shiftId) {
-  // TODO (you):
-  // 1. Get the shift with findShift(shiftId).
-  // 2. In a try/catch, call approveClaim(shift).
-  // 3. On an error, alert(error.message).
-  // 4. Call render();
+  const shift = findShift(shiftId);
+  try {
+    approveClaim(shift);
+    render();
+  } catch (error) {
+    alert(error.message);
+  }
 }
