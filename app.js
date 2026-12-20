@@ -747,6 +747,12 @@ function readShiftDates() {
 
 // Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
 function openAddShiftForm(dateText) {
+  // A removal still waiting for Undo becomes final now. Otherwise a new shift could get
+  // the removed shift's id (the highest id + 1), and Undo would then fail.
+  if (undoShift) {
+    finalizeRemoval(undoShift);
+    hideUndoToast();
+  }
   shiftFormMode = "add";
   shiftIdBeingEdited = null;
   document.getElementById("shift-form").reset();
@@ -833,6 +839,15 @@ function updateShiftWarnings() {
   const base = readShiftForm();
   const ignoreId = shiftFormMode === "edit" ? shiftIdBeingEdited : null;
   let warnings = [];
+
+  // Edit: the person on this shift may have lost this role in the Staff panel. Their name
+  // can't be picked, so the dropdown shows "Leave open". Say so before they save.
+  if (shiftFormMode === "edit") {
+    const assignee = findShift(shiftIdBeingEdited).assignedTo;
+    if (assignee !== null && !hasRole(assignee, base.role) && base.assignedTo[0] === null) {
+      warnings.push(`${assignee} no longer works ${base.role}, so saving leaves this shift open`);
+    }
+  }
   for (const date of dates) {
     // { ...base, date } copies base with a different date.
     warnings = warnings.concat(shiftWarnings({ ...base, date }, shifts, employees, ignoreId));
@@ -1106,7 +1121,7 @@ function updateStaffWarning() {
     const word = counts[role] === 1 ? "shift" : "shifts";
     return `${employeeBeingEdited} still has ${counts[role]} ${role} ${word}.`;
   });
-  warning.textContent = lines.join("\n") + "\nYou can still save; those shifts keep their person.";
+  warning.textContent = lines.join("\n") + "\nYou can still save. Those shifts keep their person until you edit them.";
   warning.hidden = false;
 }
 
