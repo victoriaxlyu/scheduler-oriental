@@ -44,6 +44,7 @@
 
         <!-- Manager only: app.js shows it when "Viewing as" is Manager. -->
         <button type="button" id="add-shift-btn" class="btn-primary" hidden>+ Add shift</button>
+        <button type="button" id="staff-btn" hidden>Staff</button>
       </div>
 
       <!-- app.js fills this in with the list, week or month view. -->
@@ -143,8 +144,66 @@
     </form>
   </dialog>
 
+  <!-- Staff panel (manager only). One panel with three views that app.js switches between:
+       the staff list, the Add/Edit employee form, and the invite link after adding someone. -->
+  <dialog id="staff-dialog" class="sheet" aria-labelledby="staff-title">
+    <form id="staff-form" novalidate>
+      <h2 id="staff-title">Staff</h2>
+
+      <div id="staff-list-view">
+        <ul id="staff-list" class="staff-list"></ul>
+        <div class="sheet-actions">
+          <button type="button" id="staff-close">Close</button>
+          <button type="button" id="staff-add" class="btn-primary">+ Add employee</button>
+        </div>
+      </div>
+
+      <div id="staff-form-view" hidden>
+        <div id="staff-new-fields">
+          <div class="field">
+            <label for="staff-name" class="field-label">Name</label>
+            <input type="text" id="staff-name" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="staff-email" class="field-label">Email</label>
+            <input type="email" id="staff-email" autocomplete="off" inputmode="email">
+          </div>
+        </div>
+        <p id="staff-who" class="drop-preview" hidden></p>
+
+        <fieldset class="role-picks">
+          <legend class="field-label">Roles</legend>
+          <div id="staff-roles"></div>
+        </fieldset>
+
+        <p id="staff-warning" class="form-warning" role="status" hidden></p>
+        <p id="staff-error" class="form-error" role="alert" hidden></p>
+
+        <div class="sheet-actions">
+          <button type="button" id="staff-back">Back</button>
+          <button type="submit" id="staff-save" class="btn-primary">Save</button>
+        </div>
+      </div>
+
+      <div id="staff-invite-view" hidden>
+        <p id="staff-invite-intro"></p>
+        <label for="staff-invite-link" class="field-label">Invite link</label>
+        <div class="copy-row">
+          <input type="text" id="staff-invite-link" readonly>
+          <button type="button" id="staff-copy">Copy</button>
+        </div>
+        <p id="staff-copy-status" class="field-note" role="status"></p>
+        <p class="field-note">Placeholder: not sent and doesn't work yet. Sending invites by email comes in phase 5.</p>
+        <div class="sheet-actions">
+          <button type="button" id="staff-done" class="btn-primary">Back to staff</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Order matters: app.js uses things defined in the two files before it. -->
   <script src="shifts.js"></script>
+  <script src="staff.js"></script>
   <script src="sample-data.js"></script>
   <script src="app.js"></script>
 </body>

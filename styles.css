@@ -648,6 +648,8 @@ main {
   gap: 12px;
 }
 
+.sheet input[type="text"],
+.sheet input[type="email"],
 .sheet input[type="date"],
 .sheet input[type="time"],
 .sheet input[type="number"],
@@ -692,4 +694,93 @@ main {
   .field-wide {
     grid-column: 1 / -1;
   }
+}
+
+/* ===== Warnings inside forms (amber: worth knowing, never blocks saving) ===== */
+.form-warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--offered-line);
+  border-radius: 6px;
+  background: var(--offered-bg);
+  color: var(--offered);
+  font-weight: 600;
+  white-space: pre-line; /* each warning on its own line */
+}
+
+/* ===== Staff panel ===== */
+#staff-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.staff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.staff-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.staff-person {
+  flex: 1;
+  min-width: 0;
+}
+
+.staff-roles {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-transform: capitalize;
+}
+
+.tag-active {
+  background: #e3f4e8;
+  color: #1e6b34;
+}
+
+.tag-invited {
+  background: var(--pending-bg);
+  color: var(--pending);
+}
+
+.role-picks {
+  margin: 12px 0 0;
+  padding: 0;
+  border: none;
+}
+
+.role-picks .checkbox-row {
+  margin-top: 4px;
+  text-transform: capitalize;
+}
+
+.copy-row {
+  display: flex;
+  gap: 8px;
+}
+
+.copy-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  #staff-btn {
+    width: auto;
+    margin-top: 0;
+  }
+}
+
+#staff-invite-view .field-note {
+  margin-left: 0;
+}
+
+#staff-new-fields .field + .field {
+  margin-top: 12px;
 }

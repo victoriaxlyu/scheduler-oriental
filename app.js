@@ -29,6 +29,8 @@ let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
 let shiftIdBeingEdited = null;   // which shift the Edit panel is open for
 let shiftIdBeingRemoved = null;  // which shift the Remove panel is open for
+let staffMode = "list";          // the Staff panel's view: "list", "add", "edit" or "invite"
+let employeeBeingEdited = null;  // the name of the employee the Edit view is open for
 
 
 // ===== Date helpers =====
@@ -422,6 +424,7 @@ function render() {
   }
   document.getElementById("date-nav").hidden = currentView === "list";
   document.getElementById("add-shift-btn").hidden = !isManager();
+  document.getElementById("staff-btn").hidden = !isManager();
 
   if (currentView === "list") {
     renderList();
@@ -646,6 +649,200 @@ function showRemoveError(message) {
 }
 
 
+// ===== Staff panel (manager only) =====
+
+// Shows one of the panel's views and hides the others.
+function showStaffView(mode) {
+  staffMode = mode;
+  document.getElementById("staff-list-view").hidden = mode !== "list";
+  document.getElementById("staff-form-view").hidden = mode !== "add" && mode !== "edit";
+  document.getElementById("staff-invite-view").hidden = mode !== "invite";
+  const titles = { list: "Staff", add: "Add employee", edit: "Edit employee", invite: "Invite link" };
+  document.getElementById("staff-title").textContent = titles[mode];
+}
+
+function openStaffPanel() {
+  showStaffList();
+  document.getElementById("staff-dialog").showModal();
+}
+
+function closeStaffPanel() {
+  document.getElementById("staff-dialog").close();
+}
+
+// The list: each employee with their roles, Active/Invited, and an Edit button.
+// Names and emails were typed by a person, so they go in with textContent.
+function showStaffList() {
+  const list = document.getElementById("staff-list");
+  list.innerHTML = "";
+  for (const person of employees.filter((e) => e.name !== "Manager")) {
+    const item = document.createElement("li");
+
+    const info = document.createElement("div");
+    info.className = "staff-person";
+    const name = document.createElement("strong");
+    name.textContent = person.name;
+    const personRoles = document.createElement("div");
+    personRoles.className = "staff-roles";
+    personRoles.textContent = person.roles.join(", "); // ["kitchen", "cashier"] → "kitchen, cashier"
+    info.append(name, personRoles);
+
+    const status = document.createElement("span");
+    status.className = person.status === "invited" ? "tag tag-invited" : "tag tag-active";
+    status.textContent = person.status === "invited" ? "Invited" : "Active";
+
+    item.append(info, status);
+    addButton(item, "Edit", () => showEditEmployeeForm(person.name), false);
+    list.appendChild(item);
+  }
+  showStaffView("list");
+}
+
+// One checkbox per role, from the roles list. checkedRoles are ticked.
+function fillRoleCheckboxes(checkedRoles) {
+  const box = document.getElementById("staff-roles");
+  box.innerHTML = "";
+  for (const role of roles) {
+    const label = document.createElement("label");
+    label.className = "checkbox-row";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = role;
+    checkbox.checked = checkedRoles.includes(role);
+    checkbox.addEventListener("change", updateStaffWarning);
+    label.append(checkbox, " ", role);
+    box.appendChild(label);
+  }
+}
+
+function showAddEmployeeForm() {
+  employeeBeingEdited = null;
+  document.getElementById("staff-new-fields").hidden = false;
+  document.getElementById("staff-who").hidden = true;
+  document.getElementById("staff-name").value = "";
+  document.getElementById("staff-email").value = "";
+  fillRoleCheckboxes([]);
+  hideStaffMessages();
+  document.getElementById("staff-save").textContent = "Add employee";
+  showStaffView("add");
+  document.getElementById("staff-name").focus();
+}
+
+// Edit changes roles only. Name and email are shown but can't change, because shifts
+// refer to people by name.
+function showEditEmployeeForm(name) {
+  const person = employees.find((e) => e.name === name);
+  employeeBeingEdited = name;
+  document.getElementById("staff-new-fields").hidden = true;
+  const who = document.getElementById("staff-who");
+  who.textContent = `${person.name} · ${person.email}`;
+  who.hidden = false;
+  fillRoleCheckboxes(person.roles);
+  hideStaffMessages();
+  document.getElementById("staff-save").textContent = "Save changes";
+  showStaffView("edit");
+}
+
+// The roles whose boxes are ticked, e.g. ["kitchen"].
+function checkedRoles() {
+  const boxes = document.querySelectorAll("#staff-roles input:checked");
+  return [...boxes].map((box) => box.value);
+}
+
+// What the form holds, in the shape addEmployee expects.
+function readEmployeeForm() {
+  return {
+    name: document.getElementById("staff-name").value,
+    email: document.getElementById("staff-email").value,
+    roles: checkedRoles(),
+    inviteToken: makeInviteToken(),
+  };
+}
+
+// A random code for the invite link. crypto.randomUUID() makes one like
+// "3b241101-e2bb-4255-8caf-4136c566a962". Older browsers may not have it, so there's a fallback.
+function makeInviteToken() {
+  if (window.crypto && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+// Edit only: warn if a role being removed still has shifts. Saving is still allowed.
+function updateStaffWarning() {
+  const warning = document.getElementById("staff-warning");
+  if (staffMode !== "edit") {
+    warning.hidden = true;
+    return;
+  }
+  const leftOver = shiftsOutsideRoles(employeeBeingEdited, checkedRoles(), shifts);
+  if (leftOver.length === 0) {
+    warning.hidden = true;
+    return;
+  }
+  // Count them per role, e.g. { kitchen: 3 }.
+  const counts = {};
+  for (const shift of leftOver) {
+    counts[shift.role] = (counts[shift.role] || 0) + 1;
+  }
+  const lines = Object.keys(counts).map((role) => {
+    const word = counts[role] === 1 ? "shift" : "shifts";
+    return `${employeeBeingEdited} still has ${counts[role]} ${role} ${word}.`;
+  });
+  warning.textContent = lines.join("\n") + "\nYou can still save; those shifts keep their person.";
+  warning.hidden = false;
+}
+
+function showStaffError(message) {
+  const error = document.getElementById("staff-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function hideStaffMessages() {
+  document.getElementById("staff-error").hidden = true;
+  document.getElementById("staff-warning").hidden = true;
+}
+
+// After adding someone: show their (placeholder) invite link with a Copy button.
+function showInviteLink(employee) {
+  // location.href is this page's address; the part after # is ignored by the page for now.
+  const pageAddress = location.href.split("#")[0];
+  document.getElementById("staff-invite-link").value = `${pageAddress}#invite=${employee.inviteToken}`;
+  document.getElementById("staff-invite-intro").textContent =
+    `${employee.name} was added with status Invited. They can be given shifts now.`;
+  document.getElementById("staff-copy-status").textContent = "";
+  showStaffView("invite");
+  // TODO (phase 5): send this link to employee.email instead of only showing it here.
+}
+
+// Copies the link. navigator.clipboard isn't available everywhere (for example some
+// pages opened straight from a file), so if it fails we select the text for the person to copy.
+// async/await: writeText takes a moment, and await waits for it before moving on.
+async function copyInviteLink() {
+  const input = document.getElementById("staff-invite-link");
+  const status = document.getElementById("staff-copy-status");
+  try {
+    await navigator.clipboard.writeText(input.value);
+    status.textContent = "Copied";
+  } catch (error) {
+    input.select();
+    status.textContent = "Select and copy the link";
+  }
+}
+
+// Runs when Save is pressed (or Enter in the form). Adding and editing are your handlers.
+function handleStaffFormSubmit(event) {
+  event.preventDefault();
+  if (staffMode === "add") {
+    handleAddEmployeeSubmit();
+  } else if (staffMode === "edit") {
+    handleEditEmployeeSubmit();
+  }
+  // In the list and invite views, Enter does nothing.
+}
+
+
 // ===== Shared by all the panels =====
 
 // The date, time and role at the top of a panel.
@@ -672,7 +869,8 @@ function closeOnBackdropClick(dialog, closePanel) {
 
 function setUp() {
   const select = document.getElementById("user-select");
-  for (const person of employees) {
+  // Only Active employees can be picked: Invited ones have no account yet.
+  for (const person of employees.filter((e) => e.status === "active")) {
     const option = document.createElement("option");
     option.value = person.name;
     option.textContent = person.name;
@@ -733,6 +931,19 @@ function setUp() {
   shiftDialog.addEventListener("close", () => {
     shiftIdBeingEdited = null;
   });
+
+  // Staff panel
+  document.getElementById("staff-btn").addEventListener("click", openStaffPanel);
+  document.getElementById("staff-close").addEventListener("click", closeStaffPanel);
+  document.getElementById("staff-add").addEventListener("click", showAddEmployeeForm);
+  document.getElementById("staff-back").addEventListener("click", showStaffList);
+  document.getElementById("staff-done").addEventListener("click", showStaffList);
+  document.getElementById("staff-copy").addEventListener("click", copyInviteLink);
+  document.getElementById("staff-form").addEventListener("submit", handleStaffFormSubmit);
+  document.getElementById("staff-form").addEventListener("input", () => {
+    document.getElementById("staff-error").hidden = true;
+  });
+  closeOnBackdropClick(document.getElementById("staff-dialog"), closeStaffPanel);
 
   // Remove shift panel
   const removeDialog = document.getElementById("remove-dialog");
@@ -830,4 +1041,32 @@ function handleRemoveConfirm() {
   //   showRemoveError(error.message);   // shows inside the panel
   // }
   showRemoveError("handleRemoveConfirm isn't written yet");
+}
+
+// Runs when "Add employee" is pressed in the Staff panel.
+function handleAddEmployeeSubmit() {
+  // TODO (you):
+  // try {
+  //   const newEmployee = addEmployee(employees, readEmployeeForm(), roles);
+  //   showInviteLink(newEmployee);   // shows the placeholder link and Copy button
+  //   render();
+  // } catch (error) {
+  //   showStaffError(error.message); // e.g. "Enter a valid email address"
+  // }
+  showStaffError("handleAddEmployeeSubmit isn't written yet");
+}
+
+// Runs when "Save changes" is pressed while editing an employee's roles.
+function handleEditEmployeeSubmit() {
+  // TODO (you):
+  // employeeBeingEdited holds the name of the person being edited.
+  // try {
+  //   const person = employees.find((e) => e.name === employeeBeingEdited);
+  //   setEmployeeRoles(person, readEmployeeForm().roles, roles);
+  //   showStaffList();   // back to the list, showing the new roles
+  //   render();          // shift dropdowns and Claim buttons use roles, so redraw
+  // } catch (error) {
+  //   showStaffError(error.message);
+  // }
+  showStaffError("handleEditEmployeeSubmit isn't written yet");
 }
