@@ -54,6 +54,35 @@
     </section>
   </main>
 
+  <!-- Drop panel. <dialog> is a built-in pop-up box that lives inside the page:
+       app.js opens it with showModal(), which dims the page behind it.
+       styles.css makes it a bottom sheet on iPhone and a centered box on laptop. -->
+  <dialog id="drop-dialog" class="sheet" aria-labelledby="drop-title">
+    <!-- novalidate: we show our own error inside the form instead of the browser's bubble. -->
+    <form id="drop-form" novalidate>
+      <h2 id="drop-title">Drop this shift?</h2>
+      <div id="drop-preview" class="drop-preview"></div>
+
+      <label for="drop-reason" class="field-label">Reason <span class="required">(required)</span></label>
+      <textarea id="drop-reason" rows="3" aria-required="true" aria-describedby="drop-error"></textarea>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="drop-emergency" aria-describedby="drop-medical-note">
+        This is sickness or an emergency
+      </label>
+      <p id="drop-medical-note" class="field-note">Please don't include medical details. "Sick" is enough.</p>
+
+      <p id="drop-next" class="next-step" aria-live="polite"></p>
+
+      <p id="drop-error" class="form-error" role="alert" hidden></p>
+
+      <div class="sheet-actions">
+        <button type="button" id="drop-keep">Keep my shift</button>
+        <button type="submit" class="btn-danger">Drop shift</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Order matters: app.js uses things defined in the two files before it. -->
   <script src="shifts.js"></script>
   <script src="sample-data.js"></script>

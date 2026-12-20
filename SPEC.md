@@ -35,6 +35,10 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   notified right away. Do not ask for medical details. The employee is asked to help find a cover,
   but the shift stays `open`, so anyone with the matching role can claim it.
 - **Every drop records who dropped it** (`droppedBy`), because an open shift has nobody assigned.
+- **Cancel drop**: the employee who dropped a shift can cancel the drop while nobody has claimed it
+  (status `offered` or `open`, not `pending`). The shift goes back to `scheduled`, assigned to them,
+  with the drop reason cleared. If it was a sick or emergency drop, the manager is told it was
+  cancelled. (assumed)
 - **Claim**: only an employee with the matching role, who is available and has no overlapping
   shift, can claim.
 - **Approval setting** (manager chooses):
@@ -56,6 +60,13 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 Everyone:
 1. **Schedule**: toggle between calendar view and list view (date, time, role, who is working).
    Shifts that need cover stand out with both a color and a label.
+   - **Drop form**: Drop opens a panel on the page (a bottom sheet on iPhone, a centered dialog on
+     laptop), never a browser pop-up. It shows the shift's date, time and role; a required reason
+     box; a "This is sickness or an emergency" checkbox with a note not to include medical details;
+     a message about what happens next that changes with the checkbox (a normal drop stays your
+     responsibility until covered; an emergency drop alerts the manager); and "Drop shift" and
+     "Keep my shift" buttons. Errors appear inside the form.
+   - **Cancel drop**: a button on shifts the current user dropped that nobody has claimed yet.
 2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
 3. **My Availability**: calendar to mark unavailable dates.
 
@@ -72,6 +83,7 @@ Manager only:
 | Schedule published or changed | Affected employees |
 | Shift dropped, offered or open | Manager and eligible employees |
 | Sick or emergency call-off | Manager, immediately |
+| Sick or emergency drop cancelled | Manager (assumed) |
 | Claim or swap requested, approved or declined | Manager and the employees involved |
 
 ## Design

@@ -26,6 +26,7 @@ let currentView = isLaptop ? "week" : "list"; // "list", "week" or "month"
 
 let focusDate = pickStartDate(); // which day, week or month to show
 let scrollListToFocus = true;    // list view: jump to focusDate on the next render
+let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 
 
 // ===== Date helpers =====
@@ -151,10 +152,16 @@ function shiftCard(shift, showClaim) {
 
   const actions = card.querySelector(".card-actions");
 
+  // Did the current user drop this shift, with nobody claiming it yet?
+  const droppedByMe = needsCover(shift) && shift.droppedBy === currentUser;
+
   if (shift.status === "scheduled" && shift.assignedTo === currentUser) {
-    addButton(actions, "Drop", () => handleDropClick(shift.id), false);
+    addButton(actions, "Drop", () => openDropPanel(shift.id), false);
   }
-  if (showClaim && needsCover(shift) && shift.assignedTo !== currentUser && currentUser !== "Manager") {
+  if (droppedByMe) {
+    addButton(actions, "Cancel drop", () => handleCancelDropClick(shift.id), false);
+  }
+  if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && currentUser !== "Manager") {
     addButton(actions, "Claim", () => handleClaimClick(shift.id), true);
   }
   if (shift.status === "pending" && currentUser === "Manager") {
@@ -388,6 +395,58 @@ function moveFocus(step) {
 }
 
 
+// ===== Drop panel =====
+
+const NEXT_STEP_NORMAL =
+  "Your shift will be offered to coworkers. It stays your responsibility until someone covers it " +
+  "and it's confirmed. If nobody does, you still need to work it.";
+const NEXT_STEP_EMERGENCY =
+  "Your manager will be alerted right away. The shift opens up for anyone with the right role, " +
+  "and it helps if you can ask around for a cover too.";
+
+// Fills the panel with this shift's details, clears last time's answers, and opens it.
+function openDropPanel(shiftId) {
+  const shift = findShift(shiftId);
+  shiftIdBeingDropped = shiftId;
+
+  document.getElementById("drop-preview").innerHTML = `
+    <div class="preview-date">${formatDay(parseDate(shift.date))}</div>
+    <div>${formatTime(shift.start)} – ${formatTime(shift.end)} · <span class="role">${shift.role}</span></div>
+  `;
+  document.getElementById("drop-form").reset(); // empties the text box and unticks the checkbox
+  hideDropError();
+  updateDropNextStep();
+
+  // showModal() opens the dialog on top of the page. Esc closes it.
+  document.getElementById("drop-dialog").showModal();
+}
+
+function closeDropPanel() {
+  document.getElementById("drop-dialog").close();
+}
+
+// The "what happens next" message follows the checkbox.
+function updateDropNextStep() {
+  const isEmergency = document.getElementById("drop-emergency").checked;
+  const message = document.getElementById("drop-next");
+  message.textContent = isEmergency ? NEXT_STEP_EMERGENCY : NEXT_STEP_NORMAL;
+  // classList.toggle(name, true/false) adds or removes a class.
+  message.classList.toggle("emergency", isEmergency);
+}
+
+// Shows an error inside the form, e.g. showDropError("A reason is required").
+function showDropError(message) {
+  const error = document.getElementById("drop-error");
+  error.textContent = message;
+  error.hidden = false;
+  document.getElementById("drop-reason").focus();
+}
+
+function hideDropError() {
+  document.getElementById("drop-error").hidden = true;
+}
+
+
 // ===== Set up the controls once when the page loads =====
 
 function setUp() {
@@ -426,6 +485,23 @@ function setUp() {
     focusDate = new Date();
     render();
   });
+
+  // Drop panel
+  const dialog = document.getElementById("drop-dialog");
+  document.getElementById("drop-emergency").addEventListener("change", updateDropNextStep);
+  document.getElementById("drop-reason").addEventListener("input", hideDropError);
+  document.getElementById("drop-keep").addEventListener("click", closeDropPanel);
+  // "submit" fires when "Drop shift" is pressed. handleDropSubmit is yours (bottom of file).
+  document.getElementById("drop-form").addEventListener("submit", handleDropSubmit);
+  // Tapping the dimmed area outside the panel closes it, like "Keep my shift".
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      closeDropPanel();
+    }
+  });
+  dialog.addEventListener("close", () => {
+    shiftIdBeingDropped = null;
+  });
 }
 
 setUp();
@@ -438,28 +514,35 @@ render();
 // Fill in the bodies. Each one ends by calling render() so the page updates.
 // =====================================================================
 
-function handleDropClick(shiftId) {
-  // TODO (you):
-  // 1. Get the shift object:            const shift = findShift(shiftId);
-  // 2. Ask why:                         prompt("Why are you dropping this shift?")
-  //    prompt() gives back the typed text, or null if they press Cancel.
-  //    If it's null, use `return;` to stop here.
-  // 3. Ask if it's an emergency:        confirm("Is this a sick or emergency call-off?")
-  //    confirm() gives back true (OK) or false (Cancel).
-  // 4. Call dropShift(shift, reason, isEmergency) inside try { ... } catch (error) { ... }
-  //    and show problems with alert(error.message).
-  // 5. Call render();
-  const reason = prompt("Why are you dropping this shift?");
-  if (reason === null) return;   // they pressed Cancel
-
-  const isEmergency = confirm("Is this sickness or an emergency? OK = yes, Cancel = no");
-
-  try {
-    dropShift(shift, reason, isEmergency);
-    ____();                      // redraws the page
-  } catch (error) {
-  alert(error.message);        // e.g. "A reason is required"
+// Runs when "Drop shift" is pressed in the Drop panel.
+// (The Drop button itself now opens the panel: openDropPanel above.)
+function handleDropSubmit(event) {
+  // TODO (you): same try/catch shape as your old prompt() version, but no pop-ups.
+  // 1. event.preventDefault();
+  //    A form's default action is to reload the page. This stops that.
+  // 2. const shift = findShift(shiftIdBeingDropped);
+  // 3. Read the form:
+  //    const reason = document.getElementById("drop-reason").value.trim();
+  //      .trim() removes spaces at both ends, so a reason of just "   " counts as empty.
+  //    const isEmergency = document.getElementById("drop-emergency").checked;
+  //      .checked is true when the box is ticked.
+  // 4. try {
+  //      dropShift(shift, reason, isEmergency);
+  //      closeDropPanel();
+  //      render();
+  //    } catch (error) {
+  //      showDropError(error.message);   // shows inside the form instead of alert()
+  //    }
+  event.preventDefault(); // keeps the page from reloading until you write this; replace with your code
 }
+
+// Runs when "Cancel drop" is pressed on a shift you dropped that nobody has claimed.
+function handleCancelDropClick(shiftId) {
+  // TODO (you), after writing cancelDrop(shift) in shifts.js:
+  // 1. Get the shift with findShift(shiftId).
+  // 2. In a try/catch, call cancelDrop(shift).
+  // 3. On an error, alert(error.message). (Rare here, so a pop-up is fine for now.)
+  // 4. Call render();
 }
 
 function handleClaimClick(shiftId) {

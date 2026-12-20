@@ -466,3 +466,135 @@ main {
     width: 100%;
   }
 }
+
+/* ===== Drop panel: bottom sheet on phone, centered dialog on laptop ===== */
+.btn-danger {
+  background: var(--open);
+  border-color: var(--open);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sheet {
+  /* Phone: stick to the bottom edge, full width, rounded top corners. */
+  width: 100%;
+  max-width: 100%;
+  max-height: 90vh;
+  margin: auto 0 0;
+  padding: 20px 16px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  border: none;
+  border-radius: 16px 16px 0 0;
+  background: var(--card);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+/* ::backdrop is the dimmed layer behind an open dialog. */
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.sheet h2 {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+.drop-preview {
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.drop-preview .preview-date {
+  font-weight: 700;
+}
+
+.field-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.required {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.sheet textarea {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  font-size: 16px; /* 16px or more stops iPhone from zooming in */
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  resize: vertical;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkbox-row input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.field-note {
+  margin: 0 0 0 32px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.next-step {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--offered-line);
+  border-radius: 6px;
+  background: var(--offered-bg);
+  font-size: 0.95rem;
+}
+
+.next-step.emergency {
+  border-left-color: var(--open-line);
+  background: var(--open-bg);
+}
+
+.form-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--open-line);
+  border-radius: 6px;
+  background: var(--open-bg);
+  color: var(--open);
+  font-weight: 600;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sheet-actions button {
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .sheet {
+    width: 440px;
+    margin: auto; /* centered */
+    padding: 24px;
+    border-radius: 14px;
+  }
+}
