@@ -6,12 +6,9 @@ function dropShift(shift, reason, isEmergency) {
     throw new Error("A reason is required");
   }
   shift.dropReason = reason;
-  // TODO 5 (new in SPEC.md): record who dropped it, e.g. shift.droppedBy = shift.assignedTo;
-  // Hint: do it BEFORE the emergency branch sets assignedTo to null, or the name is lost.
   shift.droppedBy = shift.assignedTo;
-  // TODO 6: remember the checkbox: shift.dropWasEmergency = isEmergency;
-  // TODO 1: emergency → status "open", assignedTo null
-  // TODO 2: otherwise → status "offered", assignedTo unchanged
+  shift.dropWasEmergency = isEmergency;
+
   if (isEmergency) {
     shift.status = "open";
     shift.assignedTo = null;   // null means "nobody" (no quotes)
@@ -20,7 +17,6 @@ function dropShift(shift, reason, isEmergency) {
   }
 }
 
-// TODO 3: claimShift(shift, employee) → claimedBy set, status "pending"
 function claimShift(shift, employee) {
   if (shift.status !== "offered" && shift.status !== "open") {
     throw new Error("This shift isn't available");
@@ -32,7 +28,6 @@ function claimShift(shift, employee) {
   shift.status = "pending";
 }
 
-// TODO 4: approveClaim(shift) → claimer becomes assignedTo, status "scheduled"
 function approveClaim(shift) {
     if (shift.status !== "pending") {
         throw new Error("No claim to approve");
@@ -41,6 +36,8 @@ function approveClaim(shift) {
     shift.status = "scheduled";
     shift.claimedBy = null;
     shift.dropReason = null;
+    shift.droppedBy = null;
+    shift.dropWasEmergency = false;
 }
 
 function cancelDrop(shift){
@@ -51,8 +48,9 @@ function cancelDrop(shift){
   shift.status = "scheduled";
   shift.dropReason = null;
   shift.droppedBy = null;
-  // TODO 6: also reset shift.dropWasEmergency = false;
+  shift.dropWasEmergency = false;
 }
+
 
 // ===== Manager tools (written by Claude) =====
 // details is what the shift form sends: { date, start, end, role, assignedTo }.
@@ -136,6 +134,10 @@ function addShift(shiftList, details, employees, roles) {
   //    - dropReason, droppedBy, claimedBy: null. dropWasEmergency: false.
   //    - id: the next id, then add 1 for the following one.
   // 5. shiftList.push(newShift) for each, and collect them in an array to return.
+  checkShiftDetails(details, employees, roles);
+  if (details.peopleNeeded < 1 && num % 1 == 0){
+    throw new Error("People needed must be a whole number, at least 1")
+  }
   throw new Error("addShift isn't written yet");
 }
 
