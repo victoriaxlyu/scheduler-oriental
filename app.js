@@ -28,6 +28,7 @@ let scrollListToFocus = true;    // list view: jump to focusDate on the next ren
 let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
 let shiftIdBeingEdited = null;   // which shift the Edit panel is open for
+let shiftIdBeingRemoved = null;  // which shift the Remove panel is open for
 
 
 // ===== Date helpers =====
@@ -179,6 +180,7 @@ function shiftCard(shift, showClaim) {
   }
   if (isManager()) {
     addButton(actions, "Edit", () => openEditShiftForm(shift.id), false);
+    addButton(actions, "Remove", () => openRemovePanel(shift.id), false);
   }
 
   if (actions.children.length === 0) {
@@ -466,10 +468,7 @@ function openDropPanel(shiftId) {
   const shift = findShift(shiftId);
   shiftIdBeingDropped = shiftId;
 
-  document.getElementById("drop-preview").innerHTML = `
-    <div class="preview-date">${formatDay(parseDate(shift.date))}</div>
-    <div>${formatTime(shift.start)} – ${formatTime(shift.end)} · <span class="role">${shift.role}</span></div>
-  `;
+  document.getElementById("drop-preview").innerHTML = shiftPreviewHTML(shift);
   document.getElementById("drop-form").reset(); // empties the text box and unticks the checkbox
   hideDropError();
   updateDropNextStep();
@@ -610,7 +609,45 @@ function handleShiftFormSubmit(event) {
 }
 
 
+// ===== Remove shift panel (manager only) =====
+
+function openRemovePanel(shiftId) {
+  const shift = findShift(shiftId);
+  shiftIdBeingRemoved = shiftId;
+  document.getElementById("remove-preview").innerHTML = shiftPreviewHTML(shift);
+
+  let message = shift.assignedTo
+    ? `${shift.assignedTo} is assigned to this shift and will no longer have it.`
+    : "Nobody is assigned to this shift.";
+  if (shift.claimedBy) {
+    message += ` ${shift.claimedBy}'s claim will be cancelled too.`;
+  }
+  document.getElementById("remove-message").textContent = message;
+
+  document.getElementById("remove-error").hidden = true;
+  document.getElementById("remove-dialog").showModal();
+}
+
+function closeRemovePanel() {
+  document.getElementById("remove-dialog").close();
+}
+
+function showRemoveError(message) {
+  const error = document.getElementById("remove-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+
 // ===== Shared by all the panels =====
+
+// The date, time and role at the top of a panel.
+function shiftPreviewHTML(shift) {
+  return `
+    <div class="preview-date">${formatDay(parseDate(shift.date))}</div>
+    <div>${formatTime(shift.start)} – ${formatTime(shift.end)} · <span class="role">${shift.role}</span></div>
+  `;
+}
 
 // Tapping the dimmed area outside a panel closes it.
 // The panel's padding is on its <form>, so a click whose target is the <dialog>
@@ -689,6 +726,16 @@ function setUp() {
   shiftDialog.addEventListener("close", () => {
     shiftIdBeingEdited = null;
   });
+
+  // Remove shift panel
+  const removeDialog = document.getElementById("remove-dialog");
+  document.getElementById("remove-keep").addEventListener("click", closeRemovePanel);
+  // "Remove shift" calls your handleRemoveConfirm (bottom of file).
+  document.getElementById("remove-confirm").addEventListener("click", handleRemoveConfirm);
+  closeOnBackdropClick(removeDialog, closeRemovePanel);
+  removeDialog.addEventListener("close", () => {
+    shiftIdBeingRemoved = null;
+  });
 }
 
 setUp();
@@ -762,4 +809,18 @@ function handleAddShiftSubmit() {
   //      showShiftFormError(error.message);   // shows inside the panel, like the Drop form
   //    }
   showShiftFormError("handleAddShiftSubmit isn't written yet");
+}
+
+// Runs when "Remove shift" is pressed in the Remove panel.
+function handleRemoveConfirm() {
+  // TODO (you), after writing removeShift in shifts.js:
+  // shiftIdBeingRemoved holds the id of the shift the panel is showing.
+  // try {
+  //   removeShift(shifts, shiftIdBeingRemoved);
+  //   closeRemovePanel();
+  //   render();
+  // } catch (error) {
+  //   showRemoveError(error.message);   // shows inside the panel
+  // }
+  showRemoveError("handleRemoveConfirm isn't written yet");
 }

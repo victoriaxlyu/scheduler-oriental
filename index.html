@@ -129,6 +129,20 @@
     </form>
   </dialog>
 
+  <!-- Remove shift confirmation (manager only). Same look as the Drop panel. -->
+  <dialog id="remove-dialog" class="sheet" aria-labelledby="remove-title">
+    <form id="remove-form" novalidate>
+      <h2 id="remove-title">Remove this shift?</h2>
+      <div id="remove-preview" class="drop-preview"></div>
+      <p id="remove-message"></p>
+      <p id="remove-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="remove-keep">Keep shift</button>
+        <button type="button" id="remove-confirm" class="btn-danger">Remove shift</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Order matters: app.js uses things defined in the two files before it. -->
   <script src="shifts.js"></script>
   <script src="sample-data.js"></script>
