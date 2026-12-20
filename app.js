@@ -517,33 +517,29 @@ render();
 // Runs when "Drop shift" is pressed in the Drop panel.
 // (The Drop button itself now opens the panel: openDropPanel above.)
 function handleDropSubmit(event) {
-  // TODO (you): same try/catch shape as your old prompt() version, but no pop-ups.
-  // 1. event.preventDefault();
-  //    A form's default action is to reload the page. This stops that.
-  // 2. const shift = findShift(shiftIdBeingDropped);
-  // 3. Read the form:
-  //    const reason = document.getElementById("drop-reason").value.trim();
-  //      .trim() removes spaces at both ends, so a reason of just "   " counts as empty.
-  //    const isEmergency = document.getElementById("drop-emergency").checked;
-  //      .checked is true when the box is ticked.
-  // 4. try {
-  //      dropShift(shift, reason, isEmergency);
-  //      closeDropPanel();
-  //      render();
-  //    } catch (error) {
-  //      showDropError(error.message);   // shows inside the form instead of alert()
-  //    }
-  event.preventDefault(); // keeps the page from reloading until you write this; replace with your code
+  event.preventDefault();
+  const shift = findShift(shiftIdBeingDropped);
+  const reason = document.getElementById("drop-reason").value.trim();
+  const isEmergency = document.getElementById("drop-emergency").checked;
+  try {
+    dropShift(shift, reason, isEmergency);
+    closeDropPanel();
+    render();
+  } catch (error) {
+    showDropError(error.message);
+  }
 }
 
 // Runs when "Cancel drop" is pressed on a shift you dropped that nobody has claimed.
 function handleCancelDropClick(shiftId) {
-  // TODO (you), after writing cancelDrop(shift) in shifts.js:
-  // 1. Get the shift with findShift(shiftId).
-  // 2. In a try/catch, call cancelDrop(shift).
-  // 3. On an error, alert(error.message). (Rare here, so a pop-up is fine for now.)
-  // 4. Call render();
-}
+  const shift = findShift(shiftId);
+  try {
+    cancelDrop(shift);
+    render();
+  } catch (error) {
+    alert(error.message);
+  }
+} 
 
 function handleClaimClick(shiftId) {
   // TODO (you):

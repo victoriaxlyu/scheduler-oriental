@@ -42,8 +42,19 @@ function approveClaim(shift) {
     shift.dropReason = null;
 }
 
+function cancelDrop(shift){
+  if (shift.status !== "offered" && shift.status !== "open") {
+    throw new Error("This drop can't be cancelled");
+  }
+  shift.assignedTo = shift.droppedBy;
+  shift.status = "scheduled";
+  shift.dropReason = null;
+  shift.droppedBy = null;
+}
+
 // Lets Node's require() use these functions (see shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
-  module.exports = { dropShift, claimShift, approveClaim };
+  module.exports = { dropShift, claimShift, approveClaim, cancelDrop };
 }
+
