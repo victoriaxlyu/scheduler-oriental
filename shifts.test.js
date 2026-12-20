@@ -187,7 +187,15 @@ test("addShift gives new ids above the highest id, even after a removal", () => 
 
 test("addShift rejects 0 people", () => {
   const { roles, employees, shiftList } = makeTestData();
-  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: 0 }), employees, roles), /People needed must be at least 1/);
+  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: 0 }), employees, roles), /People needed must be a whole number, at least 1/);
+  assert.strictEqual(shiftList.length, 4);
+});
+
+test("addShift rejects part of a person, or an empty box", () => {
+  const { roles, employees, shiftList } = makeTestData();
+  // The form gives 2.5 if someone types it, and NaN ("not a number") if the box is empty.
+  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: 2.5 }), employees, roles), /People needed must be a whole number, at least 1/);
+  assert.throws(() => addShift(shiftList, newShiftDetails({ peopleNeeded: NaN }), employees, roles), /People needed must be a whole number, at least 1/);
   assert.strictEqual(shiftList.length, 4);
 });
 

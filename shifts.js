@@ -122,7 +122,10 @@ function editShift(shift, details, employees, roles) {
 function addShift(shiftList, details, employees, roles) {
   // TODO 7 (you):
   // 1. Call checkShiftDetails(details, employees, roles) first. It throws if something's wrong.
-  // 2. If details.peopleNeeded is less than 1, throw new Error("People needed must be at least 1").
+  // 2. If details.peopleNeeded isn't a whole number, or is less than 1,
+  //    throw new Error("People needed must be a whole number, at least 1").
+  //    Number.isInteger(x) is true for 3, false for 2.5 and for NaN (an empty box).
+  //    So: if (!Number.isInteger(details.peopleNeeded) || details.peopleNeeded < 1) { ... }
   // 3. Work out the next id: Math.max(...shiftList.map((s) => s.id)) + 1
   //    The ... spreads the list of ids into Math.max(5, 9, 2) form.
   //    Don't use shiftList.length + 1: after a removal that could repeat an id.
