@@ -824,3 +824,48 @@ main {
 .dates-summary {
   margin: 12px 0 0;
 }
+
+/* ===== Grouped shift cards (several people, same shift) ===== */
+.shift-group {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.shift-group.has-cover {
+  border-left-color: var(--open-line);
+}
+
+.shift-group > summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none; /* hide the default triangle; we draw our own below */
+}
+
+.shift-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.shift-group > summary .shift-meta::after {
+  content: " ▸";
+  color: var(--muted);
+}
+
+.shift-group[open] > summary .shift-meta::after {
+  content: " ▾";
+}
+
+.group-spots {
+  padding: 0 8px 8px;
+}
+
+.group-spots .shift-card:last-child {
+  margin-bottom: 0;
+}
+
+.shift-meta .tag {
+  font-size: 0.8rem;
+}

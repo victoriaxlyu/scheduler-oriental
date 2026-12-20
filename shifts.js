@@ -219,6 +219,42 @@ function shiftWarnings(details, shiftList, employees, ignoreShiftId) {
   return warnings;
 }
 
+// ===== Grouped cards (written by Claude) =====
+// A shift needing 3 people is 3 shift objects with the same date, times and role.
+// The page shows them as one card, so we group them here.
+
+// Returns [{ key, shifts }] in time order. key is like "2026-12-22|10:30|15:30|kitchen".
+function groupShifts(list) {
+  // Sort a copy first (sort changes the list it's called on, and we don't own `list`).
+  const sorted = [...list].sort((a, b) => {
+    if (a.date !== b.date) {
+      return a.date < b.date ? -1 : 1;
+    }
+    if (a.start !== b.start) {
+      return a.start < b.start ? -1 : 1;
+    }
+    return a.id - b.id;
+  });
+
+  const groups = [];
+  const byKey = {}; // key → its group, so we can find it quickly
+  for (const shift of sorted) {
+    const key = `${shift.date}|${shift.start}|${shift.end}|${shift.role}`;
+    if (!byKey[key]) {
+      byKey[key] = { key, shifts: [] };
+      groups.push(byKey[key]);
+    }
+    byKey[key].shifts.push(shift);
+  }
+  return groups;
+}
+
+// How many spots in a group have someone in them. An offered shift still has its person
+// until someone takes it, so it counts as filled.
+function filledCount(group) {
+  return group.shifts.filter((s) => s.assignedTo !== null).length;
+}
+
 // ===== YOUR TURN: addShift and removeShift =====
 // shifts.test.js already has tests for these. Run `node shifts.test.js` until they all PASS.
 
@@ -267,6 +303,6 @@ function removeShift(shiftList, shiftId) {
 // Lets Node's require() use these functions (see shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
-  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings };
+  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount };
 }
 

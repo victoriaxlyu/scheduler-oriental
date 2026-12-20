@@ -1,6 +1,6 @@
 // Tests for the shift rules. Run in the terminal with:  node shifts.test.js
 // require() loads the functions that shifts.js shares through module.exports.
-const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings } = require("./shifts.js");
+const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount } = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -243,6 +243,43 @@ test("shiftWarnings gives nothing for open spots", () => {
   const { employees, shiftList } = makeTestData();
   const details = newShiftDetails({ date: "2026-12-24", assignedTo: [null, null] });
   assert.deepStrictEqual(shiftWarnings(details, shiftList, employees, null), []);
+});
+
+// ===== groupShifts and filledCount (grouped cards) =====
+
+// A short shift for the grouping tests.
+function spot(id, date, start, role, assignedTo, status) {
+  return { id, date, start, end: "15:00", role, assignedTo, status };
+}
+
+test("groupShifts puts the same date, time and role together and keeps roles apart", () => {
+  const list = [
+    spot(1, "2026-12-22", "10:00", "kitchen", "Amy", "scheduled"),
+    spot(2, "2026-12-22", "10:00", "cashier", "Carla", "scheduled"),
+    spot(3, "2026-12-22", "10:00", "kitchen", null, "open"),
+  ];
+  const groups = groupShifts(list);
+  assert.strictEqual(groups.length, 2);
+  const kitchen = groups.find((g) => g.key === "2026-12-22|10:00|15:00|kitchen");
+  assert.deepStrictEqual(kitchen.shifts.map((s) => s.id), [1, 3]);
+});
+
+test("groupShifts orders groups by date, then start time", () => {
+  const list = [
+    spot(1, "2026-12-23", "09:00", "kitchen", "Amy", "scheduled"),
+    spot(2, "2026-12-22", "12:00", "kitchen", "Ben", "scheduled"),
+    spot(3, "2026-12-22", "08:00", "kitchen", "Dev", "scheduled"),
+  ];
+  assert.deepStrictEqual(groupShifts(list).map((g) => g.shifts[0].id), [3, 2, 1]);
+});
+
+test("filledCount counts offered spots as filled and open ones as not", () => {
+  const group = { key: "x", shifts: [
+    spot(1, "2026-12-22", "10:00", "kitchen", "Amy", "scheduled"),
+    spot(2, "2026-12-22", "10:00", "kitchen", "Ben", "offered"),
+    spot(3, "2026-12-22", "10:00", "kitchen", null, "open"),
+  ] };
+  assert.strictEqual(filledCount(group), 2);
 });
 
 // ===== claimShift role check (TODO 9, you write this in shifts.js) =====

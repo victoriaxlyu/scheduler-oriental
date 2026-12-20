@@ -29,6 +29,10 @@ let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
 let shiftIdBeingEdited = null;   // which shift the Edit panel is open for
 let shiftIdBeingRemoved = null;  // which shift the Remove panel is open for
+// Grouped cards the person opened (or closed) stay that way after the page redraws.
+// A Set is a list that holds each value once; .has(), .add() and .delete() work with it.
+const openGroupKeys = new Set();
+const closedGroupKeys = new Set(); // groups that start open for you, but you closed
 let staffMode = "list";          // the Staff panel's view: "list", "add", "edit" or "invite"
 let employeeBeingEdited = null;  // the name of the employee the Edit view is open for
 
@@ -110,6 +114,12 @@ function hasRole(name, role) {
   return Boolean(person && person.roles.includes(role));
 }
 
+// Was this person added in the Staff panel, without an account yet?
+function isInvited(name) {
+  const person = employees.find((e) => e.name === name);
+  return Boolean(person && person.status === "invited");
+}
+
 function isManager() {
   return currentUser === "Manager";
 }
@@ -152,19 +162,37 @@ function shiftCard(shift, showClaim) {
   const card = document.createElement("div");
   card.className = `shift-card status-${shift.status}`;
 
+  // Built piece by piece with textContent, because names and roles were typed by people.
+  const top = document.createElement("div");
+  top.className = "shift-top";
+  const time = document.createElement("span");
+  time.className = "shift-time";
+  time.textContent = `${formatTime(shift.start)} – ${formatTime(shift.end)}`;
+  top.appendChild(time);
   const label = STATUS_LABELS[shift.status];
-  const badge = label ? `<span class="badge badge-${shift.status}">${label}</span>` : "";
+  if (label) {
+    const badge = document.createElement("span");
+    badge.className = `badge badge-${shift.status}`;
+    badge.textContent = label;
+    top.appendChild(badge);
+  }
 
-  card.innerHTML = `
-    <div class="shift-top">
-      <span class="shift-time">${formatTime(shift.start)} – ${formatTime(shift.end)}</span>
-      ${badge}
-    </div>
-    <div class="shift-meta"><span class="role">${shift.role}</span> · ${whoText(shift)}</div>
-    <div class="card-actions"></div>
-  `;
+  const meta = document.createElement("div");
+  meta.className = "shift-meta";
+  const role = document.createElement("span");
+  role.className = "role";
+  role.textContent = shift.role;
+  meta.append(role, ` · ${whoText(shift)}`);
+  if (isInvited(shift.assignedTo)) {
+    const invite = document.createElement("span");
+    invite.className = "tag tag-invited";
+    invite.textContent = "Invite pending";
+    meta.append(" ", invite);
+  }
 
-  const actions = card.querySelector(".card-actions");
+  const actions = document.createElement("div");
+  actions.className = "card-actions";
+  card.append(top, meta, actions);
 
   const details = dropDetails(shift);
   if (details) {
@@ -240,28 +268,108 @@ function addButton(parent, text, onClick, isPrimary) {
 
 // Shifts grouped under day headings, in time order. Days with no shifts are skipped.
 // Used by List view and by the Available Shifts tab.
+// Does this group involve the current user (their shift, their claim or their drop)?
+function groupInvolvesMe(group) {
+  return group.shifts.some((s) =>
+    s.assignedTo === currentUser || s.claimedBy === currentUser || s.droppedBy === currentUser);
+}
+
+// Several spots for the same shift, as one card that opens to show each person.
+// <details> and <summary> are built into HTML: clicking the summary opens and closes it.
+function shiftGroupCard(group) {
+  const first = group.shifts[0];
+  const filled = filledCount(group);
+  const total = group.shifts.length;
+
+  const box = document.createElement("details");
+  box.className = "shift-group";
+  if (group.shifts.some(needsCover)) {
+    box.classList.add("has-cover");
+  }
+
+  const summary = document.createElement("summary");
+  const top = document.createElement("div");
+  top.className = "shift-top";
+  const time = document.createElement("span");
+  time.className = "shift-time";
+  time.textContent = `${formatTime(first.start)} – ${formatTime(first.end)}`;
+  top.appendChild(time);
+  if (group.shifts.some(needsCover)) {
+    const badge = document.createElement("span");
+    badge.className = "badge badge-open";
+    badge.textContent = "Needs cover";
+    top.appendChild(badge);
+  }
+  const meta = document.createElement("div");
+  meta.className = "shift-meta";
+  const role = document.createElement("span");
+  role.className = "role";
+  role.textContent = first.role;
+  meta.append(role, ` · ${filled} of ${total} filled`);
+  summary.append(top, meta);
+  box.appendChild(summary);
+
+  const spots = document.createElement("div");
+  spots.className = "group-spots";
+  for (const shift of group.shifts) {
+    spots.appendChild(shiftCard(shift, false));
+  }
+  box.appendChild(spots);
+
+  // Open if the person opened it before, or if it's theirs (unless they closed it).
+  box.open = openGroupKeys.has(group.key) ||
+    (groupInvolvesMe(group) && !closedGroupKeys.has(group.key));
+
+  // "toggle" fires after it opens or closes; remember which, for the next render().
+  box.addEventListener("toggle", () => {
+    if (box.open) {
+      openGroupKeys.add(group.key);
+      closedGroupKeys.delete(group.key);
+    } else {
+      openGroupKeys.delete(group.key);
+      closedGroupKeys.add(group.key);
+    }
+  });
+  return box;
+}
+
+// Adds shift cards to parent. On the schedule, spots of the same shift share one grouped
+// card. On Available Shifts (showClaim), each spot keeps its own card, so Claim is one tap.
+function appendShiftCards(parent, list, showClaim) {
+  if (showClaim) {
+    for (const shift of list) {
+      parent.appendChild(shiftCard(shift, true));
+    }
+    return;
+  }
+  for (const group of groupShifts(list)) {
+    if (group.shifts.length === 1) {
+      parent.appendChild(shiftCard(group.shifts[0], false));
+    } else {
+      parent.appendChild(shiftGroupCard(group));
+    }
+  }
+}
+
 function renderDayGroups(container, list, showClaim) {
   container.innerHTML = "";
-  let group = null;
-  let groupDate = null;
+  const sorted = sortByDateAndTime(list);
+  // Each date once, in order. new Set(...) drops repeats; [... ] turns it back into a list.
+  const dates = [...new Set(sorted.map((s) => s.date))];
 
-  for (const shift of sortByDateAndTime(list)) {
-    if (shift.date !== groupDate) {
-      // A new day: start a new group with a heading.
-      groupDate = shift.date;
-      group = document.createElement("section");
-      group.className = "day-group";
-      group.dataset.date = shift.date; // becomes data-date="2026-12-22" in the HTML
+  for (const date of dates) {
+    const group = document.createElement("section");
+    group.className = "day-group";
+    group.dataset.date = date; // becomes data-date="2026-12-22" in the HTML
 
-      const heading = document.createElement("h2");
-      heading.textContent = formatDay(parseDate(shift.date));
-      if (shift.date === todayText()) {
-        heading.textContent += " · Today";
-      }
-      group.appendChild(heading);
-      container.appendChild(group);
+    const heading = document.createElement("h2");
+    heading.textContent = formatDay(parseDate(date));
+    if (date === todayText()) {
+      heading.textContent += " · Today";
     }
-    group.appendChild(shiftCard(shift, showClaim));
+    group.appendChild(heading);
+    appendShiftCards(group, sorted.filter((s) => s.date === date), showClaim);
+    container.appendChild(group);
   }
 }
 
@@ -320,9 +428,7 @@ function renderWeek() {
     if (dayShifts.length === 0) {
       column.insertAdjacentHTML("beforeend", `<p class="empty">No shifts</p>`);
     }
-    for (const shift of dayShifts) {
-      column.appendChild(shiftCard(shift, false));
-    }
+    appendShiftCards(column, dayShifts, false);
     view.appendChild(column);
   }
 }
@@ -369,18 +475,45 @@ function monthDayCell(date, month) {
   // Screen readers read this instead of the dots.
   cell.setAttribute("aria-label", `${formatDay(date)}: ${dayShifts.length} shifts, ${coverCount} need cover`);
 
-  // .map() turns each shift into a bit of HTML; .join("") glues them into one text.
-  const dots = dayShifts.map((s) => `<span class="dot status-${s.status}"></span>`).join("");
-  const chips = dayShifts
-    .map((s) => `<span class="chip status-${s.status}">${formatTime(s.start)} ${STATUS_LABELS[s.status] || s.assignedTo}</span>`)
-    .join("");
+  // Built with textContent, because chips can show people's names.
+  const dayNumber = document.createElement("span");
+  dayNumber.className = "day-number";
+  dayNumber.textContent = date.getDate();
+  const dots = document.createElement("span");
+  dots.className = "dots";
+  for (const shift of dayShifts) {
+    const dot = document.createElement("span");
+    dot.className = `dot status-${shift.status}`;
+    dots.appendChild(dot);
+  }
+  cell.append(dayNumber, dots);
+  if (coverCount > 0) {
+    const flag = document.createElement("span");
+    flag.className = "cover-flag";
+    flag.textContent = "Cover";
+    cell.appendChild(flag);
+  }
 
-  cell.innerHTML = `
-    <span class="day-number">${date.getDate()}</span>
-    <span class="dots">${dots}</span>
-    ${coverCount > 0 ? `<span class="cover-flag">Cover</span>` : ""}
-    <span class="chips">${chips}</span>
-  `;
+  // One chip per shift, or per group: "10:30 AM Kitchen 2/3".
+  const chips = document.createElement("span");
+  chips.className = "chips";
+  for (const group of groupShifts(dayShifts)) {
+    const first = group.shifts[0];
+    const chip = document.createElement("span");
+    if (group.shifts.length === 1) {
+      chip.className = `chip status-${first.status}`;
+      chip.textContent = `${formatTime(first.start)} ${STATUS_LABELS[first.status] || first.assignedTo}`;
+    } else {
+      const cover = group.shifts.some(needsCover);
+      chip.className = `chip status-${cover ? "open" : "scheduled"}`;
+      const role = document.createElement("span");
+      role.className = "role"; // CSS capitalizes it: "Kitchen"
+      role.textContent = first.role;
+      chip.append(`${formatTime(first.start)} `, role, ` ${filledCount(group)}/${group.shifts.length}`);
+    }
+    chips.appendChild(chip);
+  }
+  cell.appendChild(chips);
 
   cell.addEventListener("click", () => {
     if (isManager()) {
