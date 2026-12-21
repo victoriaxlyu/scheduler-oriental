@@ -1363,81 +1363,71 @@ function handleApproveClick(shiftId) {
 // Runs when "Add shift" is pressed in the Add shift panel.
 // (handleShiftFormSubmit calls this; Edit is already handled there.)
 function handleAddShiftSubmit() {
-  // TODO (you), after writing addShift in shifts.js. The form can now cover several days,
-  // and addShift handles one date, so loop over the dates:
-  // try {
-  //   const dates = readShiftDates();   // e.g. ["2026-12-21", "2026-12-22", ...]; throws if the range is bad
-  //   const base = readShiftForm();     // { date, start, end, role, assignedTo: ["Ben", null] }
-  //   // 1. Check every date first, so a problem adds nothing at all:
-  //   for (const date of dates) {
-  //     checkShiftDetails({ ...base, date }, employees, roles);
-  //   }
-  //   // 2. Then add them. { ...base, date } is a copy of base with a different date.
-  //   for (const date of dates) {
-  //     addShift(shifts, { ...base, date }, employees, roles);
-  //   }
-  //   closeShiftForm();
-  //   render();
-  // } catch (error) {
-  //   showShiftFormError(error.message);   // e.g. "Amy is picked twice"
-  // }
+  try {
+    const dates = readShiftDates();   // e.g. ["2026-12-21", "2026-12-22", ...]; throws if the range is bad
+    const base = readShiftForm();     // { date, start, end, role, assignedTo: ["Ben", null] }
+  // 1. Check every date first, so a problem adds nothing at all:
+    for (const date of dates) {
+      checkShiftDetails({ ...base, date }, employees, roles);
+    }
+  // 2. Add shifts, { ...base, date } is a copy of base with a different date.
+    for (const date of dates) {
+      addShift(shifts, { ...base, date }, employees, roles);
+    }
+    closeShiftForm();
+    render();
+  } catch (error) {
+    showShiftFormError(error.message);   // e.g. "Amy is picked twice"
+  }
   // Warnings (unavailable, overlapping) are already shown by the form and don't block saving.
-  showShiftFormError("handleAddShiftSubmit isn't written yet");
 }
 
 // Runs when "Remove shift" is pressed in the Remove panel.
 function handleRemoveConfirm() {
-  // TODO (you), after writing removeShift in shifts.js:
   // shiftIdBeingRemoved holds the id of the shift the panel is showing.
   // removeShift returns the shift it took out; keep it so Undo can put it back.
-  // try {
-  //   const removed = removeShift(shifts, shiftIdBeingRemoved);
-  //   closeRemovePanel();
-  //   render();
-  //   showUndoToast(removed);   // "Removed ..." with Undo for a few seconds
-  // } catch (error) {
-  //   showRemoveError(error.message);   // shows inside the panel
-  // }
-  showRemoveError("handleRemoveConfirm isn't written yet");
+  try {
+    const removed = removeShift(shifts, shiftIdBeingRemoved);
+    closeRemovePanel();
+    render();
+    showUndoToast(removed);   // "Removed ..." with Undo for a few seconds
+  } catch (error) {
+    showRemoveError(error.message);   // shows inside the panel
+  }
+
 }
 
 // Runs when "Add employee" is pressed in the Staff panel.
 function handleAddEmployeeSubmit() {
-  // TODO (you):
-  // try {
-  //   const newEmployee = addEmployee(employees, readEmployeeForm(), roles);
-  //   showInviteLink(newEmployee);   // shows the placeholder link and Copy button
-  //   render();
-  // } catch (error) {
-  //   showStaffError(error.message); // e.g. "Enter a valid email address"
-  // }
-  showStaffError("handleAddEmployeeSubmit isn't written yet");
+  try {
+    const newEmployee = addEmployee(employees, readEmployeeForm(), roles);
+    showInviteLink(newEmployee);   // shows the placeholder link and Copy button
+    render();
+  } catch (error) {
+    showStaffError(error.message); // e.g. "Enter a valid email address"
+  }
 }
 
 // Runs when "Save changes" is pressed while editing an employee's roles.
 function handleEditEmployeeSubmit() {
-  // TODO (you):
   // employeeBeingEdited holds the name of the person being edited.
-  // try {
-  //   const person = employees.find((e) => e.name === employeeBeingEdited);
-  //   setEmployeeRoles(person, readEmployeeForm().roles, roles);
-  //   showStaffList();   // back to the list, showing the new roles
-  //   render();          // shift dropdowns and Claim buttons use roles, so redraw
-  // } catch (error) {
-  //   showStaffError(error.message);
-  // }
-  showStaffError("handleEditEmployeeSubmit isn't written yet");
+  try {
+    const person = employees.find((e) => e.name === employeeBeingEdited);
+    setEmployeeRoles(person, readEmployeeForm().roles, roles);
+    showStaffList();   // back to the list, showing the new roles
+    render();          // shift dropdowns and Claim buttons use roles, so redraw
+  } catch (error) {
+    showStaffError(error.message);
+  }
 }
 
 // Runs when Undo is pressed. shift is the one removeShift returned.
 function handleUndoRemove(shift) {
-  // TODO (you):
-  // try {
-  //   restoreShift(shifts, shift);   // puts it back (from shifts.js)
-  //   hideUndoToast();               // also cancels the timer, so nobody is notified
-  //   render();
-  // } catch (error) {
-  //   showUndoError(error.message);  // e.g. "That shift is already back"
-  // }
-  showUndoError("handleUndoRemove isn't written yet");
+  try {
+    restoreShift(shifts, shift);   // puts it back (from shifts.js)
+    hideUndoToast();               // also cancels the timer, so nobody is notified
+    render();
+  } catch (error) {
+     showUndoError(error.message);  // e.g. "That shift is already back"
+  }
 }
