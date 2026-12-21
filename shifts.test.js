@@ -1,6 +1,9 @@
 // Tests for the shift rules. Run in the terminal with:  node shifts.test.js
 // require() loads the functions that shifts.js shares through module.exports.
-const { dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift } = require("./shifts.js");
+const {
+  dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
+  periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
+} = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -45,10 +48,10 @@ function makeTestData() {
   const roles = ["kitchen", "cashier"];
   // Each employee has a list of roles. Ben works both.
   const employees = [
-    { name: "Amy", roles: ["kitchen"], unavailableDates: [] },
-    { name: "Ben", roles: ["kitchen", "cashier"], unavailableDates: [] },
-    { name: "Carla", roles: ["cashier"], unavailableDates: [] },
-    { name: "Dev", roles: ["kitchen"], unavailableDates: ["2026-12-24"] },
+    { name: "Amy", roles: ["kitchen"], unavailable: [] },
+    { name: "Ben", roles: ["kitchen", "cashier"], unavailable: [] },
+    { name: "Carla", roles: ["cashier"], unavailable: [] },
+    { name: "Dev", roles: ["kitchen"], unavailable: [{ date: "2026-12-24", start: null, end: null, late: false }] },
   ];
   const blank = { dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null };
   // { ...blank, x: 1 } copies every field of blank, then sets x.
@@ -383,6 +386,146 @@ test("removeShift throws for an unknown id", () => {
   const { shiftList } = makeTestData();
   assert.throws(() => removeShift(shiftList, 99), /Shift not found/);
   assert.strictEqual(shiftList.length, 5);
+});
+
+// ===== Availability (phase 4) =====
+// Helpers written by Claude: these should PASS already.
+
+const period = { start: "2027-01-11", days: 14 };      // Jan 11 – Jan 24
+const allowLate = { dueDaysBefore: 7, allowLateChanges: true };   // due Jan 4
+const closeLate = { dueDaysBefore: 7, allowLateChanges: false };
+const BEFORE_DUE = "2026-12-21";
+const AFTER_DUE = "2027-01-08";
+
+test("periodEndDate and availabilityDueDate", () => {
+  assert.strictEqual(periodEndDate(period), "2027-01-24");
+  assert.strictEqual(availabilityDueDate(period, allowLate), "2027-01-04");
+});
+
+test("isLateChange only counts dates in the period, after the due date", () => {
+  assert.strictEqual(isLateChange("2027-01-12", period, allowLate, BEFORE_DUE), false);
+  assert.strictEqual(isLateChange("2027-01-12", period, allowLate, "2027-01-04"), false); // on the due date is on time
+  assert.strictEqual(isLateChange("2027-01-12", period, allowLate, AFTER_DUE), true);
+  assert.strictEqual(isLateChange("2027-01-30", period, allowLate, AFTER_DUE), false);    // after the period
+});
+
+test("isAvailabilityClosed needs late changes to be turned off", () => {
+  assert.strictEqual(isAvailabilityClosed("2027-01-12", period, allowLate, AFTER_DUE), false);
+  assert.strictEqual(isAvailabilityClosed("2027-01-12", period, closeLate, AFTER_DUE), true);
+  assert.strictEqual(isAvailabilityClosed("2027-01-30", period, closeLate, AFTER_DUE), false);
+});
+
+// ----- YOUR TURN: these FAIL until you write the TODOs in shifts.js -----
+
+// A fresh employee for each test, so one test's changes don't leak into the next.
+function availabilityPerson() {
+  return {
+    name: "Amy",
+    roles: ["kitchen"],
+    unavailable: [
+      { date: "2027-01-12", start: null, end: null, late: false },
+      { date: "2027-01-13", start: "09:00", end: "12:00", late: false },
+    ],
+  };
+}
+
+test("isUnavailableFor: a whole day clashes with any shift that day", () => {
+  const amy = availabilityPerson();
+  assert.strictEqual(isUnavailableFor(amy, { date: "2027-01-12", start: "10:30", end: "15:30" }), true);
+});
+
+test("isUnavailableFor: other days are fine", () => {
+  const amy = availabilityPerson();
+  assert.strictEqual(isUnavailableFor(amy, { date: "2027-01-14", start: "10:30", end: "15:30" }), false);
+});
+
+test("isUnavailableFor: a window clashes when it overlaps the shift", () => {
+  const amy = availabilityPerson();
+  assert.strictEqual(isUnavailableFor(amy, { date: "2027-01-13", start: "10:30", end: "15:30" }), true);
+});
+
+test("isUnavailableFor: a window that only touches the shift is fine", () => {
+  const amy = availabilityPerson();
+  assert.strictEqual(isUnavailableFor(amy, { date: "2027-01-13", start: "12:00", end: "15:00" }), false);
+});
+
+test("isUnavailableFor: someone with no unavailable list is available", () => {
+  assert.strictEqual(isUnavailableFor({ name: "Zed", roles: [] }, { date: "2027-01-13", start: "09:00", end: "12:00" }), false);
+});
+
+test("addUnavailable adds a whole day, on time", () => {
+  const amy = availabilityPerson();
+  addUnavailable(amy, { date: "2027-01-15", start: null, end: null }, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(amy.unavailable[2], { date: "2027-01-15", start: null, end: null, late: false });
+});
+
+test("addUnavailable adds a time window", () => {
+  const amy = availabilityPerson();
+  addUnavailable(amy, { date: "2027-01-15", start: "17:00", end: "20:00" }, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(amy.unavailable[2], { date: "2027-01-15", start: "17:00", end: "20:00", late: false });
+});
+
+test("addUnavailable marks a change after the due date as late", () => {
+  const amy = availabilityPerson();
+  addUnavailable(amy, { date: "2027-01-15", start: null, end: null }, period, allowLate, AFTER_DUE);
+  assert.strictEqual(amy.unavailable[2].late, true);
+});
+
+test("addUnavailable after the due date, outside the period, isn't late", () => {
+  const amy = availabilityPerson();
+  addUnavailable(amy, { date: "2027-02-01", start: null, end: null }, period, closeLate, AFTER_DUE);
+  assert.strictEqual(amy.unavailable[2].late, false);
+});
+
+test("addUnavailable refuses when late changes are closed", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => addUnavailable(amy, { date: "2027-01-15", start: null, end: null }, period, closeLate, AFTER_DUE), /closed/);
+  assert.strictEqual(amy.unavailable.length, 2);
+});
+
+test("addUnavailable refuses a missing date", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => addUnavailable(amy, { date: "", start: null, end: null }, period, allowLate, BEFORE_DUE), /Pick a date/);
+});
+
+test("addUnavailable refuses a past date", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => addUnavailable(amy, { date: "2026-12-20", start: null, end: null }, period, allowLate, BEFORE_DUE), /past date/);
+});
+
+test("addUnavailable refuses only one time", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => addUnavailable(amy, { date: "2027-01-15", start: "09:00", end: null }, period, allowLate, BEFORE_DUE), /start and end/);
+});
+
+test("addUnavailable refuses an end before the start", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => addUnavailable(amy, { date: "2027-01-15", start: "12:00", end: "09:00" }, period, allowLate, BEFORE_DUE), /End time must be after/);
+});
+
+test("removeUnavailable takes out the matching entry", () => {
+  const amy = availabilityPerson();
+  removeUnavailable(amy, { date: "2027-01-13", start: "09:00", end: "12:00" }, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(amy.unavailable.map((u) => u.date), ["2027-01-12"]);
+});
+
+test("removeUnavailable throws if that time isn't marked", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => removeUnavailable(amy, { date: "2027-01-13", start: "13:00", end: "14:00" }, period, allowLate, BEFORE_DUE), /isn't marked/);
+  assert.strictEqual(amy.unavailable.length, 2);
+});
+
+test("removeUnavailable refuses when late changes are closed", () => {
+  const amy = availabilityPerson();
+  assert.throws(() => removeUnavailable(amy, { date: "2027-01-12", start: null, end: null }, period, closeLate, AFTER_DUE), /closed/);
+  assert.strictEqual(amy.unavailable.length, 2);
+});
+
+test("claimShift refuses someone unavailable at that time", () => {
+  const people = [{ name: "Ben", roles: ["kitchen"], unavailable: [{ date: "2027-01-13", start: null, end: null, late: false }] }];
+  const open = { id: 9, date: "2027-01-13", start: "10:30", end: "15:30", role: "kitchen", assignedTo: null, status: "open", dropReason: "Sick or emergency", droppedBy: "Amy", dropWasEmergency: true, claimedBy: null };
+  assert.throws(() => claimShift(open, "Ben", people), /unavailable/);
+  assert.strictEqual(open.status, "open");
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

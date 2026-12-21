@@ -28,6 +28,10 @@ function claimShift(shift, employee, employees) {
   if (employee === shift.assignedTo) {
     throw new Error("You already have this shift");
   }
+  // TODO (phase 4): refuse the claim if this person marked this time unavailable.
+  // Hint: you already found them above (`person`). isUnavailableFor(person, shift) gives
+  // true or false. If true, throw new Error("You marked this time unavailable").
+  // The test "claimShift refuses someone unavailable at that time" checks this.
   shift.claimedBy = employee;
   shift.status = "pending";
 }
@@ -197,8 +201,9 @@ function shiftWarnings(details, shiftList, employees, ignoreShiftId) {
       continue;
     }
     const person = employees.find((e) => e.name === name);
-    if (person && (person.unavailableDates || []).includes(details.date)) {
-      warnings.push(`${name} is unavailable on ${details.date}`);
+    // isUnavailableFor is yours (Availability section below). It only needs date, start, end.
+    if (person && isUnavailableFor(person, details)) {
+      warnings.push(unavailableWarning(person, details.date));
     }
     for (const other of shiftList) {
       if (other.id === ignoreShiftId || other.assignedTo !== name || other.date !== details.date) {
@@ -212,6 +217,112 @@ function shiftWarnings(details, shiftList, employees, ignoreShiftId) {
     }
   }
   return warnings;
+}
+
+// "Amy is unavailable on 2027-01-06" for a whole day, or
+// "Ben is unavailable 09:00–12:00 on 2027-01-13" for a time window.
+// (The page turns the dates and times into "Wed, Jan 13" and "9:00 AM".)
+function unavailableWarning(person, date) {
+  const entries = (person.unavailable || []).filter((u) => u.date === date);
+  if (entries.some((u) => u.start === null)) {
+    return `${person.name} is unavailable on ${date}`;
+  }
+  const windows = entries.map((u) => `${u.start}–${u.end}`).join(", ");
+  return `${person.name} is unavailable ${windows} on ${date}`;
+}
+
+// ===== Availability: period and due date (written by Claude) =====
+// period is { start: "2027-01-11", days: 14 }.
+// settings is { dueDaysBefore: 7, allowLateChanges: true }.
+// todayText is today as "YYYY-MM-DD". It's passed in (instead of read from the clock)
+// so the tests can pretend it's any day they like.
+
+// The last day of the period, e.g. "2027-01-24" for a 14-day period starting Jan 11.
+function periodEndDate(period) {
+  const start = dateFromText(period.start);
+  return textFromDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + period.days - 1));
+}
+
+// The day availability is due: dueDaysBefore days before the period starts.
+function availabilityDueDate(period, settings) {
+  const start = dateFromText(period.start);
+  return textFromDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() - settings.dueDaysBefore));
+}
+
+function isInPeriod(dateText, period) {
+  return dateText >= period.start && dateText <= periodEndDate(period);
+}
+
+// Has the due date passed? Changes ON the due date still count as on time.
+function isPastDue(period, settings, todayText) {
+  return todayText > availabilityDueDate(period, settings);
+}
+
+// A change to this date now would be late: it's in the period and the due date has passed.
+function isLateChange(dateText, period, settings, todayText) {
+  return isInPeriod(dateText, period) && isPastDue(period, settings, todayText);
+}
+
+// Changes to this date are refused: they'd be late, and the manager closed late changes.
+function isAvailabilityClosed(dateText, period, settings, todayText) {
+  return isLateChange(dateText, period, settings, todayText) && !settings.allowLateChanges;
+}
+
+// ===== YOUR TURN: availability rules =====
+// shifts.test.js has tests for these (search "Availability"). Run `node shifts.test.js`.
+//
+// Each employee has employee.unavailable, a list of entries:
+//   { date: "2027-01-12", start: null, end: null, late: false }      ← the whole day
+//   { date: "2027-01-13", start: "09:00", end: "12:00", late: true } ← just that window
+// The page sends entry as { date, start, end }. start and end are both null for a whole day.
+
+// Throws an Error if the entry can't be added. Returns nothing if it's fine.
+// The page calls this for every selected day first, so a problem with one day saves none.
+function checkUnavailableEntry(employee, entry, period, settings, todayText) {
+  // TODO: throw new Error("...") for each problem. The tests expect these messages:
+  //   - no entry.date                                     → "Pick a date"
+  //   - entry.date is before todayText                    → "You can't change a past date"
+  //     (dates compare correctly as text, like times: "2026-12-20" < "2026-12-21")
+  //   - only one of start/end is set                      → "Pick a start and end time"
+  //     (hint: (entry.start === null) !== (entry.end === null) is true when exactly one is null)
+  //   - both set, but end isn't after start               → "End time must be after start time"
+  //     (look at checkShiftDetails above: same check)
+  //   - isAvailabilityClosed(entry.date, period, settings, todayText) → "Availability for this period is closed"
+}
+
+// Checks the entry, then adds it to employee.unavailable.
+function addUnavailable(employee, entry, period, settings, todayText) {
+  // TODO:
+  // 1. Call checkUnavailableEntry(...) with the same arguments. If it throws, the error
+  //    goes straight back to whoever called addUnavailable, so nothing gets added.
+  // 2. Push a NEW object onto employee.unavailable with date, start, end and late.
+  //    late is isLateChange(entry.date, period, settings, todayText).
+  //    (Make a new object instead of pushing `entry`, so the form's object isn't changed.)
+  throw new Error("addUnavailable isn't written yet (shifts.js)");
+}
+
+// Takes the matching entry out of employee.unavailable.
+function removeUnavailable(employee, entry, period, settings, todayText) {
+  // TODO:
+  // 1. If isAvailabilityClosed(entry.date, ...) → throw new Error("Availability for this period is closed")
+  // 2. Find the entry's index with findIndex, matching date, start AND end (one day can
+  //    have several windows). Not found (-1) → throw new Error("That time isn't marked")
+  // 3. splice it out, like removeShift does.
+  throw new Error("removeUnavailable isn't written yet (shifts.js)");
+}
+
+// true if the employee marked any time that clashes with the shift, otherwise false.
+// shift only needs date, start and end.
+function isUnavailableFor(employee, shift) {
+  // TODO:
+  // - Look through employee.unavailable for entries on shift.date.
+  //   (Some test employees have no `unavailable` list: (employee.unavailable || []) treats that as empty.)
+  // - A whole-day entry (start === null) always clashes.
+  // - A window clashes if it overlaps the shift. Use the same test as shiftWarnings:
+  //   two ranges overlap when each one starts before the other ends.
+  //   So 09:00–12:00 and 12:00–15:00 only touch: no clash.
+  // - .some() is handy here: list.some((u) => ...) is true if any entry matches.
+  return false; // placeholder so the page still runs: replace this
 }
 
 // ===== Grouped cards (written by Claude) =====
@@ -308,6 +419,8 @@ function removeShift(shiftList, shiftId) {
 // Lets Node's require() use these functions (see shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
-  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift };
+  module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
+    periodEndDate, availabilityDueDate, isInPeriod, isPastDue, isLateChange, isAvailabilityClosed,
+    checkUnavailableEntry, addUnavailable, removeUnavailable, isUnavailableFor };
 }
 

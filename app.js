@@ -14,7 +14,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
 let currentUser = employees[0].name;
-let currentTab = "schedule"; // "schedule" or "available"
+let currentTab = "schedule"; // "schedule", "available", "my-availability" or "team-availability"
 
 // matchMedia checks a CSS media query from JavaScript.
 // .matches is true on screens at least 768px wide (laptops).
@@ -127,6 +127,11 @@ function isManager() {
   return currentUser === "Manager";
 }
 
+// The employee object for whoever "Viewing as" is set to.
+function currentEmployee() {
+  return employees.find((e) => e.name === currentUser);
+}
+
 function needsCover(shift) {
   return shift.status === "offered" || shift.status === "open";
 }
@@ -212,7 +217,15 @@ function shiftCard(shift, showClaim) {
     addButton(actions, "Cancel drop", () => handleCancelDropClick(shift.id), false);
   }
   if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && hasRole(currentUser, shift.role)) {
-    addButton(actions, "Claim", () => handleClaimClick(shift.id), true);
+    // isUnavailableFor is yours (shifts.js). Instead of a Claim that would be refused, say why.
+    if (isUnavailableFor(currentEmployee(), shift)) {
+      const note = document.createElement("span");
+      note.className = "unavailable-note";
+      note.textContent = "You marked this time unavailable";
+      actions.appendChild(note);
+    } else {
+      addButton(actions, "Claim", () => handleClaimClick(shift.id), true);
+    }
   }
   if (shift.status === "pending" && currentUser === "Manager") {
     addButton(actions, "Approve", () => handleApproveClick(shift.id), true);
@@ -549,13 +562,25 @@ function renderAvailable() {
 // Every click changes a state variable and then calls render().
 
 function render() {
+  // Employees get My Availability; the manager gets Team Availability in its place.
+  // If "Viewing as" just changed, swap to the matching tab.
+  if (isManager() && currentTab === "my-availability") {
+    currentTab = "team-availability";
+  } else if (!isManager() && currentTab === "team-availability") {
+    currentTab = "my-availability";
+  }
   for (const tab of document.querySelectorAll(".tab")) {
     tab.setAttribute("aria-selected", tab.dataset.tab === currentTab);
   }
+  document.querySelector('[data-tab="my-availability"]').hidden = isManager();
+  document.querySelector('[data-tab="team-availability"]').hidden = !isManager();
   document.getElementById("schedule-tab").hidden = currentTab !== "schedule";
   document.getElementById("available-tab").hidden = currentTab !== "available";
+  document.getElementById("my-availability-tab").hidden = currentTab !== "my-availability";
+  document.getElementById("team-availability-tab").hidden = currentTab !== "team-availability";
 
-  for (const button of document.querySelectorAll(".view-toggle button")) {
+  // [data-view] picks only the Schedule tab's List/Week/Month buttons.
+  for (const button of document.querySelectorAll("[data-view]")) {
     button.setAttribute("aria-pressed", button.dataset.view === currentView);
   }
   document.getElementById("date-nav").hidden = currentView === "list";
@@ -571,6 +596,11 @@ function render() {
   }
   updateRangeLabel();
   renderAvailable();
+  if (isManager()) {
+    renderTeamAvailability();
+  } else {
+    renderMyAvailability();
+  }
 
   const coverCount = shifts.filter(needsCover).length;
   document.getElementById("available-count").textContent = coverCount > 0 ? coverCount : "";
@@ -596,6 +626,579 @@ function moveFocus(step) {
     focusDate = new Date(focusDate.getFullYear(), focusDate.getMonth() + step, 1);
   }
   render();
+}
+
+
+// ===== Availability (phase 4) =====
+// The rules (adding, removing, "is this person unavailable?") are in shifts.js.
+// This part draws the two tabs: My Availability (employees) and Team Availability (manager).
+
+// The calendars start on the month the upcoming period starts.
+const periodFirstMonth = new Date(parseDate(upcomingPeriod.start).getFullYear(), parseDate(upcomingPeriod.start).getMonth(), 1);
+let myAvailMonth = periodFirstMonth;    // which month My Availability shows
+const selectedDays = new Set();         // "YYYY-MM-DD" days the employee has tapped
+let teamView = isLaptop ? "month" : "list"; // Team Availability: "list" or "month"
+let teamMonth = periodFirstMonth;       // which month the team Month view shows
+let teamDaySelected = null;             // the day tapped in the team Month view, or null
+const hiddenPeople = new Set();         // names the manager unticked in the filters
+
+// "2027-01-04" → "Mon, Jan 4"
+function dayText(dateText) {
+  return formatDay(parseDate(dateText));
+}
+
+// "All day", or "9:00 AM – 12:00 PM"
+function entryTimeText(entry) {
+  return entry.start === null ? "All day" : `${formatTime(entry.start)} – ${formatTime(entry.end)}`;
+}
+
+// Everyone whose availability the manager can look at (all staff, not the manager).
+function availabilityStaff() {
+  return employees.filter((e) => e.name !== "Manager");
+}
+
+// The banner at the top of both tabs: what period, when it's due, and whether it's closed.
+// Returns { text, kind } where kind is "on-time", "late" or "closed" (used for the color).
+function availabilityStatus() {
+  const period = `${dayText(upcomingPeriod.start)} – ${dayText(periodEndDate(upcomingPeriod))}`;
+  const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
+  if (!isPastDue(upcomingPeriod, availabilitySettings, todayText())) {
+    return { text: `Availability for ${period} is due ${due}.`, kind: "on-time" };
+  }
+  if (availabilitySettings.allowLateChanges) {
+    return { text: `Availability for ${period} was due ${due}. Changes are still allowed, but they're marked late.`, kind: "late" };
+  }
+  return { text: `Availability for ${period} closed on ${due}. Ask the manager if something changes.`, kind: "closed" };
+}
+
+function showBanner(id) {
+  const banner = document.getElementById(id);
+  const status = availabilityStatus();
+  banner.textContent = status.text;
+  banner.className = `avail-banner banner-${status.kind}`;
+}
+
+function lateTag() {
+  const tag = document.createElement("span");
+  tag.className = "tag tag-late";
+  tag.textContent = "Late";
+  return tag;
+}
+
+// ----- My Availability (employee) -----
+
+function selectedDatesList() {
+  return [...selectedDays].sort(); // "YYYY-MM-DD" sorts by date as text
+}
+
+function clearDaySelection() {
+  selectedDays.clear();
+}
+
+// Reads the All day / Part of the day choice.
+// Returns { start: null, end: null } for all day, or { start: "09:00", end: "12:00" }.
+function readAvailabilityForm() {
+  if (document.getElementById("avail-all-day").checked) {
+    return { start: null, end: null };
+  }
+  const start = document.getElementById("avail-start").value; // "" if left empty
+  const end = document.getElementById("avail-end").value;
+  if (!start || !end) {
+    throw new Error("Pick a start and end time");
+  }
+  return { start, end };
+}
+
+function showAvailError(message) {
+  const error = document.getElementById("avail-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function hideAvailError() {
+  document.getElementById("avail-error").hidden = true;
+}
+
+function showAvailListError(message) {
+  const error = document.getElementById("avail-list-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function myShiftsOn(dateText) {
+  return shiftsOn(dateText).filter((s) => s.assignedTo === currentUser);
+}
+
+function renderMyAvailability() {
+  const person = currentEmployee();
+  showBanner("my-avail-banner");
+
+  document.getElementById("my-avail-month").textContent =
+    myAvailMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const grid = document.getElementById("my-avail-calendar");
+  grid.innerHTML = "";
+  for (const name of WEEKDAY_NAMES) {
+    grid.insertAdjacentHTML("beforeend", `<div class="month-weekday">${name}</div>`);
+  }
+  const year = myAvailMonth.getFullYear();
+  const month = myAvailMonth.getMonth();
+  let date = startOfWeek(new Date(year, month, 1));
+  const end = addDays(startOfWeek(new Date(year, month + 1, 0)), 6);
+  while (date <= end) {
+    grid.appendChild(myAvailDayCell(person, date, month));
+    date = addDays(date, 1);
+  }
+
+  // What's selected, and a reminder about shifts on those days.
+  const dates = selectedDatesList();
+  const selected = document.getElementById("avail-selected");
+  if (dates.length === 0) {
+    selected.textContent = "No days selected yet. Tap days on the calendar.";
+  } else {
+    const shown = dates.slice(0, 5).map(dayText).join(", ");
+    const more = dates.length > 5 ? ` and ${dates.length - 5} more` : "";
+    selected.textContent = `${dates.length} ${dates.length === 1 ? "day" : "days"} selected: ${shown}${more}`;
+  }
+  document.getElementById("avail-submit").disabled = dates.length === 0;
+  document.getElementById("avail-clear").hidden = dates.length === 0;
+  document.getElementById("avail-times").hidden = document.getElementById("avail-all-day").checked;
+
+  const note = document.getElementById("avail-shift-note");
+  const working = dates.flatMap(myShiftsOn); // flatMap: one list of every shift on every selected day
+  if (working.length === 0) {
+    note.hidden = true;
+  } else {
+    const lines = working.map((s) => `You work ${formatTime(s.start)} – ${formatTime(s.end)} on ${dayText(s.date)}.`);
+    lines.push(`Marking yourself unavailable doesn't drop ${working.length === 1 ? "it" : "them"}. To get out of a shift, use Drop on the Schedule tab.`);
+    note.textContent = lines.join("\n");
+    note.hidden = false;
+  }
+
+  renderMyAvailabilityList(person);
+}
+
+// One day on the My Availability calendar. Tapping it selects or deselects it.
+function myAvailDayCell(person, date, month) {
+  const dateText = toDateText(date);
+  const entries = person.unavailable.filter((u) => u.date === dateText);
+  const working = myShiftsOn(dateText);
+  const isPast = dateText < todayText();
+
+  const cell = document.createElement("button");
+  cell.type = "button";
+  cell.className = "month-day avail-day";
+  if (date.getMonth() !== month) cell.classList.add("other-month");
+  if (dateText === todayText()) cell.classList.add("is-today");
+  if (isInPeriod(dateText, upcomingPeriod)) cell.classList.add("in-period");
+  if (entries.length > 0) cell.classList.add("is-off");
+  // aria-pressed tells screen readers this button is "on" (selected) or "off".
+  cell.setAttribute("aria-pressed", selectedDays.has(dateText));
+  cell.disabled = isPast;
+
+  const dayNumber = document.createElement("span");
+  dayNumber.className = "day-number";
+  dayNumber.textContent = date.getDate();
+  cell.appendChild(dayNumber);
+
+  // Short text on each day: "Off" for a whole day, or the first window's start time.
+  if (entries.length > 0) {
+    const off = document.createElement("span");
+    off.className = "off-label";
+    off.textContent = entries.some((u) => u.start === null) ? "Off" : `Off ${formatTime(entries[0].start).replace(":00", "")}`;
+    cell.appendChild(off);
+  }
+  if (working.length > 0) {
+    const mark = document.createElement("span");
+    mark.className = "shift-mark";
+    mark.textContent = "Shift";
+    cell.appendChild(mark);
+  }
+
+  let label = formatDay(date);
+  if (entries.length > 0) label += `, unavailable ${entries.map(entryTimeText).join(", ")}`;
+  if (working.length > 0) label += ", you have a shift";
+  cell.setAttribute("aria-label", label);
+
+  cell.addEventListener("click", () => {
+    // A Set's .has() checks, .delete() removes, .add() adds.
+    if (selectedDays.has(dateText)) {
+      selectedDays.delete(dateText);
+    } else {
+      selectedDays.add(dateText);
+    }
+    hideAvailError();
+    render();
+  });
+  return cell;
+}
+
+// "My unavailable times": today onwards, each with Remove (unless the period is closed).
+function renderMyAvailabilityList(person) {
+  const list = document.getElementById("my-avail-list");
+  list.innerHTML = "";
+  const upcoming = person.unavailable
+    .filter((u) => u.date >= todayText())
+    .sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
+  if (upcoming.length === 0) {
+    list.innerHTML = `<li class="empty">Nothing marked. You're available every day.</li>`;
+    return;
+  }
+  for (const entry of upcoming) {
+    const item = document.createElement("li");
+    const text = document.createElement("div");
+    text.className = "avail-entry";
+    const when = document.createElement("strong");
+    when.textContent = dayText(entry.date);
+    text.append(when, ` · ${entryTimeText(entry)}`);
+    if (entry.late) {
+      text.append(" ", lateTag());
+    }
+    // Still on a shift that day? Remind them it isn't dropped.
+    const working = myShiftsOn(entry.date);
+    if (working.length > 0) {
+      const warn = document.createElement("div");
+      warn.className = "avail-entry-note";
+      warn.textContent = `You still work ${formatTime(working[0].start)} – ${formatTime(working[0].end)} this day. Use Drop on the Schedule tab if you can't make it.`;
+      text.appendChild(warn);
+    }
+    item.appendChild(text);
+
+    if (isAvailabilityClosed(entry.date, upcomingPeriod, availabilitySettings, todayText())) {
+      const closed = document.createElement("span");
+      closed.className = "tag tag-regular";
+      closed.textContent = "Closed";
+      item.appendChild(closed);
+    } else {
+      // handleRemoveUnavailableClick is yours (bottom of file).
+      addButton(item, "Remove", () => handleRemoveUnavailableClick(entry), false);
+    }
+    list.appendChild(item);
+  }
+}
+
+// ----- Team Availability (manager) -----
+
+function showAvailSettingsError(message) {
+  const error = document.getElementById("avail-settings-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function hideAvailSettingsError() {
+  document.getElementById("avail-settings-error").hidden = true;
+}
+
+function visiblePeople() {
+  return availabilityStaff().filter((e) => !hiddenPeople.has(e.name));
+}
+
+// [{ person, entry }] for everyone visible on that day, sorted by name then time.
+function teamEntriesOn(dateText) {
+  const rows = [];
+  for (const person of visiblePeople()) {
+    for (const entry of person.unavailable) {
+      if (entry.date === dateText) {
+        rows.push({ person, entry });
+      }
+    }
+  }
+  return rows.sort((a, b) => a.person.name.localeCompare(b.person.name) || (a.entry.start || "").localeCompare(b.entry.start || ""));
+}
+
+// One line: "Ben · 9:00 AM – 12:00 PM · Late"
+function teamEntryItem(person, entry) {
+  const item = document.createElement("li");
+  const name = document.createElement("strong");
+  name.textContent = person.name;
+  item.append(name, ` · ${entryTimeText(entry)}`);
+  if (entry.late) {
+    item.append(" ", lateTag());
+  }
+  if (person.status === "invited") {
+    const tag = document.createElement("span");
+    tag.className = "tag tag-invited";
+    tag.textContent = "Invite pending";
+    item.append(" ", tag);
+  }
+  return item;
+}
+
+function renderTeamAvailability() {
+  showBanner("team-avail-banner");
+
+  // Settings box. Leave the number alone while an error is showing, so the typo stays visible.
+  const daysInput = document.getElementById("avail-due-days");
+  if (document.getElementById("avail-settings-error").hidden) {
+    daysInput.value = availabilitySettings.dueDaysBefore;
+  }
+  document.getElementById("avail-allow-late").checked = availabilitySettings.allowLateChanges;
+  const due = availabilityDueDate(upcomingPeriod, availabilitySettings);
+  const dayCount = Math.round((parseDate(due) - parseDate(todayText())) / 86400000); // ms in a day
+  let when = "today";
+  if (dayCount > 0) when = `in ${dayCount} ${dayCount === 1 ? "day" : "days"}`;
+  if (dayCount < 0) when = `${-dayCount} ${dayCount === -1 ? "day" : "days"} ago`;
+  document.getElementById("avail-settings-note").textContent =
+    `Due ${dayText(due)} (${when}) for the period starting ${dayText(upcomingPeriod.start)}.`;
+
+  renderTeamFilters();
+
+  for (const button of document.querySelectorAll("[data-team-view]")) {
+    button.setAttribute("aria-pressed", button.dataset.teamView === teamView);
+  }
+  document.getElementById("team-month-nav").hidden = teamView !== "month";
+  document.getElementById("team-month").textContent =
+    teamMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const view = document.getElementById("team-avail-view");
+  view.innerHTML = "";
+  if (teamView === "list") {
+    view.className = "";
+    renderTeamList(view);
+  } else {
+    view.className = "month-grid avail-grid";
+    renderTeamMonth(view);
+  }
+  renderTeamDayDetail();
+}
+
+// Role boxes tick or untick everyone with that role. People boxes decide who shows.
+function renderTeamFilters() {
+  const staff = availabilityStaff();
+  const roleBox = document.getElementById("team-role-filters");
+  roleBox.innerHTML = "";
+  for (const role of roles) {
+    const people = staff.filter((e) => e.roles.includes(role));
+    const shownCount = people.filter((e) => !hiddenPeople.has(e.name)).length;
+    const input = filterCheckbox(roleBox, capitalize(role), shownCount > 0 && shownCount === people.length);
+    // indeterminate shows a dash: some of this role are shown, some aren't.
+    input.indeterminate = shownCount > 0 && shownCount < people.length;
+    input.disabled = people.length === 0;
+    input.addEventListener("change", () => {
+      for (const person of people) {
+        if (input.checked) {
+          hiddenPeople.delete(person.name);
+        } else {
+          hiddenPeople.add(person.name);
+        }
+      }
+      render();
+    });
+  }
+
+  const peopleBox = document.getElementById("team-people-filters");
+  peopleBox.innerHTML = "";
+  for (const person of staff) {
+    const input = filterCheckbox(peopleBox, person.name, !hiddenPeople.has(person.name));
+    input.addEventListener("change", () => {
+      if (input.checked) {
+        hiddenPeople.delete(person.name);
+      } else {
+        hiddenPeople.add(person.name);
+      }
+      render();
+    });
+  }
+  document.getElementById("team-filter-count").textContent = `(${visiblePeople().length} of ${staff.length})`;
+}
+
+// Adds a "[✓] text" chip to box and returns its checkbox.
+function filterCheckbox(box, text, checked) {
+  const label = document.createElement("label");
+  label.className = "filter-chip";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  label.append(input, ` ${text}`);
+  box.appendChild(label);
+  return input;
+}
+
+// List: every day of the period, then anything marked on later dates.
+function renderTeamList(view) {
+  let date = parseDate(upcomingPeriod.start);
+  for (let i = 0; i < upcomingPeriod.days; i++) {
+    view.appendChild(teamDayGroup(toDateText(date), true));
+    date = addDays(date, 1);
+  }
+
+  // Outside the period: from today on, only days where someone is off.
+  const otherDates = new Set();
+  for (const person of visiblePeople()) {
+    for (const entry of person.unavailable) {
+      if (entry.date >= todayText() && !isInPeriod(entry.date, upcomingPeriod)) {
+        otherDates.add(entry.date);
+      }
+    }
+  }
+  if (otherDates.size > 0) {
+    const heading = document.createElement("h3");
+    heading.className = "avail-heading";
+    heading.textContent = "Other dates (outside this period)";
+    view.appendChild(heading);
+    for (const dateText of [...otherDates].sort()) {
+      view.appendChild(teamDayGroup(dateText, false));
+    }
+  }
+}
+
+// A day heading with who is off under it.
+function teamDayGroup(dateText, showEmpty) {
+  const group = document.createElement("div");
+  group.className = "day-group";
+  const heading = document.createElement("h2");
+  heading.textContent = dayText(dateText);
+  group.appendChild(heading);
+  const list = document.createElement("ul");
+  list.className = "avail-list";
+  for (const row of teamEntriesOn(dateText)) {
+    list.appendChild(teamEntryItem(row.person, row.entry));
+  }
+  if (list.children.length === 0 && showEmpty) {
+    list.innerHTML = `<li class="empty">Everyone shown is available.</li>`;
+  }
+  group.appendChild(list);
+  return group;
+}
+
+// Month: names on each day (laptop), or a count (phone). Tap a day to list it below.
+function renderTeamMonth(view) {
+  for (const name of WEEKDAY_NAMES) {
+    view.insertAdjacentHTML("beforeend", `<div class="month-weekday">${name}</div>`);
+  }
+  const year = teamMonth.getFullYear();
+  const month = teamMonth.getMonth();
+  let date = startOfWeek(new Date(year, month, 1));
+  const end = addDays(startOfWeek(new Date(year, month + 1, 0)), 6);
+  while (date <= end) {
+    view.appendChild(teamDayCell(date, month));
+    date = addDays(date, 1);
+  }
+}
+
+function teamDayCell(date, month) {
+  const dateText = toDateText(date);
+  const rows = teamEntriesOn(dateText);
+  const hasLate = rows.some((r) => r.entry.late);
+
+  const cell = document.createElement("button");
+  cell.type = "button";
+  cell.className = "month-day avail-day";
+  if (date.getMonth() !== month) cell.classList.add("other-month");
+  if (dateText === todayText()) cell.classList.add("is-today");
+  if (isInPeriod(dateText, upcomingPeriod)) cell.classList.add("in-period");
+  if (rows.length > 0) cell.classList.add("is-off");
+  cell.setAttribute("aria-pressed", teamDaySelected === dateText);
+  cell.setAttribute("aria-label", `${formatDay(date)}: ${rows.length} unavailable${hasLate ? ", some late" : ""}`);
+
+  const dayNumber = document.createElement("span");
+  dayNumber.className = "day-number";
+  dayNumber.textContent = date.getDate();
+  cell.appendChild(dayNumber);
+
+  if (rows.length > 0) {
+    // Phone: "2 off" (and a Late mark). Laptop: one chip per person (see styles.css).
+    const count = document.createElement("span");
+    count.className = "off-label off-count";
+    count.textContent = `${rows.length} off`;
+    cell.appendChild(count);
+    if (hasLate) {
+      const late = document.createElement("span");
+      late.className = "late-flag";
+      late.textContent = "Late";
+      cell.appendChild(late);
+    }
+    const chips = document.createElement("span");
+    chips.className = "chips";
+    for (const { person, entry } of rows) {
+      const chip = document.createElement("span");
+      chip.className = entry.late ? "chip chip-late" : "chip chip-off";
+      const time = entry.start === null ? "" : ` ${formatTime(entry.start).replace(":00", "")}`;
+      chip.textContent = `${person.name}${time}${entry.late ? " · Late" : ""}`;
+      chips.appendChild(chip);
+    }
+    cell.appendChild(chips);
+  }
+
+  cell.addEventListener("click", () => {
+    teamDaySelected = teamDaySelected === dateText ? null : dateText;
+    render();
+    if (teamDaySelected) {
+      document.getElementById("team-day-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  });
+  return cell;
+}
+
+function renderTeamDayDetail() {
+  const box = document.getElementById("team-day-detail");
+  if (teamView !== "month" || !teamDaySelected) {
+    box.hidden = true;
+    return;
+  }
+  box.innerHTML = "";
+  box.appendChild(teamDayGroup(teamDaySelected, true));
+  box.hidden = false;
+}
+
+function setUpAvailability() {
+  // My Availability
+  document.getElementById("my-avail-prev").addEventListener("click", () => {
+    myAvailMonth = new Date(myAvailMonth.getFullYear(), myAvailMonth.getMonth() - 1, 1);
+    render();
+  });
+  document.getElementById("my-avail-next").addEventListener("click", () => {
+    myAvailMonth = new Date(myAvailMonth.getFullYear(), myAvailMonth.getMonth() + 1, 1);
+    render();
+  });
+  const form = document.getElementById("avail-form");
+  // Switching All day / Part of the day shows or hides the times.
+  form.addEventListener("change", () => {
+    hideAvailError();
+    render();
+  });
+  form.addEventListener("input", hideAvailError);
+  document.getElementById("avail-clear").addEventListener("click", () => {
+    clearDaySelection();
+    hideAvailError();
+    render();
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault(); // stop the page from reloading
+    handleMarkUnavailableSubmit(); // yours (bottom of file)
+  });
+
+  // Team Availability
+  // "change" fires when the number box loses focus (or Enter), and when the toggle is flipped.
+  document.getElementById("avail-due-days").addEventListener("change", handleAvailabilitySettingsChange);
+  document.getElementById("avail-allow-late").addEventListener("change", handleAvailabilitySettingsChange);
+  document.getElementById("avail-settings-form").addEventListener("submit", (event) => event.preventDefault());
+
+  document.getElementById("team-show-all").addEventListener("click", () => {
+    hiddenPeople.clear();
+    render();
+  });
+  document.getElementById("team-show-none").addEventListener("click", () => {
+    for (const person of availabilityStaff()) {
+      hiddenPeople.add(person.name);
+    }
+    render();
+  });
+  for (const button of document.querySelectorAll("[data-team-view]")) {
+    button.addEventListener("click", () => {
+      teamView = button.dataset.teamView;
+      render();
+    });
+  }
+  document.getElementById("team-prev").addEventListener("click", () => {
+    teamMonth = new Date(teamMonth.getFullYear(), teamMonth.getMonth() - 1, 1);
+    teamDaySelected = null;
+    render();
+  });
+  document.getElementById("team-next").addEventListener("click", () => {
+    teamMonth = new Date(teamMonth.getFullYear(), teamMonth.getMonth() + 1, 1);
+    teamDaySelected = null;
+    render();
+  });
 }
 
 
@@ -1266,6 +1869,11 @@ function setUp() {
       finalizeRemoval(undoShift);
       hideUndoToast();
     }
+    // Days picked on My Availability belong to the last person.
+    clearDaySelection();
+    teamDaySelected = null;
+    hideAvailError();
+    document.getElementById("avail-list-error").hidden = true;
     render();
   });
 
@@ -1277,7 +1885,7 @@ function setUp() {
     });
   }
 
-  for (const button of document.querySelectorAll(".view-toggle button")) {
+  for (const button of document.querySelectorAll("[data-view]")) {
     button.addEventListener("click", () => {
       currentView = button.dataset.view;
       scrollListToFocus = currentView === "list";
@@ -1356,6 +1964,8 @@ function setUp() {
   removeDialog.addEventListener("close", () => {
     shiftIdBeingRemoved = null;
   });
+
+  setUpAvailability();
 }
 
 setUp();
@@ -1487,4 +2097,53 @@ function handleUndoRemove(shift) {
   } catch (error) {
      showUndoError(error.message);  // e.g. "That shift is already back"
   }
+}
+
+
+// =====================================================================
+// YOUR TURN (phase 4): availability click handlers
+// The page already calls these. The rules they use are your TODOs in shifts.js.
+// =====================================================================
+
+// Runs when "Mark unavailable" is pressed on My Availability.
+// (The page already stopped the form from reloading the page.)
+function handleMarkUnavailableSubmit() {
+  // TODO. Pieces you can use:
+  //   const person = currentEmployee();     // the employee object for "Viewing as"
+  //   const dates = selectedDatesList();    // e.g. ["2027-01-12", "2027-01-13"], sorted
+  //   const times = readAvailabilityForm(); // { start: null, end: null } for all day,
+  //                                         // or { start: "09:00", end: "12:00" }; throws if a time is missing
+  //   upcomingPeriod, availabilitySettings, todayText()  // the other arguments the rules need
+  //
+  // Inside try { ... }:
+  //   0. If dates is empty, throw new Error("Tap at least one day")
+  //   1. Check every date first, so one bad day saves none (just like handleAddShiftSubmit):
+  //        checkUnavailableEntry(person, { date, ...times }, upcomingPeriod, availabilitySettings, todayText())
+  //      ({ date, ...times } makes { date: date, start: ..., end: ... } in one go.)
+  //   2. Then call addUnavailable(...) with the same arguments for each date.
+  //   3. clearDaySelection();  then  render();
+  // catch (error) → showAvailError(error.message)   // shows inside the form
+}
+
+// Runs when Remove is pressed next to one of "My unavailable times".
+// entry is that item from currentEmployee().unavailable.
+function handleRemoveUnavailableClick(entry) {
+  // TODO:
+  // try: removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+  //      then render();
+  // catch (error) → showAvailListError(error.message)   // shows above the list
+}
+
+// Runs when the manager changes the due days or flips "Allow changes after the due date".
+function handleAvailabilitySettingsChange() {
+  // TODO:
+  // 1. Read the two fields:
+  //      Number(document.getElementById("avail-due-days").value)   // .value is text; Number() makes it a number
+  //      document.getElementById("avail-allow-late").checked       // true or false
+  // 2. If the days aren't a whole number of 0 or more
+  //    (Number.isInteger(days) && days >= 0 is true when they are):
+  //      showAvailSettingsError("Enter a whole number of days, 0 or more") and stop (return).
+  //    (An empty box gives Number("") === 0, so also check the text isn't "".)
+  // 3. Otherwise set availabilitySettings.dueDaysBefore and availabilitySettings.allowLateChanges,
+  //    then hideAvailSettingsError() and render().
 }

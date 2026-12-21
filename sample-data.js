@@ -7,15 +7,26 @@ const roles = ["kitchen", "cashier"];
 
 // Each employee can have several roles (a list). The manager has none.
 // status is "active" (has an account) or "invited" (added in the Staff panel, no account yet).
-// unavailableDates: days they can't work. Phase 4's My Availability screen will fill these in.
+// unavailable: times they can't work, from the My Availability tab. Each entry is one day:
+//   start and end are null for the whole day, or times like "09:00" for part of it.
+//   late is true if it was added after the availability due date (the manager sees a Late label).
 const employees = [
-  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailableDates: ["2027-01-06"] },
-  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailableDates: [] },
-  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailableDates: ["2026-12-31"] },
-  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailableDates: ["2026-12-24"] },
-  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailableDates: [] },
-  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailableDates: [] },
+  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-06", start: null, end: null, late: false }] },
+  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-13", start: "09:00", end: "12:00", late: true }] },
+  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-31", start: null, end: null, late: false }] },
+  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-24", start: null, end: null, late: false }] },
+  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-15", start: null, end: null, late: false }] },
+  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailable: [] },
 ];
+
+// The next schedule period, until phase 4's Schedule Builder makes real ones.
+// Availability for it is due dueDaysBefore days before start (here Jan 4).
+const upcomingPeriod = { start: "2027-01-11", days: 14 };
+
+// The manager changes these on the Team Availability tab.
+// allowLateChanges: after the due date, true = changes are saved and marked Late,
+// false = changes to dates in the period are refused.
+const availabilitySettings = { dueDaysBefore: 7, allowLateChanges: true };
 
 // Same shape as the shift in shifts.test.js, plus role and droppedBy.
 // droppedBy remembers who dropped a shift, even after assignedTo becomes null.

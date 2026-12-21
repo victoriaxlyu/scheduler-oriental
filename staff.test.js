@@ -17,8 +17,8 @@ function test(name, fn) {
 function makeStaff() {
   const allRoles = ["kitchen", "cashier"];
   const employeeList = [
-    { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailableDates: [] },
-    { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailableDates: [] },
+    { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [] },
+    { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailable: [] },
   ];
   return { allRoles, employeeList };
 }
@@ -39,7 +39,7 @@ test("addEmployee creates an invited employee with the token", () => {
   assert.deepStrictEqual(fay.roles, ["cashier"]);
   assert.strictEqual(fay.status, "invited");
   assert.strictEqual(fay.inviteToken, "token-123");
-  assert.deepStrictEqual(fay.unavailableDates, []);
+  assert.deepStrictEqual(fay.unavailable, []);
 });
 
 test("addEmployee trims spaces from the name and email", () => {

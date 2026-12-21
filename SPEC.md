@@ -56,7 +56,9 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   with the drop reason cleared. If it was a sick or emergency drop, the manager is told it was
   cancelled. (assumed)
 - **Claim**: only an employee with the matching role, who is available and has no overlapping
-  shift, can claim. `claimShift` refuses anyone without the shift's role.
+  shift, can claim. `claimShift` refuses anyone without the shift's role, and anyone who marked
+  that time unavailable (`isUnavailableFor`). On Available Shifts, such a shift shows "You marked
+  this time unavailable" instead of a Claim button.
 - **Approval setting** (manager chooses):
   - On: a claim becomes `pending` until the manager approves or declines it. If declined, the shift
     goes back to `offered` (someone is still assigned) or `open` (nobody is).
@@ -69,8 +71,9 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   can't be picked twice. The data keeps one shift per person. The form can add the same shift to
   several days at once (From/To dates plus weekday checkboxes, at most 92 days); `addShift` handles
   one date and is called once per date, after every date has been checked.
-- **Warnings** (manager): assigning someone who is unavailable that day, or who already has an
-  overlapping shift, shows a warning in the form. It never blocks saving.
+- **Warnings** (manager): assigning someone who is unavailable then (a whole day, or a time window
+  that overlaps the shift), or who already has an overlapping shift, shows a warning in the form.
+  It never blocks saving.
 - **Remove** (manager): the assigned employee is notified (TODO until notifications exist). An Undo
   shows for 6 seconds, using the shift `removeShift` returns. The notification is sent only once
   the Undo window passes, so an undone removal notifies nobody.
@@ -78,14 +81,27 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   The approval setting applies to swaps too.
 
 ## Availability
-- Employees mark dates or times they are unavailable, ahead of time.
-- The manager sets how many days before a period starts availability is due. Employees see the
-  due date. After it passes, changes are still allowed but are marked late for the manager. (assumed)
-- The manager sees a warning when placing someone who is unavailable.
-- Unavailable dates are stored as `employee.unavailableDates` (`"YYYY-MM-DD"` strings). Until
-  phase 4 builds My Availability, they come from sample data.
-- Marking a date unavailable does not remove an already published shift. The employee must drop
-  it using the normal rules. (assumed)
+- Employees mark days, or times within days, they can't work, ahead of time. They can select
+  several days at once and give them the same choice: all day, or a From/To time window.
+- Stored as `employee.unavailable`, one entry per day:
+  `{ date: "YYYY-MM-DD", start: "HH:MM" or null, end: "HH:MM" or null, late: true/false }`.
+  `start` and `end` are both `null` for a whole day.
+- **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
+  (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
+  that many days. Employees and the manager see the due date in a banner.
+- **After the due date** the manager chooses, with a toggle (`allowLateChanges`):
+  - On: changes are still saved, and new entries are marked **Late** for the manager.
+  - Off: adding or removing entries on dates inside the period is refused ("closed").
+  - Changes on the due date itself are on time. Dates outside the upcoming period are never late
+    or closed. Past dates can't be marked.
+- The manager sees a warning when placing someone who is unavailable, and an unavailable employee
+  can't claim the shift (see Shift rules).
+- Marking a date unavailable does not remove a shift already assigned. The employee must drop it
+  using the normal rules, and My Availability tells them so (on the selected days and in their
+  list of unavailable times).
+- Rules in `shifts.js` (written by the user): `checkUnavailableEntry`, `addUnavailable`,
+  `removeUnavailable`, `isUnavailableFor`. Helpers (Claude): `availabilityDueDate`,
+  `periodEndDate`, `isInPeriod`, `isPastDue`, `isLateChange`, `isAvailabilityClosed`.
 
 ## Screens
 Everyone:
@@ -111,14 +127,26 @@ Everyone:
      collapsed, with "Needs cover" if any spot needs it, and opens to show each person with their
      own buttons. It starts open if it involves you. Available Shifts still lists each spot.
 2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
-3. **My Availability**: calendar to mark unavailable dates.
+3. **My Availability** (employees only): a month calendar of the days they can't work, with the
+   upcoming period marked and a mark on days they have a shift. Tap days to select several, choose
+   All day or Part of the day (From/To), then **Mark unavailable**. Errors appear inside the form.
+   Below: "My unavailable times", each with Remove (or a Closed label) and a Late label if late.
 
 Manager only:
 4. **Schedule Builder**: calendar of the period, unfilled spots highlighted, and a list of
    available staff with the right role for the selected shift.
-5. **Requests**: claims and swaps waiting for approval.
-6. **Settings**: period length, availability due date, schedule release date, shift templates, staff
-   (the Staff panel above), role names (add, rename, remove), approval on/off.
+5. **Team Availability** (in place of My Availability): everyone's unavailable times.
+   - An availability settings box: due days before the period, and "Allow changes after the due
+     date". (It moves to Settings once that screen exists.)
+   - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks
+     everyone with it; only the people checkboxes decide who shows.
+   - Toggle between **List** (each day of the period with who is off, then other upcoming dates)
+     and **Month** (names on each day on laptop, a count on iPhone; tap a day to list it).
+   - Late entries show a Late label and color.
+6. **Requests**: claims and swaps waiting for approval.
+7. **Settings**: period length, availability due date and late changes on/off (for now on Team
+   Availability), schedule release date, shift templates, staff (the Staff panel above), role
+   names (add, rename, remove), approval on/off.
 
 ## Notifications (phone and email)
 | Event | Who is told |

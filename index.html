@@ -24,6 +24,9 @@
     <button type="button" class="tab" data-tab="available">
       Available Shifts <span id="available-count" class="count"></span>
     </button>
+    <!-- Only one of these two shows: app.js hides the other depending on "Viewing as". -->
+    <button type="button" class="tab" data-tab="my-availability">My Availability</button>
+    <button type="button" class="tab" data-tab="team-availability">Team Availability</button>
   </nav>
 
   <main>
@@ -55,6 +58,116 @@
       <h2 class="tab-title">Available Shifts</h2>
       <p class="tab-help">Shifts that need cover, plus claims waiting for approval.</p>
       <div id="available-list"></div>
+    </section>
+
+    <!-- ===== My Availability (employees) ===== -->
+    <section id="my-availability-tab" hidden>
+      <h2 class="tab-title">My Availability</h2>
+      <p id="my-avail-banner" class="avail-banner"></p>
+      <p class="tab-help">
+        Tap the days you can't work, then choose all day or a time below.
+        This doesn't remove shifts you already have: to get out of one, use Drop on the Schedule tab.
+      </p>
+
+      <div class="date-nav month-nav">
+        <button type="button" id="my-avail-prev">‹ Prev</button>
+        <span id="my-avail-month" class="month-label"></span>
+        <button type="button" id="my-avail-next">Next ›</button>
+      </div>
+      <div id="my-avail-calendar" class="month-grid avail-grid"></div>
+      <p class="avail-legend">
+        <span class="legend-swatch swatch-off"></span> Unavailable
+        <span class="legend-swatch swatch-period"></span> Upcoming period
+        <span class="legend-swatch swatch-shift"></span> You work
+      </p>
+
+      <!-- novalidate: errors show inside the form, not as browser bubbles. -->
+      <form id="avail-form" class="avail-form" novalidate>
+        <p id="avail-selected" class="avail-selected" aria-live="polite"></p>
+        <fieldset class="avail-when">
+          <legend class="field-label">When can't you work?</legend>
+          <label class="checkbox-row">
+            <input type="radio" name="avail-when" value="all-day" id="avail-all-day" checked>
+            All day
+          </label>
+          <label class="checkbox-row">
+            <input type="radio" name="avail-when" value="times" id="avail-part-day">
+            Part of the day
+          </label>
+          <div id="avail-times" class="field-grid avail-times" hidden>
+            <div class="field">
+              <label for="avail-start" class="field-label">From</label>
+              <input type="time" id="avail-start">
+            </div>
+            <div class="field">
+              <label for="avail-end" class="field-label">To</label>
+              <input type="time" id="avail-end">
+            </div>
+          </div>
+        </fieldset>
+        <p id="avail-shift-note" class="next-step" hidden></p>
+        <p id="avail-error" class="form-error" role="alert" hidden></p>
+        <div class="avail-actions">
+          <button type="button" id="avail-clear">Clear selection</button>
+          <button type="submit" id="avail-submit" class="btn-primary">Mark unavailable</button>
+        </div>
+      </form>
+
+      <h3 class="avail-heading">My unavailable times</h3>
+      <p id="avail-list-error" class="form-error" role="alert" hidden></p>
+      <ul id="my-avail-list" class="avail-list"></ul>
+    </section>
+
+    <!-- ===== Team Availability (manager) ===== -->
+    <section id="team-availability-tab" hidden>
+      <h2 class="tab-title">Team Availability</h2>
+      <p id="team-avail-banner" class="avail-banner"></p>
+
+      <!-- Settings for now; a full Settings tab comes later. -->
+      <form id="avail-settings-form" class="avail-box" novalidate>
+        <h3>Availability settings</h3>
+        <div class="field">
+          <label for="avail-due-days" class="field-label">Due how many days before the period starts?</label>
+          <input type="number" id="avail-due-days" min="0" step="1" inputmode="numeric">
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="avail-allow-late">
+          Allow changes after the due date (marked Late)
+        </label>
+        <p id="avail-settings-note" class="field-note"></p>
+        <p id="avail-settings-error" class="form-error" role="alert" hidden></p>
+      </form>
+
+      <details class="avail-box avail-filters" id="team-filters" open>
+        <summary>Show whose availability <span id="team-filter-count" class="filter-count"></span></summary>
+        <fieldset class="filter-group">
+          <legend class="field-label">Roles</legend>
+          <div id="team-role-filters" class="filter-row"></div>
+        </fieldset>
+        <fieldset class="filter-group">
+          <legend class="field-label">People</legend>
+          <div id="team-people-filters" class="filter-row"></div>
+        </fieldset>
+        <div class="filter-actions">
+          <button type="button" id="team-show-all">Show everyone</button>
+          <button type="button" id="team-show-none">Hide everyone</button>
+        </div>
+      </details>
+
+      <div class="controls">
+        <div class="view-toggle" id="team-view-toggle" role="group" aria-label="View">
+          <button type="button" data-team-view="list">List</button>
+          <button type="button" data-team-view="month">Month</button>
+        </div>
+        <div class="date-nav" id="team-month-nav">
+          <button type="button" id="team-prev">‹ Prev</button>
+          <span id="team-month" class="month-label"></span>
+          <button type="button" id="team-next">Next ›</button>
+        </div>
+      </div>
+      <div id="team-avail-view"></div>
+      <!-- Month view: tapping a day lists who is off that day here. -->
+      <div id="team-day-detail" class="avail-box" hidden></div>
     </section>
   </main>
 

@@ -1,6 +1,6 @@
 // Employee (staff) rules, written by Claude. Used by the web page (app.js) and the tests
 // (staff.test.js). An employee looks like:
-// { name, email, roles: ["kitchen"], status: "active" or "invited", inviteToken, unavailableDates: [] }
+// { name, email, roles: ["kitchen"], status: "active" or "invited", inviteToken, unavailable: [] }
 
 // Shared checks for a list of roles picked in the Staff form.
 function checkRolePicks(newRoles, allRoles) {
@@ -51,7 +51,7 @@ function addEmployee(employeeList, details, allRoles) {
     roles: [...details.roles], // a copy, so later changes to the form's list don't leak in
     status: "invited",
     inviteToken: details.inviteToken,
-    unavailableDates: [],
+    unavailable: [],
   };
   employeeList.push(employee);
 
