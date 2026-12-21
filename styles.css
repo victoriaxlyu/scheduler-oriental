@@ -468,6 +468,13 @@ main {
 }
 
 /* ===== Drop panel: bottom sheet on phone, centered dialog on laptop ===== */
+.btn-warning {
+  background: var(--offered-bg);
+  border-color: var(--offered-line);
+  color: var(--offered);
+  font-weight: 600;
+}
+
 .btn-danger {
   background: var(--open);
   border-color: var(--open);

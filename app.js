@@ -269,8 +269,6 @@ function addButton(parent, text, onClick, isPrimary) {
   parent.appendChild(button);
 }
 
-// Shifts grouped under day headings, in time order. Days with no shifts are skipped.
-// Used by List view and by the Available Shifts tab.
 // Does this group involve the current user (their shift, their claim or their drop)?
 function groupInvolvesMe(group) {
   return group.shifts.some((s) =>
@@ -354,6 +352,8 @@ function appendShiftCards(parent, list, showClaim) {
   }
 }
 
+// Shifts grouped under day headings, in time order. Days with no shifts are skipped.
+// Used by List view and by the Available Shifts tab.
 function renderDayGroups(container, list, showClaim) {
   container.innerHTML = "";
   const sorted = sortByDateAndTime(list);
@@ -613,7 +613,7 @@ function openDropPanel(shiftId) {
   const shift = findShift(shiftId);
   shiftIdBeingDropped = shiftId;
 
-  document.getElementById("drop-preview").innerHTML = shiftPreviewHTML(shift);
+  fillShiftPreview(document.getElementById("drop-preview"), shift);
   document.getElementById("drop-form").reset(); // empties the text box and unticks the checkbox
   hideDropError();
   updateDropNextStep();
@@ -814,7 +814,36 @@ function readShiftForm() {
 
 // Shows which days will be added, and any warnings (unavailable, overlapping).
 // Warnings never stop a save. Runs every time something in the form changes.
+// Turns "Amy already works 09:00–15:00 on 2026-12-16" into
+// "Amy already works 9:00 AM–3:00 PM on Wed, Dec 16", to match the form.
+function friendlyWarning(text) {
+  return text
+    .replace(/\d{4}-\d{2}-\d{2}/g, (date) => formatDay(parseDate(date)))
+    .replace(/\d{2}:\d{2}/g, (time) => formatTime(time));
+}
+
+// Once someone is picked in one Person dropdown, disable them in the others.
+function syncPersonOptions() {
+  const selects = [...document.querySelectorAll("#shift-person-list select")];
+  const picked = selects.map((select) => select.value).filter(Boolean);
+  for (const select of selects) {
+    for (const option of select.options) {
+      option.disabled = option.value !== "" && option.value !== select.value && picked.includes(option.value);
+    }
+  }
+}
+
+// With warnings the main button says "Save anyway" in amber, so overriding is deliberate.
+function updateSubmitButton(hasWarnings) {
+  const button = document.getElementById("shift-submit");
+  const normalText = shiftFormMode === "edit" ? "Save changes" : "Add shift";
+  button.textContent = hasWarnings ? "Save anyway" : normalText;
+  button.classList.toggle("btn-warning", hasWarnings);
+  button.classList.toggle("btn-primary", !hasWarnings);
+}
+
 function updateShiftWarnings() {
+  syncPersonOptions();
   const summary = document.getElementById("shift-dates-summary");
   const box = document.getElementById("shift-warning");
   let dates;
@@ -824,6 +853,7 @@ function updateShiftWarnings() {
     // A bad date range: the error shows when they press Add. Nothing to warn about yet.
     summary.hidden = true;
     box.hidden = true;
+    updateSubmitButton(false);
     return;
   }
 
@@ -837,6 +867,12 @@ function updateShiftWarnings() {
   }
 
   const base = readShiftForm();
+  // The dropdowns block repeats, but if one still gets through, say so right away.
+  const picks = base.assignedTo.filter(Boolean);
+  const twice = picks.find((name, i) => picks.indexOf(name) !== i);
+  if (twice) {
+    showShiftFormError(`${twice} is picked twice`);
+  }
   const ignoreId = shiftFormMode === "edit" ? shiftIdBeingEdited : null;
   let warnings = [];
 
@@ -852,6 +888,9 @@ function updateShiftWarnings() {
     // { ...base, date } copies base with a different date.
     warnings = warnings.concat(shiftWarnings({ ...base, date }, shifts, employees, ignoreId));
   }
+  // Format first, then drop repeats (a long range can produce the same warning twice).
+  warnings = [...new Set(warnings.map(friendlyWarning))];
+  updateSubmitButton(warnings.length > 0);
   if (warnings.length === 0) {
     box.hidden = true;
     return;
@@ -897,7 +936,7 @@ function handleShiftFormSubmit(event) {
 function openRemovePanel(shiftId) {
   const shift = findShift(shiftId);
   shiftIdBeingRemoved = shiftId;
-  document.getElementById("remove-preview").innerHTML = shiftPreviewHTML(shift);
+  fillShiftPreview(document.getElementById("remove-preview"), shift);
 
   let message = shift.assignedTo
     ? `${shift.assignedTo} is assigned to this shift and will no longer have it.`
@@ -1107,7 +1146,9 @@ function updateStaffWarning() {
     warning.hidden = true;
     return;
   }
-  const leftOver = shiftsOutsideRoles(employeeBeingEdited, checkedRoles(), shifts);
+  // Past shifts are done, so only today and later count.
+  const leftOver = shiftsOutsideRoles(employeeBeingEdited, checkedRoles(), shifts)
+    .filter((s) => s.date >= todayText());
   if (leftOver.length === 0) {
     warning.hidden = true;
     return;
@@ -1178,11 +1219,17 @@ function handleStaffFormSubmit(event) {
 // ===== Shared by all the panels =====
 
 // The date, time and role at the top of a panel.
-function shiftPreviewHTML(shift) {
-  return `
-    <div class="preview-date">${formatDay(parseDate(shift.date))}</div>
-    <div>${formatTime(shift.start)} – ${formatTime(shift.end)} · <span class="role">${shift.role}</span></div>
-  `;
+// Built with textContent, so a role name is shown as typed and never read as HTML.
+function fillShiftPreview(container, shift) {
+  const date = document.createElement("div");
+  date.className = "preview-date";
+  date.textContent = formatDay(parseDate(shift.date));
+  const details = document.createElement("div");
+  const role = document.createElement("span");
+  role.className = "role";
+  role.textContent = shift.role;
+  details.append(`${formatTime(shift.start)} – ${formatTime(shift.end)} · `, role);
+  container.replaceChildren(date, details);
 }
 
 // Tapping the dimmed area outside a panel closes it.
@@ -1211,6 +1258,14 @@ function setUp() {
   select.value = currentUser;
   select.addEventListener("change", () => {
     currentUser = select.value;
+    // Groups opened for the last person shouldn't stay open for the next one.
+    openGroupKeys.clear();
+    closedGroupKeys.clear();
+    // Undo is a manager's tool: switching away makes the removal final.
+    if (!isManager() && undoShift) {
+      finalizeRemoval(undoShift);
+      hideUndoToast();
+    }
     render();
   });
 
@@ -1394,7 +1449,6 @@ function handleRemoveConfirm() {
   } catch (error) {
     showRemoveError(error.message);   // shows inside the panel
   }
-
 }
 
 // Runs when "Add employee" is pressed in the Staff panel.
@@ -1413,7 +1467,10 @@ function handleEditEmployeeSubmit() {
   // employeeBeingEdited holds the name of the person being edited.
   try {
     const person = employees.find((e) => e.name === employeeBeingEdited);
-    setEmployeeRoles(person, readEmployeeForm().roles, roles);
+    if (!person) {
+      throw new Error("Employee not found");
+    }
+    setEmployeeRoles(person, checkedRoles(), roles);
     showStaffList();   // back to the list, showing the new roles
     render();          // shift dropdowns and Claim buttons use roles, so redraw
   } catch (error) {
