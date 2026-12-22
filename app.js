@@ -599,6 +599,8 @@ function render() {
     renderMyAvailability();
   }
 
+  renderDayList();
+
   const coverCount = shifts.filter(needsCover).length;
   document.getElementById("available-count").textContent = coverCount > 0 ? coverCount : "";
 }
@@ -637,7 +639,7 @@ let myAvailMonth = periodFirstMonth;    // which month My Availability shows
 const selectedDays = new Set();         // "YYYY-MM-DD" days the employee has tapped
 let teamView = isLaptop ? "month" : "list"; // Team Availability: "list" or "month"
 let teamMonth = periodFirstMonth;       // which month the team Month view shows
-let teamDaySelected = null;             // the day tapped in the team Month view, or null
+let dayListDate = null;                 // the day the day list panel is open for, or null
 const hiddenPeople = new Set();         // names the manager unticked in the filters
 
 // "2027-01-04" → "Mon, Jan 4"
@@ -1052,35 +1054,185 @@ function visiblePeople() {
   return availabilityStaff().filter((e) => !hiddenPeople.has(e.name));
 }
 
-// [{ person, entry }] for everyone visible on that day, sorted by name then time.
-function teamEntriesOn(dateText) {
-  const rows = [];
-  for (const person of visiblePeople()) {
-    for (const entry of person.unavailable) {
-      if (entry.date === dateText) {
-        rows.push({ person, entry });
-      }
+// Sorts people into four groups for one day. Each person is in exactly one, and someone
+// working that day is always under working. Each row is { person, entries, shifts }.
+function dayPeople(dateText, people) {
+  const groups = { working: [], preferred: [], off: [], none: [] };
+  const wholeDay = { date: dateText, start: null, end: null };
+  for (const person of [...people].sort((a, b) => a.name.localeCompare(b.name))) {
+    const row = {
+      person,
+      entries: entriesOn(person, dateText),
+      shifts: shiftsOn(dateText).filter((s) => s.assignedTo === person.name),
+    };
+    if (row.shifts.length > 0) {
+      groups.working.push(row);
+    } else {
+      // preferenceFor is yours (shifts.js). It returns "preferred", "off" or "none", which are
+      // also the names of the groups, so groups[...] picks the right one.
+      groups[preferenceFor(person, wholeDay)].push(row);
     }
   }
-  return rows.sort((a, b) => a.person.name.localeCompare(b.person.name) || (a.entry.start || "").localeCompare(b.entry.start || ""));
+  return groups;
 }
 
-// One line: "Ben · 9:00 AM – 12:00 PM · Late"
-function teamEntryItem(person, entry) {
+// How many spots that day have nobody assigned.
+function unfilledCount(dateText) {
+  return shiftsOn(dateText).filter((s) => s.assignedTo === null).length;
+}
+
+function unfilledTag(count) {
+  const tag = document.createElement("span");
+  tag.className = "tag tag-unfilled";
+  tag.textContent = `${count} unfilled`;
+  return tag;
+}
+
+// "2 of 3 filled"
+function filledText(group) {
+  return `${filledCount(group)} of ${group.shifts.length} filled`;
+}
+
+// One person's line: "Ben  ✕ Off 9:00 AM–12:00 PM  Late", with their notes below.
+function dayPersonItem(row) {
   const item = document.createElement("li");
+  const text = document.createElement("div");
+  text.className = "avail-entry";
   const name = document.createElement("strong");
-  name.textContent = person.name;
-  item.append(name, ` · ${capitalize(entryTimeText(entry))}`);
-  if (entry.late) {
-    item.append(" ", lateTag());
-  }
-  if (person.status === "invited") {
+  name.textContent = row.person.name;
+  text.appendChild(name);
+  if (row.person.status === "invited") {
     const tag = document.createElement("span");
     tag.className = "tag tag-invited";
     tag.textContent = "Invite pending";
-    item.append(" ", tag);
+    text.append(" ", tag);
   }
+  for (const shift of row.shifts) {
+    const role = document.createElement("span");
+    role.className = "role";
+    role.textContent = shift.role;
+    text.append(` · ${timeRangeText(shift.start, shift.end)} `, role);
+  }
+  const lines = [
+    ...row.entries.off.map((entry) => ({ entry, className: "tag tag-off", words: "✕ Off" })),
+    ...row.entries.preferred.map((entry) => ({ entry, className: "tag tag-preferred", words: "✓ Prefers" })),
+  ];
+  for (const { entry, className, words } of lines) {
+    const tag = document.createElement("span");
+    tag.className = className;
+    tag.textContent = `${words} ${entryTimeText(entry)}`;
+    text.append(" ", tag);
+    if (entry.late) {
+      text.append(" ", lateTag());
+    }
+  }
+  for (const { entry } of lines) {
+    if (entry.note) {
+      text.appendChild(noteLine(entry.note));
+    }
+  }
+  item.appendChild(text);
   return item;
+}
+
+// A day's shifts, then its people in four groups. Used by the List view, the day list panel
+// and the Add shift panel. Tapping a spot calls your handleTeamShiftClick.
+function daySummary(dateText, people) {
+  const box = document.createElement("div");
+  box.className = "day-summary";
+
+  const groups = groupShifts(shiftsOn(dateText));
+  if (groups.length === 0) {
+    box.insertAdjacentHTML("beforeend", `<p class="empty">No shifts yet.</p>`);
+  }
+  for (const group of groups) {
+    const first = group.shifts[0];
+    const card = document.createElement("div");
+    card.className = "team-shift";
+    const title = document.createElement("div");
+    title.className = "team-shift-title";
+    const role = document.createElement("span");
+    role.className = "role";
+    role.textContent = first.role;
+    title.append(`${timeRangeText(first.start, first.end)} `, role, ` · ${filledText(group)}`);
+    card.appendChild(title);
+    const spots = document.createElement("div");
+    spots.className = "team-spots";
+    for (const shift of group.shifts) {
+      const spot = document.createElement("button");
+      spot.type = "button";
+      spot.className = shift.assignedTo === null ? "team-spot is-unfilled" : "team-spot";
+      const label = STATUS_LABELS[shift.status];
+      spot.textContent = shift.assignedTo || "Unfilled";
+      if (label && shift.status !== "open") {
+        spot.textContent += ` · ${label}`;
+      }
+      spot.setAttribute("aria-label", `Edit ${first.role} shift, ${spot.textContent}`);
+      spot.addEventListener("click", () => handleTeamShiftClick([shift.id]));
+      spots.appendChild(spot);
+    }
+    card.appendChild(spots);
+    box.appendChild(card);
+  }
+
+  const byGroup = dayPeople(dateText, people);
+  const titles = [["working", "Working"], ["preferred", "✓ Preferred"], ["off", "✕ Off"], ["none", "No preference"]];
+  for (const [key, title] of titles) {
+    if (byGroup[key].length === 0) {
+      continue;
+    }
+    const heading = document.createElement("h4");
+    heading.className = `people-heading people-${key}`;
+    heading.textContent = `${title} (${byGroup[key].length})`;
+    if (key === "none" && byGroup.none.every((row) => row.entries.off.length + row.entries.preferred.length === 0)) {
+      // Nothing to say about these people, so one line of names keeps the list short.
+      const names = document.createElement("p");
+      names.className = "people-names";
+      names.textContent = byGroup.none
+        .map((row) => row.person.name + (row.person.status === "invited" ? " (invite pending)" : ""))
+        .join(", ");
+      box.append(heading, names);
+      continue;
+    }
+    const list = document.createElement("ul");
+    list.className = "avail-list";
+    for (const row of byGroup[key]) {
+      list.appendChild(dayPersonItem(row));
+    }
+    box.append(heading, list);
+  }
+  return box;
+}
+
+// ----- The day list panel -----
+
+function openDayList(dateText) {
+  dayListDate = dateText;
+  renderDayList();
+  document.getElementById("day-dialog").showModal();
+}
+
+function closeDayList() {
+  document.getElementById("day-dialog").close();
+}
+
+// Runs from render() too, so the panel is up to date after Add or Edit saves on top of it.
+function renderDayList() {
+  if (dayListDate === null) {
+    return;
+  }
+  document.getElementById("day-title").textContent = dayText(dayListDate);
+  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, visiblePeople()));
+}
+
+// Tapping a day on Team Availability. A phone's Month view only has room for counts, so it
+// lists the day first; everywhere else goes straight to Add shift.
+function handleTeamDayClick(dateText) {
+  if (teamView === "month" && !isLaptop) {
+    openDayList(dateText);
+  } else {
+    openAddShiftForm(dateText);
+  }
 }
 
 function renderTeamAvailability() {
@@ -1104,7 +1256,6 @@ function renderTeamAvailability() {
     view.className = "month-grid avail-grid";
     renderTeamMonth(view);
   }
-  renderTeamDayDetail();
 }
 
 // ----- Manage (manager): Staff, Requests and Settings -----
@@ -1191,54 +1342,63 @@ function filterCheckbox(box, text, checked) {
   return input;
 }
 
-// List: every day of the period, then anything marked on later dates.
+// List: every day of the period, then other upcoming days that have something on them.
 function renderTeamList(view) {
   let date = parseDate(upcomingPeriod.start);
   for (let i = 0; i < upcomingPeriod.days; i++) {
-    view.appendChild(teamDayGroup(toDateText(date), true));
+    view.appendChild(teamDayGroup(toDateText(date)));
     date = addDays(date, 1);
   }
 
-  // Outside the period: from today on, only days where someone is off.
-  const otherDates = new Set();
+  // Weekly repeats don't add days here, or one repeat could fill the list for months.
+  const otherDates = new Set(shifts.map((s) => s.date));
   for (const person of visiblePeople()) {
-    for (const entry of person.unavailable) {
-      if (entry.date >= todayText() && !isInPeriod(entry.date, upcomingPeriod)) {
+    for (const entry of [...(person.unavailable || []), ...(person.preferred || [])]) {
+      if (!entry.repeatUntil) {
         otherDates.add(entry.date);
       }
     }
   }
-  if (otherDates.size > 0) {
+  const upcoming = [...otherDates]
+    .filter((d) => d >= todayText() && !isInPeriod(d, upcomingPeriod))
+    .sort();
+  if (upcoming.length > 0) {
     const heading = document.createElement("h3");
     heading.className = "avail-heading";
     heading.textContent = "Other dates (outside this period)";
     view.appendChild(heading);
-    for (const dateText of [...otherDates].sort()) {
-      view.appendChild(teamDayGroup(dateText, false));
+    for (const dateText of upcoming) {
+      view.appendChild(teamDayGroup(dateText));
     }
   }
 }
 
-// A day heading with who is off under it.
-function teamDayGroup(dateText, showEmpty) {
-  const group = document.createElement("div");
-  group.className = "day-group";
+// One day in the List view: a heading you can tap to add a shift, then the day's summary.
+function teamDayGroup(dateText) {
+  const group = document.createElement("section");
+  group.className = "day-group team-day-group";
   const heading = document.createElement("h2");
-  heading.textContent = dayText(dateText);
-  group.appendChild(heading);
-  const list = document.createElement("ul");
-  list.className = "avail-list";
-  for (const row of teamEntriesOn(dateText)) {
-    list.appendChild(teamEntryItem(row.person, row.entry));
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "team-day-heading";
+  const words = document.createElement("span");
+  words.textContent = dayText(dateText);
+  const unfilled = unfilledCount(dateText);
+  if (unfilled > 0) {
+    group.classList.add("has-unfilled");
+    words.append(" ", unfilledTag(unfilled));
   }
-  if (list.children.length === 0 && showEmpty) {
-    list.innerHTML = `<li class="empty">Everyone shown is available.</li>`;
-  }
-  group.appendChild(list);
+  const add = document.createElement("span");
+  add.className = "team-day-add";
+  add.textContent = "+ Add shift";
+  button.append(words, add);
+  button.addEventListener("click", () => handleTeamDayClick(dateText));
+  heading.appendChild(button);
+  group.append(heading, daySummary(dateText, visiblePeople()));
   return group;
 }
 
-// Month: names on each day (laptop), or a count (phone). Tap a day to list it below.
+// Month: shifts and names on each day (laptop), or counts (phone).
 function renderTeamMonth(view) {
   for (const name of WEEKDAY_NAMES) {
     view.insertAdjacentHTML("beforeend", `<div class="month-weekday">${name}</div>`);
@@ -1253,68 +1413,82 @@ function renderTeamMonth(view) {
   }
 }
 
+// A button can't hold other buttons, and the shifts inside a day are buttons. So the day is a
+// <div>, and its date is a real button for keyboards and screen readers.
 function teamDayCell(date, month) {
   const dateText = toDateText(date);
-  const rows = teamEntriesOn(dateText);
-  const hasLate = rows.some((r) => r.entry.late);
+  const groups = groupShifts(shiftsOn(dateText));
+  const unfilled = unfilledCount(dateText);
+  const people = visiblePeople().map((person) => ({ person, entries: entriesOn(person, dateText) }));
+  const off = people.filter((p) => p.entries.off.length > 0);
+  const preferred = people.filter((p) => p.entries.off.length === 0 && p.entries.preferred.length > 0);
+  const isLate = (p) => [...p.entries.off, ...p.entries.preferred].some((entry) => entry.late);
+  const hasLate = people.some(isLate);
 
-  const cell = document.createElement("button");
-  cell.type = "button";
-  cell.className = "month-day avail-day";
+  const cell = document.createElement("div");
+  cell.className = "month-day avail-day team-day";
   if (date.getMonth() !== month) cell.classList.add("other-month");
   if (dateText === todayText()) cell.classList.add("is-today");
   if (isInPeriod(dateText, upcomingPeriod)) cell.classList.add("in-period");
-  if (rows.length > 0) cell.classList.add("is-off");
-  cell.setAttribute("aria-pressed", teamDaySelected === dateText);
-  cell.setAttribute("aria-label", `${formatDay(date)}: ${rows.length} unavailable${hasLate ? ", some late" : ""}`);
+  if (unfilled > 0) cell.classList.add("has-unfilled");
 
-  const dayNumber = document.createElement("span");
-  dayNumber.className = "day-number";
-  dayNumber.textContent = date.getDate();
-  cell.appendChild(dayNumber);
+  const dayButton = document.createElement("button");
+  dayButton.type = "button";
+  dayButton.className = "day-number day-number-btn";
+  dayButton.textContent = date.getDate();
+  dayButton.setAttribute("aria-label",
+    `${formatDay(date)}: ${groups.length} shifts, ${unfilled} unfilled, ${preferred.length} preferred, ${off.length} off${hasLate ? ", some late" : ""}`);
+  cell.appendChild(dayButton);
 
-  if (rows.length > 0) {
-    // Phone: "2 off" (and a Late mark). Laptop: one chip per person (see styles.css).
-    const count = document.createElement("span");
-    count.className = "off-label off-count";
-    count.textContent = `${rows.length} off`;
-    cell.appendChild(count);
-    if (hasLate) {
-      const late = document.createElement("span");
-      late.className = "late-flag";
-      late.textContent = "Late";
-      cell.appendChild(late);
-    }
-    const chips = document.createElement("span");
-    chips.className = "chips";
-    for (const { person, entry } of rows) {
-      const chip = document.createElement("span");
-      chip.className = entry.late ? "chip chip-late" : "chip chip-off";
-      chip.textContent = `✕ ${person.name} ${entryTimeText(entry)}${entry.late ? " · Late" : ""}`;
-      chips.appendChild(chip);
-    }
-    cell.appendChild(chips);
+  // Phone: counts. Laptop: chips (styles.css shows one or the other).
+  const counts = document.createElement("span");
+  counts.className = "team-counts";
+  const addCount = (className, text) => {
+    const line = document.createElement("span");
+    line.className = className;
+    line.textContent = text;
+    counts.appendChild(line);
+  };
+  if (groups.length > 0) addCount("count-shifts", `${groups.length} ${groups.length === 1 ? "shift" : "shifts"}`);
+  if (unfilled > 0) addCount("count-unfilled", `${unfilled} unfilled`);
+  if (preferred.length > 0) addCount("preferred-label", `✓ ${preferred.length}`);
+  if (off.length > 0) addCount("off-label", `✕ ${off.length} off`);
+  if (hasLate) addCount("late-flag", "Late");
+  cell.appendChild(counts);
+
+  const chips = document.createElement("span");
+  chips.className = "chips";
+  for (const group of groups) {
+    const first = group.shifts[0];
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = filledCount(group) < group.shifts.length ? "team-chip-shift is-unfilled" : "team-chip-shift";
+    const role = document.createElement("span");
+    role.className = "role";
+    role.textContent = first.role;
+    chip.append(`${formatTime(first.start)} `, role, ` · ${filledText(group)}`);
+    chip.addEventListener("click", (event) => {
+      event.stopPropagation(); // don't also count as a click on the day around it
+      handleTeamShiftClick(group.shifts.map((s) => s.id));
+    });
+    chips.appendChild(chip);
   }
+  const addPersonChip = (p, className, mark, entries) => {
+    const chip = document.createElement("span");
+    chip.className = `chip ${className}`;
+    const late = isLate(p) ? " · Late" : "";
+    const short = entries.map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))).join(", ");
+    chip.textContent = `${mark} ${p.person.name} ${short}${late}`; // "✕ Ben 9–12 · Late"
+    chip.title = `${p.person.name}, ${entries.map(entryTimeText).join(", ")}${late}`; // on hover
+    chips.appendChild(chip);
+  };
+  for (const p of preferred) addPersonChip(p, "chip-preferred", "✓", p.entries.preferred);
+  for (const p of off) addPersonChip(p, "chip-off", "✕", p.entries.off);
+  cell.appendChild(chips);
 
-  cell.addEventListener("click", () => {
-    teamDaySelected = teamDaySelected === dateText ? null : dateText;
-    render();
-    if (teamDaySelected) {
-      document.getElementById("team-day-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  });
+  // A click on the date button reaches this too, because clicks travel up to the parent.
+  cell.addEventListener("click", () => handleTeamDayClick(dateText));
   return cell;
-}
-
-function renderTeamDayDetail() {
-  const box = document.getElementById("team-day-detail");
-  if (teamView !== "month" || !teamDaySelected) {
-    box.hidden = true;
-    return;
-  }
-  box.innerHTML = "";
-  box.appendChild(teamDayGroup(teamDaySelected, true));
-  box.hidden = false;
 }
 
 function setUpAvailability() {
@@ -1354,7 +1528,16 @@ function setUpAvailability() {
     handleMarkAvailabilitySubmit(); // yours (bottom of file)
   });
 
-  // Team Availability
+  // The day list panel
+  const dayDialog = document.getElementById("day-dialog");
+  document.getElementById("day-close").addEventListener("click", closeDayList);
+  document.getElementById("day-add").addEventListener("click", () => openAddShiftForm(dayListDate));
+  closeOnBackdropClick(dayDialog, closeDayList);
+  dayDialog.addEventListener("close", () => {
+    dayListDate = null;
+  });
+
+  // Team Availability, and its settings on the Manage tab
   // "change" fires when the number box loses focus (or Enter), and when the toggle is flipped.
   document.getElementById("avail-due-days").addEventListener("change", handleAvailabilitySettingsChange);
   document.getElementById("avail-allow-late").addEventListener("change", handleAvailabilitySettingsChange);
@@ -1378,12 +1561,10 @@ function setUpAvailability() {
   }
   document.getElementById("team-prev").addEventListener("click", () => {
     teamMonth = new Date(teamMonth.getFullYear(), teamMonth.getMonth() - 1, 1);
-    teamDaySelected = null;
     render();
   });
   document.getElementById("team-next").addEventListener("click", () => {
     teamMonth = new Date(teamMonth.getFullYear(), teamMonth.getMonth() + 1, 1);
-    teamDaySelected = null;
     render();
   });
 }
@@ -2058,7 +2239,6 @@ function setUp() {
     }
     // Whatever is typed on My Availability belongs to the last person.
     clearAvailabilityForm();
-    teamDaySelected = null;
     hideAvailError();
     document.getElementById("avail-list-error").hidden = true;
     render();
@@ -2343,6 +2523,18 @@ function handleRemoveUnavailableClick(entry) {
   } catch (error) {
     showAvailListError(error.message);   // shows above the list
   }
+}
+
+// Runs when the manager taps a shift on Team Availability.
+// shiftIds is a list of ids: one for a single spot, e.g. [12], or several when they tap a whole
+// "2 of 3 filled" shift in the Month view, e.g. [43, 44, 45].
+// TODO: open the right panel.
+// Hints:
+// - Edit changes one person at a time. If there's exactly one id, call openEditShiftForm(id).
+// - With several, the manager has to pick a spot first. openDayList(dateText) shows them all.
+// - findShift(id) gives you the shift, and shift.date is the date text openDayList needs.
+//   They all share the same date, so any of them will do.
+function handleTeamShiftClick(shiftIds) {
 }
 
 // Runs when the manager changes the due days or flips "Allow changes after the due date".

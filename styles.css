@@ -1020,8 +1020,8 @@ main {
   color: var(--offered);
 }
 
-.chip.chip-off  { background: var(--card); color: var(--off); }
-.chip.chip-late { background: var(--offered-bg); color: var(--offered); font-weight: 600; }
+.chip.chip-off       { background: var(--card); color: var(--off); border: 1px solid var(--off); }
+.chip.chip-preferred { background: var(--card); color: var(--preferred); border: 1px solid var(--preferred); }
 
 .avail-legend {
   display: flex;
@@ -1231,10 +1231,6 @@ main {
   color: var(--off);
 }
 
-#team-day-detail .day-group h2 {
-  margin-top: 0;
-}
-
 @media (min-width: 768px) {
   .month-label {
     order: 0;
@@ -1256,12 +1252,6 @@ main {
   #team-view-toggle,
   .avail-view-toggle {
     width: 220px;
-  }
-
-  /* Laptop: the team calendar shows names, so the "2 off" count isn't needed. */
-  .avail-grid .off-count,
-  .avail-grid .late-flag {
-    display: none;
   }
 
   .avail-form,
@@ -1298,4 +1288,162 @@ main {
     padding: 0 4px;
     font-size: 0.85rem;
   }
+}
+
+/* ===== Team Availability: shifts and people together ===== */
+.has-unfilled {
+  background: var(--offered-bg); /* amber, always with the word "unfilled" */
+}
+
+.tag-unfilled {
+  background: var(--card);
+  color: var(--offered);
+  border: 1px solid var(--offered-line);
+}
+
+/* Month: each day is a <div> that looks like the day buttons on the other calendars. */
+.team-day {
+  border: 1px solid var(--border);
+  background: var(--card);
+  cursor: pointer;
+}
+
+.team-day.has-unfilled {
+  background: var(--offered-bg);
+}
+
+.day-number-btn {
+  min-height: 0; /* the whole day is the tap target, not just the number */
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.team-counts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 100%;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.count-unfilled {
+  color: var(--offered);
+}
+
+@media (min-width: 768px) {
+  .team-counts {
+    display: none; /* laptops show the shifts and names instead */
+  }
+}
+
+/* pointer: coarse means a finger, e.g. on an iPad: make the shifts easier to tap. */
+@media (pointer: coarse) {
+  .team-chip-shift {
+    min-height: 44px;
+  }
+}
+
+.team-chip-shift {
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.team-chip-shift.is-unfilled,
+.team-spot.is-unfilled {
+  border: 1px dashed var(--offered-line);
+  color: var(--offered);
+  font-weight: 700;
+}
+
+/* A day's shifts and people: List view, the day list and the Add shift panel */
+.team-day-group {
+  margin-bottom: 12px;
+  padding: 4px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.team-day-group.has-unfilled {
+  border-left: 6px solid var(--offered-line);
+  background: var(--offered-bg);
+}
+
+.day-group.team-day-group h2 {
+  margin: 0;
+}
+
+.team-day-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+}
+
+.team-day-add {
+  flex: none;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.team-shift {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.team-shift-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.team-spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.team-spot {
+  padding: 0 12px;
+}
+
+.people-heading {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+}
+
+.people-preferred { color: var(--preferred); }
+.people-off       { color: var(--off); }
+
+.day-summary .avail-list li {
+  padding: 6px 0;
+}
+
+.day-summary .avail-list li:last-child {
+  border-bottom: none;
+}
+
+@media (min-width: 768px) {
+  .team-day-group {
+    max-width: 760px;
+  }
+}
+
+.people-names {
+  margin: 4px 0 0;
 }

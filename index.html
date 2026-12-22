@@ -162,6 +162,7 @@
     <section id="team-availability-tab" hidden>
       <h2 class="tab-title">Team Availability</h2>
       <p id="team-avail-banner" class="avail-banner"></p>
+      <p class="tab-help">Tap a day to staff it, or a shift to edit it.</p>
 
       <details class="avail-box avail-filters" id="team-filters" open>
         <summary>Show whose availability <span id="team-filter-count" class="filter-count"></span></summary>
@@ -191,8 +192,6 @@
         </div>
       </div>
       <div id="team-avail-view"></div>
-      <!-- Month view: tapping a day lists who is off that day here. -->
-      <div id="team-day-detail" class="avail-box" hidden></div>
     </section>
 
     <!-- ===== Manage (manager): Staff, Requests and Settings in one tab ===== -->
@@ -312,6 +311,19 @@
       <div class="sheet-actions">
         <button type="button" id="shift-cancel">Cancel</button>
         <button type="submit" id="shift-submit" class="btn-primary">Add shift</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- One day's shifts and people (manager only): opened from Team Availability.
+       Add and Edit open on top of it. -->
+  <dialog id="day-dialog" class="sheet" aria-labelledby="day-title">
+    <form id="day-form" novalidate>
+      <h2 id="day-title"></h2>
+      <div id="day-summary"></div>
+      <div class="sheet-actions">
+        <button type="button" id="day-close">Close</button>
+        <button type="button" id="day-add" class="btn-primary">+ Add shift</button>
       </div>
     </form>
   </dialog>
