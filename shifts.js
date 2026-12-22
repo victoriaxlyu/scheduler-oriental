@@ -279,53 +279,58 @@ function isAvailabilityClosed(dateText, period, settings, todayText) {
 // Throws an Error if the entry can't be added. Returns nothing if it's fine.
 // The page calls this for every selected day first, so a problem with one day saves none.
 function checkUnavailableEntry(employee, entry, period, settings, todayText) {
-  // TODO: throw new Error("...") for each problem. The tests expect these messages:
-  //   - no entry.date                                     → "Pick a date"
-  //   - entry.date is before todayText                    → "You can't change a past date"
-  //     (dates compare correctly as text, like times: "2026-12-20" < "2026-12-21")
-  //   - only one of start/end is set                      → "Pick a start and end time"
-  //     (hint: (entry.start === null) !== (entry.end === null) is true when exactly one is null)
-  //   - both set, but end isn't after start               → "End time must be after start time"
-  //     (look at checkShiftDetails above: same check)
-  //   - isAvailabilityClosed(entry.date, period, settings, todayText) → "Availability for this period is closed"
+  if (!entry.date) {
+    throw new Error("Pick a date");
+  }
+  if (entry.date < todayText) {
+    throw new Error("You can't change a past date");
+  }
+  if ((entry.start === null) !== (entry.end === null)) {
+    throw new Error("Pick a start and end time");
+  }
+  if (entry.start !== null && entry.end <= entry.start) {
+    throw new Error("End time must be after start time");
+  }
+  if (isAvailabilityClosed(entry.date, period, settings, todayText)) {
+    throw new Error("Availability for this period is closed");
+  }
 }
 
 // Checks the entry, then adds it to employee.unavailable.
 function addUnavailable(employee, entry, period, settings, todayText) {
-  // TODO:
-  // 1. Call checkUnavailableEntry(...) with the same arguments. If it throws, the error
-  //    goes straight back to whoever called addUnavailable, so nothing gets added.
-  // 2. Push a NEW object onto employee.unavailable with date, start, end and late.
-  //    late is isLateChange(entry.date, period, settings, todayText).
-  //    (Make a new object instead of pushing `entry`, so the form's object isn't changed.)
-  throw new Error("addUnavailable isn't written yet (shifts.js)");
+  checkUnavailableEntry(employee, entry, period, settings, todayText);
+  if (!employee.unavailable) {
+    employee.unavailable = [];
+  }
+  employee.unavailable.push({
+    date: entry.date,
+    start: entry.start,
+    end: entry.end,
+    late: isLateChange(entry.date, period, settings, todayText),
+  });
 }
 
 // Takes the matching entry out of employee.unavailable.
 function removeUnavailable(employee, entry, period, settings, todayText) {
-  // TODO:
-  // 1. If isAvailabilityClosed(entry.date, ...) → throw new Error("Availability for this period is closed")
-  // 2. Find the entry's index with findIndex, matching date, start AND end (one day can
-  //    have several windows). Not found (-1) → throw new Error("That time isn't marked")
-  // 3. splice it out, like removeShift does.
-  throw new Error("removeUnavailable isn't written yet (shifts.js)");
+  if (isAvailabilityClosed(entry.date, period, settings, todayText)){
+    throw new Error("Availability for this period is closed");
+  }
+  const list = employee.unavailable || [];
+  const index = list.findIndex(
+    (u) => u.date === entry.date && u.start === entry.start && u.end === entry.end);
+  if (index === -1) {
+    throw new Error("That time isn't marked");
+  }
+  list.splice(index, 1);
 }
 
 // true if the employee marked any time that clashes with the shift, otherwise false.
 // shift only needs date, start and end.
 function isUnavailableFor(employee, shift) {
-  // TODO:
-  // - Look through employee.unavailable for entries on shift.date.
-  //   (Some test employees have no `unavailable` list: (employee.unavailable || []) treats that as empty.)
-  // - A whole-day entry (start === null) always clashes.
-  // - A window clashes if it overlaps the shift. Use the same test as shiftWarnings:
-  //   two ranges overlap when each one starts before the other ends.
-  //   So 09:00–12:00 and 12:00–15:00 only touch: no clash.
-  // - .some() is handy here: list.some((u) => ...) is true if any entry matches.
-  return false; // placeholder so the page still runs: replace this
+  return (employee.unavailable || []).some((u) => u.date === shift.date &&
+          (u.start === null || (u.start < shift.end && shift.start < u.end)));
 }
 
-// ===== Grouped cards (written by Claude) =====
 // A shift needing 3 people is 3 shift objects with the same date, times and role.
 // The page shows them as one card, so we group them here.
 

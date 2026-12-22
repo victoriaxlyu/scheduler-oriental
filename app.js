@@ -1,6 +1,7 @@
 // app.js builds the Schedule page.
 // It loads after shifts.js (the rules) and sample-data.js, so it can use
 // dropShift, claimShift, approveClaim, employees and shifts.
+
 // ===== Labels shown next to shifts that stand out =====
 const STATUS_LABELS = {
   scheduled: "",
@@ -2102,48 +2103,57 @@ function handleUndoRemove(shift) {
 
 // =====================================================================
 // YOUR TURN (phase 4): availability click handlers
-// The page already calls these. The rules they use are your TODOs in shifts.js.
+// The page already calls these. 
 // =====================================================================
 
 // Runs when "Mark unavailable" is pressed on My Availability.
 // (The page already stopped the form from reloading the page.)
 function handleMarkUnavailableSubmit() {
-  // TODO. Pieces you can use:
-  //   const person = currentEmployee();     // the employee object for "Viewing as"
-  //   const dates = selectedDatesList();    // e.g. ["2027-01-12", "2027-01-13"], sorted
-  //   const times = readAvailabilityForm(); // { start: null, end: null } for all day,
-  //                                         // or { start: "09:00", end: "12:00" }; throws if a time is missing
-  //   upcomingPeriod, availabilitySettings, todayText()  // the other arguments the rules need
-  //
-  // Inside try { ... }:
-  //   0. If dates is empty, throw new Error("Tap at least one day")
-  //   1. Check every date first, so one bad day saves none (just like handleAddShiftSubmit):
-  //        checkUnavailableEntry(person, { date, ...times }, upcomingPeriod, availabilitySettings, todayText())
-  //      ({ date, ...times } makes { date: date, start: ..., end: ... } in one go.)
-  //   2. Then call addUnavailable(...) with the same arguments for each date.
-  //   3. clearDaySelection();  then  render();
-  // catch (error) → showAvailError(error.message)   // shows inside the form
+  const person = currentEmployee();     // the employee object for "Viewing as"
+  const dates = selectedDatesList();    // e.g. ["2027-01-12", "2027-01-13"], sorted
+  const times = readAvailabilityForm(); // { start: null, end: null } for all day,
+                                        // or { start: "09:00", end: "12:00" }; throws if a time is missing
+  try {
+    if (dates.length === 0) {
+      throw new Error("Tap at least one day");
+    }
+    for (const date of dates) {
+      checkUnavailableEntry(person, { date, ...times }, upcomingPeriod, availabilitySettings, todayText());
+    }
+    for (const date of dates) {
+      addUnavailable(person, { date, ...times }, upcomingPeriod, availabilitySettings, todayText());
+    }
+    clearDaySelection();
+    render();
+  } catch (error) {
+    showAvailError(error.message);
+  }
 }
 
 // Runs when Remove is pressed next to one of "My unavailable times".
 // entry is that item from currentEmployee().unavailable.
 function handleRemoveUnavailableClick(entry) {
-  // TODO:
-  // try: removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
-  //      then render();
-  // catch (error) → showAvailListError(error.message)   // shows above the list
+  try {
+    removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    render();
+  } catch (error) {
+    showAvailListError(error.message);   // shows above the list
+  }
 }
 
 // Runs when the manager changes the due days or flips "Allow changes after the due date".
 function handleAvailabilitySettingsChange() {
-  // TODO:
-  // 1. Read the two fields:
-  //      Number(document.getElementById("avail-due-days").value)   // .value is text; Number() makes it a number
-  //      document.getElementById("avail-allow-late").checked       // true or false
-  // 2. If the days aren't a whole number of 0 or more
-  //    (Number.isInteger(days) && days >= 0 is true when they are):
-  //      showAvailSettingsError("Enter a whole number of days, 0 or more") and stop (return).
-  //    (An empty box gives Number("") === 0, so also check the text isn't "".)
-  // 3. Otherwise set availabilitySettings.dueDaysBefore and availabilitySettings.allowLateChanges,
-  //    then hideAvailSettingsError() and render().
+  const daysText = document.getElementById("avail-due-days").value;
+  const days = Number(daysText);
+  const allowLate = document.getElementById("avail-allow-late").checked;
+
+  if (daysText === "" || !Number.isInteger(days) || days < 0) {
+    showAvailSettingsError("Enter a whole number of days, 0 or more");
+    return;
+  }
+
+  availabilitySettings.dueDaysBefore = days;
+  availabilitySettings.allowLateChanges = allowLate;
+  hideAvailSettingsError();
+  render();
 }
