@@ -520,6 +520,31 @@ main {
   background: var(--bg);
 }
 
+/* The lines of the availability preview: a mark (✕ or ✓), then what changes. */
+.preview-list {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.preview-list li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere; /* a long note wraps instead of widening the panel */
+}
+
+.preview-list .off-mark {
+  color: var(--off);
+  font-weight: 700;
+}
+
+.preview-list .preferred-mark {
+  color: var(--preferred);
+  font-weight: 700;
+}
+
 .drop-preview .preview-date {
   font-weight: 700;
 }

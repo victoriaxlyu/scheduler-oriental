@@ -375,6 +375,22 @@
     <button type="button" id="undo-btn">Undo</button>
   </div>
 
+  <!-- Preview of an availability change (employees). Nothing is saved until Confirm. -->
+  <dialog id="preview-dialog" class="sheet" aria-labelledby="preview-title">
+    <form id="preview-form" novalidate>
+      <h2 id="preview-title">Check your changes</h2>
+      <ul id="preview-list" class="preview-list"></ul>
+      <p id="preview-skipped" class="form-warning" hidden></p>
+      <p id="preview-message"></p>
+      <p id="preview-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="preview-back">Go back</button>
+        <!-- Calls your handleConfirmPreviewClick (bottom of app.js). -->
+        <button type="button" id="preview-confirm" class="btn-primary">Confirm changes</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Remove shift confirmation (manager only). Same look as the Drop panel. -->
   <dialog id="remove-dialog" class="sheet" aria-labelledby="remove-title">
     <form id="remove-form" novalidate>

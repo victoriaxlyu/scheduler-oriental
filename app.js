@@ -642,6 +642,7 @@ const selectedDays = new Set();         // "YYYY-MM-DD" days the employee has ta
 let teamView = isLaptop ? "month" : "list"; // Team Availability: "list" or "month"
 let teamMonth = periodFirstMonth;       // which month the team Month view shows
 let availabilityEdit = null;            // the entry being edited, as { entry, kind }, or null
+let availabilityPlan = null;            // what the preview panel is showing (from planAvailability), or null
 let dayListDate = null;                 // the day the day list panel is open for, or null
 const hiddenPeople = new Set();         // names the manager unticked in the filters
 
@@ -811,16 +812,67 @@ function startAvailabilityEdit(entry, kind) {
   document.getElementById("avail-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// Written by Claude. Like handleMarkAvailabilitySubmit, but replaces the entry being edited.
+// Written by Claude. Like handleMarkAvailabilitySubmit, but the plan replaces the entry being edited.
 function handleEditAvailabilitySubmit() {
   try {
-    const skipped = replaceAvailability(currentEmployee(), availabilityEdit.kind, availabilityEdit.entry,
-      readAvailabilityKind(), readAvailabilityEntries(), upcomingPeriod, availabilitySettings, todayText());
-    resetAvailabilityForm();
-    render();
-    showSkippedDates(skipped);
+    openPreview(planAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
+      availabilityEdit, upcomingPeriod, availabilitySettings, todayText()));
   } catch (error) {
     showAvailError(friendlyWarning(error.message));
+  }
+}
+
+// ----- The preview: what will change, before it's saved -----
+
+// Shows a plan from planAvailability (shifts.js). Confirm saves it; Go back forgets it.
+function openPreview(plan) {
+  availabilityPlan = plan;
+  const list = document.getElementById("preview-list");
+  list.replaceChildren();
+  for (const change of plan.changes) {
+    const isPreferred = change.kind === "preferred";
+    const item = document.createElement("li");
+    const mark = document.createElement("span");
+    mark.className = isPreferred ? "preferred-mark" : "off-mark";
+    mark.textContent = isPreferred ? "✓" : "✕";
+    const text = document.createElement("span");
+    text.textContent = changeText(change, dayText); // textContent, because it can include a note
+    item.append(mark, text);
+    list.appendChild(item);
+  }
+
+  const skipped = document.getElementById("preview-skipped");
+  skipped.hidden = plan.skipped.length === 0;
+  skipped.textContent = `Skipped, because availability is closed: ${plan.skipped.map(dayText).join("; ")}.`;
+
+  const nothingChanges = plan.changes.length === 0;
+  document.getElementById("preview-message").textContent = nothingChanges
+    ? "These times are already marked, so nothing would change."
+    : "Nothing is saved until you confirm.";
+  document.getElementById("preview-confirm").hidden = nothingChanges;
+  document.getElementById("preview-error").hidden = true;
+  document.getElementById("preview-dialog").showModal();
+}
+
+// Closes the preview and forgets the plan. The form stays filled in.
+function closePreview() {
+  availabilityPlan = null;
+  document.getElementById("preview-dialog").close();
+}
+
+function showPreviewError(message) {
+  const error = document.getElementById("preview-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+// After saving: an edit is over, so reset the whole form. After adding, keep the times and
+// Unavailable/Preferred, because the next entry is often similar.
+function finishAvailabilityForm() {
+  if (availabilityEdit) {
+    resetAvailabilityForm();
+  } else {
+    clearAvailabilityForm();
   }
 }
 
@@ -868,7 +920,7 @@ function readAvailabilityDates() {
   return selectedDatesList();
 }
 
-// Everything in the form, as a list of entries ready for saveAvailability:
+// Everything in the form, as a list of entries ready for planAvailability:
 // [{ date, start, end, repeatUntil, note }], one per day (or one per weekly repeat).
 // Throws an Error with a message for the form if something is missing.
 function readAvailabilityEntries() {
@@ -1738,6 +1790,15 @@ function setUpAvailability() {
     window.scrollTo(0, 0);
   });
 
+  // The preview panel. Go back, Escape and tapping outside all leave everything as it was.
+  const previewDialog = document.getElementById("preview-dialog");
+  document.getElementById("preview-back").addEventListener("click", closePreview);
+  document.getElementById("preview-confirm").addEventListener("click", handleConfirmPreviewClick); // yours
+  closeOnBackdropClick(previewDialog, closePreview);
+  previewDialog.addEventListener("close", () => {
+    availabilityPlan = null;
+  });
+
   // The day list panel
   const dayDialog = document.getElementById("day-dialog");
   document.getElementById("day-close").addEventListener("click", closeDayList);
@@ -2030,6 +2091,9 @@ function readShiftForm() {
 function friendlyWarning(text) {
   return text
     .replace(/\d{4}-\d{2}-\d{2}/g, (date) => formatDay(parseDate(date)))
+    // What's left of a whole day that was cut: 00:00–13:00 is "before", 17:00–23:59 is "after".
+    .replace(/00:00–(\d{2}:\d{2})/g, (match, end) => `before ${formatTime(end)}`)
+    .replace(/(\d{2}:\d{2})–23:59/g, (match, start) => `after ${formatTime(start)}`)
     .replace(/\d{2}:\d{2}/g, (time) => formatTime(time));
 }
 
@@ -2718,16 +2782,28 @@ function handleUndoRemove(shift) {
 
 // Runs when "Mark unavailable" or "Mark preferred" is pressed on My Availability.
 // (The page already stopped the form from reloading the page.)
+// It only opens the preview. Your handleConfirmPreviewClick (next) does the saving.
 function handleMarkAvailabilitySubmit() {
   try {
-    const skipped = saveAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
-      upcomingPeriod, availabilitySettings, todayText());
-    clearAvailabilityForm();
-    render();
-    showSkippedDates(skipped);
+    openPreview(planAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
+      null, upcomingPeriod, availabilitySettings, todayText())); // null: nothing is being edited
   } catch (error) {
     showAvailError(friendlyWarning(error.message));
   }
+}
+
+// Runs when "Confirm changes" is pressed in the preview.
+// availabilityPlan is the plan the preview is showing: { unavailable, preferred, changes, skipped }.
+// TODO: save the plan, then tidy up the page. Until you do, nothing on the form can be saved.
+// Hints:
+// - applyPlan (shifts.js) saves a plan. It needs the employee and the plan.
+// - closePreview() also forgets the plan (it sets availabilityPlan to null). You need its skipped
+//   dates at the end, so put them in a const first.
+// - Then, in order: close the preview, finishAvailabilityForm(), redraw the page, and last
+//   showSkippedDates(...) to tell them which dates were closed.
+// - Use try / catch like the handlers around this one. Show an error with showPreviewError(message).
+function handleConfirmPreviewClick() {
+  showPreviewError("Finish handleConfirmPreviewClick in app.js to save");
 }
 
 // Runs when Remove is pressed next to an unavailable time in the My Availability list.

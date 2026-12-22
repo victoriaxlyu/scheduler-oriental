@@ -282,7 +282,7 @@ function isAvailabilityClosed(dateText, period, settings, todayText) {
 // they're skipped and the rest changes. splitDates (yours, further down) sorts them out.
 
 // Throws an Error if the entry can't be added. Returns nothing if it's fine.
-// saveAvailability calls this for every day first, so a problem with one day saves none.
+// planAvailability works on a copy, so a problem with one day saves none.
 function checkUnavailableEntry(employee, entry, period, settings, todayText) {
   if (!entry.date) {
     throw new Error("Pick a date");
@@ -612,51 +612,6 @@ function removeEntry(list, entry, period, settings, todayText) {
     list[index] = partOfEntry(list[index], keep);
   }
   return closed;
-}
-
-// Saves everything from the My Availability form. kind is "unavailable" or "preferred", and
-// entries is a list, one per day (or per weekly repeat). Closed days are skipped. Everything
-// is checked before anything is saved. Returns the skipped dates, in order.
-function saveAvailability(employee, kind, entries, period, settings, todayText) {
-  // Functions are values too, so we can pick which pair to use and call them below.
-  const check = kind === "preferred" ? checkPreferredEntry : checkUnavailableEntry;
-  const add = kind === "preferred" ? addPreferred : addUnavailable;
-  const skipped = [];
-  const toSave = [];
-  for (const entry of entries) {
-    const { closed, open } = splitDates(entry, period, settings, todayText);
-    if (open.length === 0 && closed.length > 0) {
-      skipped.push(...closed); // every date is closed, so there's nothing to save
-    } else {
-      toSave.push(entry);
-    }
-  }
-  if (toSave.length === 0) {
-    throw new Error("Availability for this period is closed");
-  }
-  for (const entry of toSave) {
-    check(employee, entry, period, settings, todayText);
-  }
-  for (const entry of toSave) {
-    skipped.push(...add(employee, entry, period, settings, todayText));
-  }
-  return skipped.sort();
-}
-
-// Edit: removes the old entry from today on, then saves the new ones. It works on copies and
-// keeps them only if everything worked, so a mistake in the form changes nothing.
-function replaceAvailability(employee, oldKind, oldEntry, newKind, entries, period, settings, todayText) {
-  const copy = {
-    ...employee,
-    unavailable: (employee.unavailable || []).map((e) => ({ ...e })),
-    preferred: (employee.preferred || []).map((e) => ({ ...e })),
-  };
-  const remove = oldKind === "preferred" ? removePreferred : removeUnavailable;
-  const left = remove(copy, oldEntry, period, settings, todayText);
-  const skipped = saveAvailability(copy, newKind, entries, period, settings, todayText);
-  employee.unavailable = copy.unavailable;
-  employee.preferred = copy.preferred;
-  return [...new Set([...left, ...skipped])].sort(); // a Set drops dates that are in both
 }
 
 // ===== Planning a change (written by Claude) =====
@@ -1002,7 +957,7 @@ if (typeof module !== "undefined") {
     periodEndDate, availabilityDueDate, isInPeriod, isPastDue, isLateChange, isAvailabilityClosed,
     checkUnavailableEntry, addUnavailable, removeUnavailable, isUnavailableFor,
     entryDates, entryLastDate, checkRepeat, isEntryLate, checkPreferredEntry, addPreferred, removePreferred, sortedPeople,
-    partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability,
+    partOfEntry, lastMarkableDate, confirmAvailability,
     entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
     subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList,
     planAvailability, applyPlan, availabilityChanges };
