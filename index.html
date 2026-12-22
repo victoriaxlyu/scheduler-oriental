@@ -31,6 +31,12 @@
   </nav>
 
   <main>
+    <!-- Employees see this on the other tabs until they confirm. -->
+    <div id="confirm-reminder" class="avail-banner confirm-reminder" role="status" hidden>
+      <span id="confirm-reminder-text"></span>
+      <button type="button" id="confirm-reminder-btn">Review and confirm</button>
+    </div>
+
     <section id="schedule-tab">
       <div class="controls">
         <div class="view-toggle" role="group" aria-label="View">
@@ -70,6 +76,11 @@
     <section id="my-availability-tab" hidden>
       <h2 class="tab-title">My Availability</h2>
       <p id="my-avail-banner" class="avail-banner"></p>
+      <div id="confirm-box" class="confirm-box">
+        <p id="confirm-text"></p>
+        <!-- Calls your handleConfirmAvailabilityClick (bottom of app.js). -->
+        <button type="button" id="confirm-btn" class="btn-primary"></button>
+      </div>
       <p class="tab-help">
         Mark when you can't work, or when you'd prefer to. Preferred is only a hint for the manager.
         This doesn't remove shifts you already have: to get out of one, use Drop on the Schedule tab.
@@ -87,6 +98,7 @@
         </div>
       </div>
 
+      <p id="avail-skipped" class="form-warning" role="status" hidden></p>
       <div id="my-avail-month-view">
         <div id="my-avail-calendar" class="month-grid avail-grid"></div>
         <p class="avail-legend">
@@ -105,6 +117,7 @@
 
       <!-- novalidate: errors show inside the form, not as browser bubbles. -->
       <form id="avail-form" class="avail-form" novalidate>
+        <p id="avail-editing" class="avail-selected" hidden></p>
         <fieldset class="avail-when">
           <legend class="field-label">Mark this time as</legend>
           <div class="kind-row">
@@ -176,6 +189,8 @@
       <h2 class="tab-title">Team Availability</h2>
       <p id="team-avail-banner" class="avail-banner"></p>
       <p class="tab-help">Tap a day to staff it, or a shift to edit it.</p>
+
+      <div id="team-confirmed" class="avail-box"></div>
 
       <details class="avail-box avail-filters" id="team-filters" open>
         <summary>Show whose availability <span id="team-filter-count" class="filter-count"></span></summary>

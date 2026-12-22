@@ -12,14 +12,16 @@ const roles = ["kitchen", "cashier"];
 //   late is true if it was added after the availability due date (the manager sees a Late label).
 //   repeatUntil is null, or the last date of a weekly repeat (Ben has class every Tuesday).
 //   note is a short text only that employee and the manager see.
+//   skipDates are weeks a repeat leaves out.
 // preferred: times they'd like to work, in the same shape. Only a hint for the manager.
+// confirmations: the periods they've confirmed their availability for (Ben has, so far).
 const employees = [
-  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-06", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [{ date: "2027-01-12", start: null, end: null, late: false, repeatUntil: null, note: "" }] },
-  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-13", start: "09:00", end: "12:00", late: true, repeatUntil: null, note: "" }, { date: "2027-01-12", start: "09:00", end: "12:00", late: false, repeatUntil: "2027-03-30", note: "Class" }], preferred: [] },
-  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-31", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [] },
-  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-24", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [] },
-  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-15", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [] },
-  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailable: [], preferred: [] },
+  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-06", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] }], preferred: [{ date: "2027-01-12", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] }], confirmations: [] },
+  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-13", start: "09:00", end: "12:00", late: true, repeatUntil: null, note: "", skipDates: [] }, { date: "2027-01-12", start: "09:00", end: "12:00", late: false, repeatUntil: "2027-03-30", note: "Class", skipDates: [] }], preferred: [], confirmations: [{ periodStart: "2027-01-11", confirmedOn: "2026-12-20", late: false }] },
+  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-31", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] }], preferred: [], confirmations: [] },
+  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-24", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] }], preferred: [], confirmations: [] },
+  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-15", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] }], preferred: [], confirmations: [] },
+  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailable: [], preferred: [], confirmations: [] },
 ];
 
 // The next schedule period, until phase 4's Schedule Builder makes real ones.

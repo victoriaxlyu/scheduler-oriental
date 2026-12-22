@@ -58,6 +58,10 @@ test("personLabel still mentions times that don't overlap the shift", () => {
   assert.strictEqual(personLabel(row("Amy", "preferred", 0, 1), { off: [morning], preferred: [allDay] }, 1), "Amy (preferred, off 9–12)");
 });
 
+test("personLabel says a time once, even if it's marked twice", () => {
+  assert.strictEqual(personLabel(row("Ben", "off", 1, 0), { off: [morning, morning], preferred: [] }, 1), "Ben (off 9–12)");
+});
+
 test("personLabel for several days counts them", () => {
   const none = { off: [], preferred: [] };
   assert.strictEqual(personLabel(row("Ben", "off", 2, 0), none, 5), "Ben (off 2 of 5 days)");

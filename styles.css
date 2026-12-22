@@ -1487,3 +1487,56 @@ span.team-spot {
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+
+/* ===== Confirming availability ===== */
+.confirm-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.confirm-reminder span {
+  flex: 1 1 220px;
+}
+
+.confirm-box {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 2px solid var(--offered-line); /* amber until it's done */
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.confirm-box.is-confirmed {
+  border: 1px solid var(--preferred);
+}
+
+.confirm-box p {
+  margin: 0;
+}
+
+.confirm-box button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 16px;
+}
+
+.confirm-line {
+  margin: 4px 0 0;
+}
+
+.laptop-only {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .laptop-only {
+    display: inline-block;
+  }
+
+  .confirm-box button {
+    width: auto;
+  }
+}

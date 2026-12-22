@@ -600,6 +600,7 @@ function render() {
     renderMyAvailability();
   }
 
+  renderConfirmation();
   renderDayList();
 
   const coverCount = shifts.filter(needsCover).length;
@@ -640,6 +641,7 @@ let myAvailMonth = periodFirstMonth;    // which month My Availability shows
 const selectedDays = new Set();         // "YYYY-MM-DD" days the employee has tapped
 let teamView = isLaptop ? "month" : "list"; // Team Availability: "list" or "month"
 let teamMonth = periodFirstMonth;       // which month the team Month view shows
+let availabilityEdit = null;            // the entry being edited, as { entry, kind }, or null
 let dayListDate = null;                 // the day the day list panel is open for, or null
 const hiddenPeople = new Set();         // names the manager unticked in the filters
 
@@ -656,7 +658,7 @@ function availabilityStaff() {
 // The banner at the top of both tabs: what period, when it's due, and whether it's closed.
 // Returns { text, kind } where kind is "on-time", "late" or "closed" (used for the color).
 function availabilityStatus() {
-  const period = `${dayText(upcomingPeriod.start)} – ${dayText(periodEndDate(upcomingPeriod))}`;
+  const period = periodText();
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   if (!isPastDue(upcomingPeriod, availabilitySettings, todayText())) {
     return { text: `Availability for ${period} is due ${due}.`, kind: "on-time" };
@@ -681,6 +683,84 @@ function lateTag() {
   return tag;
 }
 
+// "Mon, Jan 11 – Sun, Jan 24"
+function periodText() {
+  return `${dayText(upcomingPeriod.start)} – ${dayText(periodEndDate(upcomingPeriod))}`;
+}
+
+// ----- Confirming availability -----
+
+// The employee's Confirm box on My Availability, and the reminder on the other tabs.
+function renderConfirmation() {
+  const person = currentEmployee();
+  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (shifts.js)
+  const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
+  const isLate = isPastDue(upcomingPeriod, availabilitySettings, todayText());
+  const request = isLate
+    ? `Your availability for ${periodText()} isn't confirmed. It was due ${due}, so confirming now is marked late.`
+    : `Please confirm your availability for ${periodText()} by ${due}.`;
+
+  const reminder = document.getElementById("confirm-reminder");
+  reminder.hidden = status !== "missing" || currentTab === "my-availability";
+  reminder.classList.toggle("banner-late", isLate);
+  document.getElementById("confirm-reminder-text").textContent = request;
+  if (isManager()) {
+    return;
+  }
+
+  const box = document.getElementById("confirm-box");
+  const text = document.getElementById("confirm-text");
+  const button = document.getElementById("confirm-btn");
+  box.classList.toggle("is-confirmed", status !== "missing");
+  button.hidden = status !== "missing";
+  button.textContent = `Confirm availability for ${periodText()}`;
+  if (status === "missing") {
+    text.textContent = `${request} Mark any times below first. If there are none, just confirm.`;
+  } else {
+    const confirmation = person.confirmations.find((c) => c.periodStart === upcomingPeriod.start);
+    text.textContent = `✓ You confirmed your availability for ${periodText()} on ${dayText(confirmation.confirmedOn)}.`;
+    if (status === "late") {
+      text.append(" ", lateTag());
+    }
+  }
+}
+
+// The manager's list of who has and hasn't confirmed. It shows everyone, whatever the filters say.
+function renderTeamConfirmed() {
+  const box = document.getElementById("team-confirmed");
+  const staff = availabilityStaff();
+  const groups = { missing: [], late: [], confirmed: [] };
+  for (const person of staff) {
+    groups[confirmationStatus(person, upcomingPeriod)].push(person);
+  }
+  const heading = document.createElement("h3");
+  heading.textContent = `Confirmed for ${periodText()}: ${staff.length - groups.missing.length} of ${staff.length}`;
+  box.replaceChildren(heading);
+
+  const nameAndDate = (person) => {
+    const confirmation = person.confirmations.find((c) => c.periodStart === upcomingPeriod.start);
+    return `${person.name} (${dayText(confirmation.confirmedOn)})`;
+  };
+  const nameOnly = (person) => person.name + (person.status === "invited" ? " (invite pending)" : "");
+  const addLine = (title, people, describe, isLate) => {
+    if (people.length === 0) {
+      return;
+    }
+    const line = document.createElement("p");
+    line.className = "confirm-line";
+    const words = document.createElement("strong");
+    words.textContent = `${title}: `;
+    line.append(words, people.map(describe).join(", "));
+    if (isLate) {
+      line.append(" ", lateTag());
+    }
+    box.appendChild(line);
+  };
+  addLine("✕ Not yet", groups.missing, nameOnly, false);
+  addLine("✓ Confirmed late", groups.late, nameAndDate, true);
+  addLine("✓ Confirmed", groups.confirmed, nameAndDate, false);
+}
+
 // ----- My Availability (employee) -----
 
 function selectedDatesList() {
@@ -699,6 +779,60 @@ function clearAvailabilityForm() {
     document.getElementById(id).value = "";
   }
   document.getElementById("avail-repeat").checked = false;
+}
+
+// Puts the whole form back to how it starts: Unavailable, All day and empty boxes.
+function resetAvailabilityForm() {
+  availabilityEdit = null;
+  clearDaySelection();
+  document.getElementById("avail-form").reset();
+  hideAvailError();
+}
+
+// Edit: fills the form in from an entry. Saving goes to handleEditAvailabilitySubmit.
+function startAvailabilityEdit(entry, kind) {
+  resetAvailabilityForm();
+  availabilityEdit = { entry, kind };
+  // Only dates that can still change, so a repeat that has started continues from its next date.
+  const { open } = splitDates(entry, upcomingPeriod, availabilitySettings, todayText());
+  document.getElementById(kind === "preferred" ? "avail-kind-preferred" : "avail-kind-off").checked = true;
+  document.getElementById("avail-from").value = open[0];
+  if (entry.start !== null) {
+    document.getElementById("avail-part-day").checked = true;
+    document.getElementById("avail-start").value = entry.start;
+    document.getElementById("avail-end").value = entry.end;
+  }
+  if (open.length > 1) {
+    document.getElementById("avail-repeat").checked = true;
+    document.getElementById("avail-until").value = entry.repeatUntil;
+  }
+  document.getElementById("avail-note").value = entry.note || "";
+  render();
+  document.getElementById("avail-form").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// Written by Claude. Like your handleMarkAvailabilitySubmit, but replaces the entry being edited.
+function handleEditAvailabilitySubmit() {
+  try {
+    const skipped = replaceAvailability(currentEmployee(), availabilityEdit.kind, availabilityEdit.entry,
+      readAvailabilityKind(), readAvailabilityEntries(), upcomingPeriod, availabilitySettings, todayText());
+    resetAvailabilityForm();
+    render();
+    showSkippedDates(skipped);
+  } catch (error) {
+    showAvailError(friendlyWarning(error.message));
+  }
+}
+
+// Tells the employee which dates didn't change because they're closed.
+// An empty list hides the message.
+function showSkippedDates(dates) {
+  const message = document.getElementById("avail-skipped");
+  message.hidden = dates.length === 0;
+  if (dates.length > 0) {
+    message.textContent = `Skipped, because availability is closed: ${dates.map(dayText).join("; ")}. Your other dates were changed.`;
+    message.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 }
 
 // "unavailable" or "preferred", from the toggle at the top of the form.
@@ -734,7 +868,7 @@ function readAvailabilityDates() {
   return selectedDatesList();
 }
 
-// Everything in the form, as a list of entries ready for addUnavailable or addPreferred:
+// Everything in the form, as a list of entries ready for saveAvailability:
 // [{ date, start, end, repeatUntil, note }], one per day (or one per weekly repeat).
 // Throws an Error with a message for the form if something is missing.
 function readAvailabilityEntries() {
@@ -760,8 +894,10 @@ function showAvailError(message) {
   error.hidden = false;
 }
 
+// Hides the messages from the last thing they did: the error and any skipped dates.
 function hideAvailError() {
   document.getElementById("avail-error").hidden = true;
+  document.getElementById("avail-skipped").hidden = true;
 }
 
 function showAvailListError(message) {
@@ -809,7 +945,16 @@ function renderMyAvailability() {
 function renderAvailabilityForm() {
   const kind = readAvailabilityKind();
   const repeats = document.getElementById("avail-repeat").checked;
-  document.getElementById("avail-submit").textContent = `Mark ${kind}`;
+  document.getElementById("avail-submit").textContent = availabilityEdit ? "Save changes" : `Mark ${kind}`;
+  document.getElementById("avail-clear").textContent = availabilityEdit ? "Cancel edit" : "Clear";
+  const editing = document.getElementById("avail-editing");
+  editing.hidden = !availabilityEdit;
+  if (availabilityEdit) {
+    const { entry } = availabilityEdit;
+    editing.textContent = entry.repeatUntil
+      ? `Editing: ${repeatText(entry)}. Past dates stay as they are.`
+      : `Editing: ${dayText(entry.date)}, ${entryTimeText(entry)}`;
+  }
   document.getElementById("avail-to-field").hidden = repeats;
   document.getElementById("avail-until-field").hidden = !repeats;
   document.getElementById("avail-times").hidden = document.getElementById("avail-all-day").checked;
@@ -850,12 +995,33 @@ function formShifts(dates) {
     try {
       const repeats = dates.map((date) => ({ date, repeatUntil: until }));
       repeats.forEach(checkRepeat); // a bad end date throws, before we list any weeks
-      return repeats.flatMap(entryDates).flatMap(myShiftsOn);
+      if (until <= lastMarkableDate(todayText())) {
+        dates = repeats.flatMap(entryDates); // flatMap: one list of every week of every repeat
+      }
     } catch (error) {
-      return dates.flatMap(myShiftsOn);
+      // Just check the days themselves; the error shows when they press the button.
     }
   }
-  return dates.flatMap(myShiftsOn); // flatMap: one list of every shift on every day
+  let times;
+  try {
+    times = readAvailabilityForm();
+  } catch (error) {
+    return []; // Part of the day, but no times yet
+  }
+  return dates.flatMap((date) => myShiftsDuring(date, times));
+}
+
+// My shifts on a day that overlap a time window (or any shift, if the window is the whole day).
+function myShiftsDuring(dateText, times) {
+  return myShiftsOn(dateText).filter((s) =>
+    times.start === null || (times.start < s.end && s.start < times.end));
+}
+
+// The same time can be on one day twice (a repeat, plus a day with its own note). The calendars
+// say it once.
+function uniqueTimes(entries) {
+  return entries.filter((entry, i) =>
+    entries.findIndex((e) => e.start === entry.start && e.end === entry.end) === i);
 }
 
 // A person's entries on one day, repeats included: { off: [...], preferred: [...] }.
@@ -884,7 +1050,7 @@ function myAvailDayCell(person, date, month) {
   else if (entries.preferred.length > 0) cell.classList.add("is-preferred");
   // aria-pressed tells screen readers this button is "on" (selected) or "off".
   cell.setAttribute("aria-pressed", selectedDays.has(dateText));
-  cell.disabled = isPast;
+  cell.disabled = isPast || dateText > lastMarkableDate(todayText()); // at most a year ahead
 
   const dayNumber = document.createElement("span");
   dayNumber.className = "day-number";
@@ -898,13 +1064,13 @@ function myAvailDayCell(person, date, month) {
     cell.appendChild(picked);
   }
   // One line per entry: "✕ Off 1:25–3:00 PM" or "✓ Prefers all day".
-  for (const entry of entries.off) {
+  for (const entry of uniqueTimes(entries.off)) {
     const off = document.createElement("span");
     off.className = "off-label";
     off.textContent = `✕ Off ${entryTimeText(entry)}`;
     cell.appendChild(off);
   }
-  for (const entry of entries.preferred) {
+  for (const entry of uniqueTimes(entries.preferred)) {
     const preferred = document.createElement("span");
     preferred.className = "preferred-label";
     preferred.textContent = `✓ Prefers ${entryTimeText(entry)}`;
@@ -948,10 +1114,16 @@ function untilText(entry) {
   return parseDate(entry.repeatUntil).toLocaleDateString("en-US", options);
 }
 
-// "Every Tuesday 9:00 AM–12:00 PM, until Mar 30"
+// "Every Tuesday 9:00 AM–12:00 PM, until Mar 30 (except Tue, Jan 12)"
 function repeatText(entry) {
   const weekday = parseDate(entry.date).toLocaleDateString("en-US", { weekday: "long" });
-  return `Every ${weekday} ${entryTimeText(entry)}, until ${untilText(entry)}`;
+  const skipped = entry.skipDates || [];
+  let except = "";
+  if (skipped.length > 0) {
+    const more = skipped.length > 4 ? ` and ${skipped.length - 4} more` : "";
+    except = ` (except ${skipped.slice(0, 4).map(dayText).join("; ")}${more})`;
+  }
+  return `Every ${weekday} ${entryTimeText(entry)}, until ${untilText(entry)}${except}`;
 }
 
 // List view: my unavailable and preferred times that aren't over yet, in date order,
@@ -995,7 +1167,9 @@ function myAvailabilityItem(entry, kind) {
   }
   // Still on a shift then? Remind them it isn't dropped.
   if (kind === "unavailable") {
-    const working = entryDates(entry).filter((date) => date >= todayText()).flatMap(myShiftsOn);
+    const working = entryDates(entry)
+      .filter((date) => date >= todayText())
+      .flatMap((date) => myShiftsDuring(date, entry));
     if (working.length > 0) {
       const more = working.length > 1 ? ` (and ${working.length - 1} more)` : "";
       const warn = document.createElement("div");
@@ -1006,12 +1180,15 @@ function myAvailabilityItem(entry, kind) {
   }
   item.appendChild(text);
 
-  if (isEntryClosed(entry, upcomingPeriod, availabilitySettings, todayText())) {
+  if (splitDates(entry, upcomingPeriod, availabilitySettings, todayText()).open.length === 0) {
     const closed = document.createElement("span");
     closed.className = "tag tag-regular";
     closed.textContent = "Closed";
     item.appendChild(closed);
-  } else if (kind === "preferred") {
+    return item;
+  }
+  addButton(item, "Edit", () => startAvailabilityEdit(entry, kind), false);
+  if (kind === "preferred") {
     addButton(item, "Remove", () => handleRemovePreferredClick(entry), false);
   } else {
     // handleRemoveUnavailableClick is yours (bottom of file).
@@ -1031,9 +1208,11 @@ function noteLine(note) {
 // Like your handleRemoveUnavailableClick, for a preferred time.
 function handleRemovePreferredClick(entry) {
   try {
-    removePreferred(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    const skipped = removePreferred(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
     document.getElementById("avail-list-error").hidden = true;
+    resetAvailabilityForm(); // in case this entry was being edited
     render();
+    showSkippedDates(skipped);
   } catch (error) {
     showAvailListError(error.message);
   }
@@ -1118,10 +1297,16 @@ function dayPersonItem(row) {
     ...row.entries.off.map((entry) => ({ entry, className: "tag tag-off", words: "✕ Off" })),
     ...row.entries.preferred.map((entry) => ({ entry, className: "tag tag-preferred", words: "✓ Prefers" })),
   ];
+  const seen = new Set(); // times already shown, so a time marked twice is said once
   for (const { entry, className, words } of lines) {
+    const said = `${words} ${entryTimeText(entry)}`;
+    if (seen.has(said)) {
+      continue;
+    }
+    seen.add(said);
     const tag = document.createElement("span");
     tag.className = className;
-    tag.textContent = `${words} ${entryTimeText(entry)}`;
+    tag.textContent = said;
     text.append(" ", tag);
     if (entry.late) {
       text.append(" ", lateTag());
@@ -1242,6 +1427,7 @@ function handleTeamDayClick(dateText) {
 function renderTeamAvailability() {
   showBanner("team-avail-banner");
 
+  renderTeamConfirmed();
   renderTeamFilters();
 
   for (const button of document.querySelectorAll("[data-team-view]")) {
@@ -1426,7 +1612,7 @@ function teamDayCell(date, month) {
   const unfilled = unfilledCount(dateText);
   const people = visiblePeople().map((person) => ({ person, entries: entriesOn(person, dateText) }));
   const off = people.filter((p) => p.entries.off.length > 0);
-  const preferred = people.filter((p) => p.entries.off.length === 0 && p.entries.preferred.length > 0);
+  const preferred = people.filter((p) => p.entries.preferred.length > 0); // can also be off for part of the day
   const isLate = (p) => [...p.entries.off, ...p.entries.preferred].some((entry) => entry.late);
   const hasLate = people.some(isLate);
 
@@ -1444,6 +1630,11 @@ function teamDayCell(date, month) {
   dayButton.setAttribute("aria-label",
     `${formatDay(date)}: ${groups.length} shifts, ${unfilled} unfilled, ${preferred.length} preferred, ${off.length} off${hasLate ? ", some late" : ""}`);
   cell.appendChild(dayButton);
+  if (unfilled > 0) {
+    const tag = unfilledTag(unfilled);
+    tag.classList.add("laptop-only"); // phones say it in the counts below
+    cell.appendChild(tag);
+  }
 
   // Phone: counts. Laptop: chips (styles.css shows one or the other).
   const counts = document.createElement("span");
@@ -1481,10 +1672,10 @@ function teamDayCell(date, month) {
   const addPersonChip = (p, className, mark, entries) => {
     const chip = document.createElement("span");
     chip.className = `chip ${className}`;
-    const late = isLate(p) ? " · Late" : "";
-    const short = entries.map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))).join(", ");
+    const late = entries.some((entry) => entry.late) ? " · Late" : "";
+    const short = uniqueTimes(entries).map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))).join(", ");
     chip.textContent = `${mark} ${p.person.name} ${short}${late}`; // "✕ Ben 9–12 · Late"
-    chip.title = `${p.person.name}, ${entries.map(entryTimeText).join(", ")}${late}`; // on hover
+    chip.title = `${p.person.name}, ${uniqueTimes(entries).map(entryTimeText).join(", ")}${late}`; // on hover
     chips.appendChild(chip);
   };
   for (const p of preferred) addPersonChip(p, "chip-preferred", "✓", p.entries.preferred);
@@ -1524,13 +1715,27 @@ function setUpAvailability() {
   });
   form.addEventListener("input", hideAvailError);
   document.getElementById("avail-clear").addEventListener("click", () => {
-    clearAvailabilityForm();
-    hideAvailError();
+    if (availabilityEdit) {
+      resetAvailabilityForm();
+    } else {
+      clearAvailabilityForm();
+      hideAvailError();
+    }
     render();
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault(); // stop the page from reloading
-    handleMarkAvailabilitySubmit(); // yours (bottom of file)
+    if (availabilityEdit) {
+      handleEditAvailabilitySubmit();
+    } else {
+      handleMarkAvailabilitySubmit(); // yours (bottom of file)
+    }
+  });
+  document.getElementById("confirm-btn").addEventListener("click", handleConfirmAvailabilityClick); // yours
+  document.getElementById("confirm-reminder-btn").addEventListener("click", () => {
+    currentTab = "my-availability";
+    render();
+    window.scrollTo(0, 0);
   });
 
   // The day list panel
@@ -2273,8 +2478,7 @@ function setUp() {
       hideUndoToast();
     }
     // Whatever is typed on My Availability belongs to the last person.
-    clearDaySelection();
-    document.getElementById("avail-form").reset(); // back to Unavailable, All day and empty boxes
+    resetAvailabilityForm();
     hideAvailError();
     document.getElementById("avail-list-error").hidden = true;
     render();
@@ -2520,10 +2724,11 @@ function handleUndoRemove(shift) {
 // - readAvailabilityEntries() does the reading for you. It returns a list like
 //   [{ date: "2027-01-12", start: null, end: null, repeatUntil: null, note: "" }], and throws if
 //   something is missing, so call it inside the try.
-// - readAvailabilityKind() is "unavailable" or "preferred". Preferred has its own functions,
-//   checkPreferredEntry and addPreferred, which take the same arguments as yours.
-// - Keep your two loops: check every entry first, then add them all. One bad day saves none.
-// - Finish with clearAvailabilityForm() and render().
+// - readAvailabilityKind() is "unavailable" or "preferred".
+// - saveAvailability(person, kind, entries, upcomingPeriod, availabilitySettings, todayText())
+//   does what your two loops do, for either kind: it checks everything, then saves. Read it in
+//   shifts.js to see how it calls your functions. It returns the closed dates it had to skip.
+// - Then clearAvailabilityForm(), render(), and last showSkippedDates(skipped) to tell them.
 // - In the catch, friendlyWarning(error.message) turns "2027-01-12" into "Tue, Jan 12".
 // - Delete the "Not built yet" check when you're done.
 function handleMarkAvailabilitySubmit() {
@@ -2558,11 +2763,23 @@ function handleMarkAvailabilitySubmit() {
 // entry is that item from currentEmployee().unavailable.
 function handleRemoveUnavailableClick(entry) {
   try {
-    removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    const skipped = removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    document.getElementById("avail-list-error").hidden = true;
+    resetAvailabilityForm();      // in case this entry was being edited
     render();
+    showSkippedDates(skipped);    // closed dates of a repeat stay; say which
   } catch (error) {
     showAvailListError(error.message);   // shows above the list
   }
+}
+
+// Runs when "Confirm availability for ..." is pressed on My Availability.
+// TODO: record it, then update the page.
+// Hints:
+// - confirmAvailability (shifts.js) records it. It needs the employee, the period, the settings
+//   and today. Look at handleRemoveUnavailableClick above for how to get each of them.
+// - Then redraw. Once confirmationStatus is written too, the button and the reminder disappear.
+function handleConfirmAvailabilityClick() {
 }
 
 // Runs when the manager taps a shift on Team Availability.

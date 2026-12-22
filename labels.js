@@ -44,7 +44,8 @@ function personLabel(row, entries, dayCount) {
       words.push(`preferred ${row.preferredDays} of ${dayCount} days`);
     }
   } else {
-    const times = (list) => list.map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))).join(", ");
+    // new Set(...) drops repeats, so a time marked twice is said once.
+    const times = (list) => [...new Set(list.map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))))].join(", ");
     if (row.preference === "preferred") {
       words.push("preferred");
     }

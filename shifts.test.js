@@ -3,7 +3,8 @@
 const {
   dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
   periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
-  entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, isEntryClosed, preferenceFor, addPreferred, removePreferred, sortedPeople,
+  entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
+  splitDates, partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability, confirmationStatus,
 } = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
@@ -457,13 +458,13 @@ test("isUnavailableFor: someone with no unavailable list is available", () => {
 test("addUnavailable adds a whole day, on time", () => {
   const amy = availabilityPerson();
   addUnavailable(amy, { date: "2027-01-15", start: null, end: null }, period, allowLate, BEFORE_DUE);
-  assert.deepStrictEqual(amy.unavailable[2], { date: "2027-01-15", start: null, end: null, late: false, repeatUntil: null, note: "" });
+  assert.deepStrictEqual(amy.unavailable[2], { date: "2027-01-15", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] });
 });
 
 test("addUnavailable adds a time window", () => {
   const amy = availabilityPerson();
   addUnavailable(amy, { date: "2027-01-15", start: "17:00", end: "20:00" }, period, allowLate, BEFORE_DUE);
-  assert.deepStrictEqual(amy.unavailable[2], { date: "2027-01-15", start: "17:00", end: "20:00", late: false, repeatUntil: null, note: "" });
+  assert.deepStrictEqual(amy.unavailable[2], { date: "2027-01-15", start: "17:00", end: "20:00", late: false, repeatUntil: null, note: "", skipDates: [] });
 });
 
 test("addUnavailable marks a change after the due date as late", () => {
@@ -556,21 +557,17 @@ test("entryLastDate is the end of a repeat, or the day itself", () => {
   assert.strictEqual(entryLastDate(allDay("2027-01-12")), "2027-01-12");
 });
 
-test("checkRepeat wants an end after the first day, at most a year later", () => {
+test("checkRepeat wants an end after the first day", () => {
   assert.throws(() => checkRepeat(tuesdays({ repeatUntil: "2027-01-12" })), /after/);
-  assert.throws(() => checkRepeat(tuesdays({ repeatUntil: "2028-01-13" })), /year/);
-  checkRepeat(tuesdays({ repeatUntil: "2028-01-12" }));
   checkRepeat(tuesdays({ repeatUntil: null }));
   checkRepeat(allDay("2027-01-12"));
 });
 
-test("a repeat is late or closed if any of its dates is", () => {
+test("a repeat is late if any of its dates is", () => {
   const before = tuesdays({ date: "2027-01-05" }); // starts before the period, runs into it
   const after = tuesdays({ date: "2027-01-26" });  // starts after the period
   assert.strictEqual(isEntryLate(before, period, allowLate, AFTER_DUE), true);
-  assert.strictEqual(isEntryClosed(before, period, closeLate, AFTER_DUE), true);
   assert.strictEqual(isEntryLate(after, period, allowLate, AFTER_DUE), false);
-  assert.strictEqual(isEntryClosed(after, period, closeLate, AFTER_DUE), false);
 });
 
 test("addUnavailable stores the repeat and the note", () => {
@@ -604,16 +601,90 @@ test("removeUnavailable tells a one-day entry from a repeat", () => {
   assert.deepStrictEqual(amy.unavailable, [tuesdays()]);
 });
 
-test("removeUnavailable refuses a repeat with a closed date", () => {
-  const amy = person({ unavailable: [tuesdays({ date: "2027-01-05" })] });
-  assert.throws(() => removeUnavailable(amy, amy.unavailable[0], period, closeLate, AFTER_DUE), /closed/);
+test("nothing can be marked more than a year ahead", () => {
+  assert.strictEqual(lastMarkableDate("2026-12-21"), "2027-12-21");
+  const amy = person();
+  const tooFar = /only mark up to a year ahead/;
+  addUnavailable(amy, allDay("2027-12-21"), period, allowLate, BEFORE_DUE); // exactly a year is fine
+  assert.throws(() => addUnavailable(amy, allDay("2027-12-22"), period, allowLate, BEFORE_DUE), tooFar);
+  assert.throws(() => addPreferred(amy, allDay("2027-12-22"), period, allowLate, BEFORE_DUE), tooFar);
+  assert.throws(() => addUnavailable(amy, tuesdays({ repeatUntil: "2027-12-22" }), period, allowLate, BEFORE_DUE), tooFar);
+  assert.strictEqual(amy.unavailable.length, 1);
+});
+
+test("partOfEntry keeps some dates of a repeat and skips the gaps", () => {
+  const part = partOfEntry(tuesdays(), ["2027-01-19", "2027-02-02"]);
+  assert.deepStrictEqual(entryDates(part), ["2027-01-19", "2027-02-02"]);
+  assert.deepStrictEqual(part.skipDates, ["2027-01-26"]);
+  assert.strictEqual(partOfEntry(tuesdays(), ["2027-01-19"]).repeatUntil, null); // one date isn't a repeat
+});
+
+test("marking a day a repeat already covers doesn't mark it twice", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addUnavailable(amy, { date: "2027-01-19", start: "09:00", end: "12:00" }, period, allowLate, BEFORE_DUE);
+  addUnavailable(amy, { date: "2027-01-19", start: "10:00", end: "11:00" }, period, allowLate, BEFORE_DUE);
+  assert.strictEqual(amy.unavailable.length, 1);
+  addUnavailable(amy, allDay("2027-01-19"), period, allowLate, BEFORE_DUE); // longer, so it does count
+  assert.strictEqual(amy.unavailable.length, 2);
+});
+
+test("two repeats on the same weekday don't cover the same week twice", () => {
+  const amy = person();
+  addPreferred(amy, tuesdays({ repeatUntil: "2027-02-02" }), period, allowLate, BEFORE_DUE);
+  addPreferred(amy, tuesdays({ date: "2027-01-19", repeatUntil: "2027-02-16" }), period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(entryDates(amy.preferred[1]), ["2027-02-09", "2027-02-16"]);
+});
+
+test("a new note on a covered day is kept, not lost", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addUnavailable(amy, { date: "2027-01-19", start: "09:00", end: "12:00", note: "dentist" }, period, allowLate, BEFORE_DUE);
+  assert.strictEqual(amy.unavailable[1].note, "dentist");
+});
+
+test("saveAvailability skips closed days in a range and says which", () => {
+  const amy = person();
+  const days = ["2027-01-23", "2027-01-24", "2027-01-25"].map(allDay); // the period ends Jan 24
+  const skipped = saveAvailability(amy, "unavailable", days, period, closeLate, AFTER_DUE);
+  assert.deepStrictEqual(skipped, ["2027-01-23", "2027-01-24"]);
+  assert.deepStrictEqual(amy.unavailable.map((u) => u.date), ["2027-01-25"]);
+  assert.throws(() => saveAvailability(amy, "preferred", [allDay("2027-01-20")], period, closeLate, AFTER_DUE), /closed/);
+});
+
+test("saveAvailability saves nothing if one entry is wrong", () => {
+  const amy = person();
+  const days = [allDay("2027-01-25"), allDay("2026-12-01")];
+  assert.throws(() => saveAvailability(amy, "preferred", days, period, allowLate, BEFORE_DUE), /past date/);
+  assert.strictEqual(amy.preferred.length, 0);
+});
+
+test("replaceAvailability swaps an entry, and changes nothing if the new one is wrong", () => {
+  const amy = person({ unavailable: [allDay("2027-01-15")] });
+  assert.throws(() => replaceAvailability(amy, "unavailable", allDay("2027-01-15"), "preferred",
+    [allDay("2028-06-01")], period, allowLate, BEFORE_DUE), /year ahead/);
+  assert.strictEqual(amy.unavailable.length, 1);
+  replaceAvailability(amy, "unavailable", allDay("2027-01-15"), "preferred", [allDay("2027-01-16")], period, allowLate, BEFORE_DUE);
+  assert.strictEqual(amy.unavailable.length, 0);
+  assert.strictEqual(amy.preferred[0].date, "2027-01-16");
+});
+
+test("confirmAvailability records the period, the day and whether it was late", () => {
+  const amy = person();
+  confirmAvailability(amy, period, allowLate, BEFORE_DUE);
+  confirmAvailability(amy, period, allowLate, AFTER_DUE); // again: the first one counts
+  assert.deepStrictEqual(amy.confirmations, [{ periodStart: "2027-01-11", confirmedOn: BEFORE_DUE, late: false }]);
+  const ben = person();
+  confirmAvailability(ben, period, closeLate, "2027-01-04"); // on the due date is on time
+  assert.strictEqual(ben.confirmations[0].late, false);
+  const eli = person();
+  confirmAvailability(eli, period, closeLate, AFTER_DUE);
+  assert.strictEqual(eli.confirmations[0].late, true);
 });
 
 test("addPreferred adds, marks late and skips doubles", () => {
   const amy = { name: "Amy", roles: ["kitchen"], unavailable: [] }; // no preferred list yet
   addPreferred(amy, allDay("2027-01-15"), period, allowLate, AFTER_DUE);
   addPreferred(amy, allDay("2027-01-15"), period, allowLate, AFTER_DUE);
-  assert.deepStrictEqual(amy.preferred, [{ ...allDay("2027-01-15"), late: true, repeatUntil: null, note: "" }]);
+  assert.deepStrictEqual(amy.preferred, [{ ...allDay("2027-01-15"), late: true, repeatUntil: null, note: "", skipDates: [] }]);
 });
 
 test("addPreferred uses the same checks as unavailable", () => {
@@ -627,7 +698,7 @@ test("addPreferred uses the same checks as unavailable", () => {
 
 test("removePreferred takes out the matching entry, unless closed", () => {
   const amy = person({ preferred: [tuesdays(), tuesdays({ repeatUntil: null })] });
-  assert.throws(() => removePreferred(amy, tuesdays(), period, closeLate, AFTER_DUE), /closed/);
+  assert.throws(() => removePreferred(amy, tuesdays({ repeatUntil: null }), period, closeLate, AFTER_DUE), /closed/);
   removePreferred(amy, tuesdays(), period, allowLate, BEFORE_DUE);
   assert.deepStrictEqual(amy.preferred, [tuesdays({ repeatUntil: null })]);
   assert.throws(() => removePreferred(amy, allDay("2027-02-02"), period, allowLate, BEFORE_DUE), /isn't marked/);
@@ -648,7 +719,7 @@ test("sortedPeople copes with people who have no lists, and with no dates", () =
   assert.strictEqual(sortedPeople([{ name: "Zed" }], [], "", "")[0].preference, "none");
 });
 
-// ----- YOUR TURN: these FAIL until you write the three TODOs in shifts.js -----
+// ----- YOUR TURN: these FAIL until you write the TODOs in shifts.js -----
 
 // 1. entryCoversDate
 
@@ -667,6 +738,12 @@ test("entryCoversDate: a repeat skips other weekdays, and dates before or after 
   for (const date of ["2027-01-05", "2027-01-20", "2027-04-06"]) {
     assert.strictEqual(entryCoversDate(tuesdays(), date), false, date);
   }
+});
+
+test("entryCoversDate: a repeat leaves out its skipDates", () => {
+  const entry = tuesdays({ skipDates: ["2027-01-19"] });
+  assert.strictEqual(entryCoversDate(entry, "2027-01-19"), false);
+  assert.strictEqual(entryCoversDate(entry, "2027-01-26"), true);
 });
 
 test("entryCoversDate makes repeats count in isUnavailableFor and in warnings", () => {
@@ -748,6 +825,90 @@ test("preferenceFor sorts the dropdowns: preferred, none, off", () => {
   assert.strictEqual(twoDays[3].preference, "off");
   assert.strictEqual(twoDays[3].offDays, 1);
   assert.strictEqual(twoDays[0].preferredDays, 1);
+});
+
+// 4. splitDates
+
+// Every Tuesday from Dec 29 to Feb 2. The period is Jan 11-24, so Jan 12 and 19 can close.
+function longRepeat() {
+  return tuesdays({ date: "2026-12-29", repeatUntil: "2027-02-02" });
+}
+
+test("splitDates sorts a repeat's dates into past, closed and open", () => {
+  assert.deepStrictEqual(splitDates(longRepeat(), period, closeLate, "2027-01-08"), {
+    past: ["2026-12-29", "2027-01-05"],
+    closed: ["2027-01-12", "2027-01-19"],
+    open: ["2027-01-26", "2027-02-02"],
+  });
+});
+
+test("splitDates: nothing is closed while late changes are allowed, and today is open", () => {
+  assert.deepStrictEqual(splitDates(longRepeat(), period, allowLate, "2027-01-05"), {
+    past: ["2026-12-29"], closed: [], open: ["2027-01-05", "2027-01-12", "2027-01-19", "2027-01-26", "2027-02-02"],
+  });
+});
+
+test("splitDates: a past date is past, even inside a closed period", () => {
+  assert.deepStrictEqual(splitDates(allDay("2027-01-12"), period, closeLate, "2027-01-20"), { past: ["2027-01-12"], closed: [], open: [] });
+});
+
+test("splitDates lets a repeat skip closed dates when it's added", () => {
+  const amy = person();
+  const skipped = addUnavailable(amy, tuesdays(), period, closeLate, AFTER_DUE);
+  assert.deepStrictEqual(skipped, ["2027-01-12", "2027-01-19"]);
+  assert.strictEqual(amy.unavailable[0].date, "2027-01-26");
+  assert.strictEqual(amy.unavailable[0].repeatUntil, "2027-03-30");
+});
+
+test("splitDates makes removing a repeat keep its past dates as history", () => {
+  const amy = person({ unavailable: [tuesdays()], preferred: [tuesdays()] });
+  removeUnavailable(amy, tuesdays(), period, closeLate, "2027-02-10"); // the period is over: nothing is closed
+  removePreferred(amy, tuesdays(), period, closeLate, "2027-02-10");
+  for (const list of [amy.unavailable, amy.preferred]) {
+    assert.strictEqual(list[0].date, "2027-01-12");
+    assert.strictEqual(list[0].repeatUntil, "2027-02-09");
+  }
+});
+
+test("splitDates makes removing a repeat keep and report closed dates", () => {
+  const amy = person({ unavailable: [longRepeat()] });
+  const skipped = removeUnavailable(amy, longRepeat(), period, closeLate, "2027-01-05"); // Jan 5 itself is open
+  assert.deepStrictEqual(skipped, ["2027-01-12", "2027-01-19"]);
+  assert.deepStrictEqual(entryDates(amy.unavailable[0]), ["2026-12-29", "2027-01-12", "2027-01-19"]);
+});
+
+test("splitDates stops a past day being removed", () => {
+  const amy = person({ unavailable: [allDay("2027-01-12")] });
+  assert.throws(() => removeUnavailable(amy, allDay("2027-01-12"), period, allowLate, "2027-01-20"), /past date/);
+  assert.strictEqual(amy.unavailable.length, 1);
+});
+
+test("splitDates makes editing a repeat change only today onward", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  const changed = tuesdays({ date: "2027-02-16", start: "13:00", end: "15:00" });
+  replaceAvailability(amy, "unavailable", tuesdays(), "unavailable", [changed], period, allowLate, "2027-02-10");
+  assert.strictEqual(amy.unavailable.length, 2);
+  assert.strictEqual(amy.unavailable[0].repeatUntil, "2027-02-09"); // the old times, as history
+  assert.strictEqual(amy.unavailable[0].start, "09:00");
+  assert.strictEqual(amy.unavailable[1].start, "13:00");
+});
+
+// 5. confirmationStatus
+
+test("confirmationStatus: missing, confirmed or late", () => {
+  const amy = person();
+  assert.strictEqual(confirmationStatus(amy, period), "missing"); // no confirmations list yet
+  confirmAvailability(amy, period, allowLate, BEFORE_DUE);
+  assert.strictEqual(confirmationStatus(amy, period), "confirmed");
+  const eli = person();
+  confirmAvailability(eli, period, allowLate, AFTER_DUE);
+  assert.strictEqual(confirmationStatus(eli, period), "late");
+});
+
+test("confirmationStatus: confirming one period doesn't confirm the next", () => {
+  const amy = person();
+  confirmAvailability(amy, period, allowLate, BEFORE_DUE);
+  assert.strictEqual(confirmationStatus(amy, { start: "2027-01-25", days: 14 }), "missing");
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

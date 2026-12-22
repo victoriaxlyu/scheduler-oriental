@@ -41,6 +41,7 @@ test("addEmployee creates an invited employee with the token", () => {
   assert.strictEqual(fay.inviteToken, "token-123");
   assert.deepStrictEqual(fay.unavailable, []);
   assert.deepStrictEqual(fay.preferred, []);
+  assert.deepStrictEqual(fay.confirmations, []);
 });
 
 test("addEmployee trims spaces from the name and email", () => {

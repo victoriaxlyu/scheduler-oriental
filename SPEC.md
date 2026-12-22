@@ -87,24 +87,37 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - They can also mark days or times they'd **prefer** to work, the same way. Preferred is optional
   and only a hint for the manager: it never blocks a claim or a save, and never shows a warning.
 - Either kind can **repeat weekly** until a date, at most a year ahead (e.g. every Tuesday 9–12,
-  until Mar 30). A repeat is stored as one entry and removed as one. It is Late if any of its dates
-  would be late, and can't be added or removed if any of its dates is closed.
+  until Mar 30). A repeat is stored as one entry. It is Late if any of its dates would be late.
+- **Up to a year ahead:** nothing can be marked more than a year from today ("You can only mark up
+  to a year ahead").
+- **Past dates never change:** they can't be added, changed or removed, including through repeats.
+  Removing or editing a repeat affects today onward: the old repeat ends on its last date before
+  today and stays as history. An edited repeat continues as a new entry.
+- **Closed dates are skipped, not blocking:** if some dates of a repeat or a date range are closed,
+  adding, editing or removing skips those and applies to the rest, and the employee is told which
+  dates were skipped. If every date is closed, the change is refused.
+- **Edit** (employee): each entry in the list has Edit, which loads it into the form.
+- **Confirming:** each employee presses **Confirm availability for [period dates]** by the due date,
+  even with nothing to mark. A reminder shows on every tab until they do. Confirming after the due
+  date is allowed, even when changes are closed, and is marked **Late**. Later changes don't undo it.
+  Stored as `employee.confirmations`: `[{ periodStart, confirmedOn, late }]`.
 - Any entry can have a short **note** (e.g. "out of town"), shown only to the manager and the
   employee who wrote it. The form asks people not to include medical details.
 - Stored as `employee.unavailable`, one entry per day (or per weekly repeat):
   `{ date: "YYYY-MM-DD", start: "HH:MM" or null, end: "HH:MM" or null, late: true/false,
-  repeatUntil: "YYYY-MM-DD" or null, note: "" }`. For a weekly repeat, `date` is the first day.
+  repeatUntil: "YYYY-MM-DD" or null, note: "", skipDates: [] }`. For a weekly repeat, `date` is the
+  first day and `skipDates` lists the weeks it leaves out.
   `start` and `end` are both `null` for a whole day. Preferred times are stored the same way in a
   separate list, `employee.preferred`, and follow the same due date, Late and Closed rules.
 - The same time can't be both unavailable and preferred. Adding one that overlaps the other is
-  refused, and the message names the day. Marking exactly the same time twice adds
-  nothing, but a new note replaces the old one.
+  refused, and the message names the day. Marking a time that's
+  already covered, e.g. by a repeat, adds nothing, unless it has a new note.
 - **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
   (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
   that many days. Employees and the manager see the due date in a banner.
 - **After the due date** the manager chooses, with a toggle (`allowLateChanges`):
   - On: changes are still saved, and new entries are marked **Late** for the manager.
-  - Off: adding or removing entries on dates inside the period is refused ("closed").
+  - Off: dates inside the period are closed and don't change (see above).
   - Changes on the due date itself are on time. Dates outside the upcoming period are never late
     or closed. Past dates can't be marked.
 - The manager sees a warning when placing someone who is unavailable, and an unavailable employee
@@ -114,8 +127,10 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   list of unavailable times).
 - Rules in `shifts.js` (written by the user): `checkUnavailableEntry`, `addUnavailable`,
   `removeUnavailable`, `isUnavailableFor`, `entryCoversDate`, `entriesOverlap`, `preferenceFor`
-  (`off`, `preferred` or `none`). Written by Claude: the weekly repeat, overlap and note changes to
-  the first four, `entryDates`, `checkRepeat`, `isEntryLate`, `isEntryClosed`, `checkPreferredEntry`, `addPreferred`,
+  (`off`, `preferred` or `none`), `splitDates` (past, closed and open dates), `confirmationStatus`
+  (`confirmed`, `late` or `missing`). Written by Claude: the weekly repeat, overlap and note changes to
+  the first four, `entryDates`, `partOfEntry`, `checkRepeat`, `lastMarkableDate`, `isEntryLate`,
+  `saveAvailability`, `replaceAvailability`, `confirmAvailability`, `checkPreferredEntry`, `addPreferred`,
   `removePreferred`, `availabilityDueDate`, `periodEndDate`, `isInPeriod`, `isPastDue`,
   `isLateChange`, `isAvailabilityClosed`.
 
@@ -151,8 +166,9 @@ Everyone:
      have a red outline and preferred days a green one; a day with both is red. Text on the day
      gives the full time, e.g. "✕ Off all day", "✕ Off 1:25–3:00 PM" or
      "✓ Prefers 9:00 AM–1:00 PM". Selected days have a filled background and say "Selected".
-   - **List**: upcoming unavailable and preferred times, each with Remove (or a Closed label) and a
-     Late label if late.
+   - **List**: upcoming unavailable and preferred times, each with Edit and Remove (or a Closed
+     label) and a Late label if late.
+   - **Confirm**: a box at the top with the Confirm button, or the day they confirmed.
    - **Form**: an **Unavailable / Preferred** toggle; tapped days or From/To dates (using one clears
      the other); All day or Part of the day; Repeat weekly until a date; a note; then
      **Mark unavailable** or **Mark preferred**. Errors appear inside the form.
@@ -163,6 +179,8 @@ Manager only:
 5. **Team Availability** (in place of My Availability): each day's shifts next to its people, grouped
    as **Working / Preferred / Off / No preference**, so the manager can staff a day without switching
    pages.
+   - **Confirmed** box: who hasn't confirmed yet, who confirmed late and who confirmed on time.
+     It lists everyone, whatever the filters say.
    - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks
      everyone with it; only the people checkboxes decide who shows. Shifts always show.
    - Each shift shows "2 of 3 filled". Days with unfilled spots are highlighted, with a text label.
