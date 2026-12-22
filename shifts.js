@@ -633,13 +633,18 @@ function entryCoversDate(entry, dateText) {
 
 // 2. Do two entries clash: at least one day in common, with times that overlap? true or false.
 //    a or b can also be a shift, or { date, start: null, end: null } for a whole day.
-// TODO: replace the placeholder.
-// Hints:
-// - Days: entryDates(a) lists a's dates. .some() with entryCoversDate tells you if b covers one.
-// - Times: if either one has start === null it's a whole day, so the times always overlap.
-// - Otherwise it's the check you wrote in isUnavailableFor: each starts before the other ends.
 function entriesOverlap(a, b) {
-  return false;
+  // 1. No day in common → no clash
+  const shareADay = entryDates(a).some((d) => entryCoversDate(b, d));
+  if (!shareADay) {
+    return false;
+  }
+  // 2. Same day, and either is all day → clash
+  if (a.start === null || b.start === null) {
+    return true;
+  }
+  // 3. Same day → clash only if the times overlap
+  return a.start < b.end && b.start < a.end;
 }
 
 // 3. How does this person feel about working then? Returns "off", "preferred" or "none".
