@@ -65,27 +65,55 @@
       <h2 class="tab-title">My Availability</h2>
       <p id="my-avail-banner" class="avail-banner"></p>
       <p class="tab-help">
-        Tap the days you can't work, then choose all day or a time below.
+        Mark when you can't work, or when you'd prefer to. Preferred is only a hint for the manager.
         This doesn't remove shifts you already have: to get out of one, use Drop on the Schedule tab.
       </p>
 
-      <div class="date-nav month-nav">
-        <button type="button" id="my-avail-prev">‹ Prev</button>
-        <span id="my-avail-month" class="month-label"></span>
-        <button type="button" id="my-avail-next">Next ›</button>
+      <div class="controls">
+        <div class="view-toggle avail-view-toggle" role="group" aria-label="View">
+          <button type="button" data-my-view="list">List</button>
+          <button type="button" data-my-view="month">Month</button>
+        </div>
+        <div class="date-nav month-nav" id="my-avail-nav">
+          <button type="button" id="my-avail-prev">‹ Prev</button>
+          <span id="my-avail-month" class="month-label"></span>
+          <button type="button" id="my-avail-next">Next ›</button>
+        </div>
       </div>
-      <div id="my-avail-calendar" class="month-grid avail-grid"></div>
-      <p class="avail-legend">
-        <span class="legend-swatch swatch-off"></span> Unavailable
-        <span class="legend-swatch swatch-period"></span> Upcoming period
-        <span class="legend-swatch swatch-shift"></span> You work
-      </p>
+
+      <div id="my-avail-month-view">
+        <div id="my-avail-calendar" class="month-grid avail-grid"></div>
+      </div>
+      <div id="my-avail-list-view">
+        <h3 class="avail-heading">My times</h3>
+        <p id="avail-list-error" class="form-error" role="alert" hidden></p>
+        <ul id="my-avail-list" class="avail-list"></ul>
+      </div>
 
       <!-- novalidate: errors show inside the form, not as browser bubbles. -->
       <form id="avail-form" class="avail-form" novalidate>
-        <p id="avail-selected" class="avail-selected" aria-live="polite"></p>
         <fieldset class="avail-when">
-          <legend class="field-label">When can't you work?</legend>
+          <legend class="field-label">Mark this time as</legend>
+          <div class="kind-row">
+            <label class="filter-chip"><input type="radio" name="avail-kind" value="unavailable" id="avail-kind-off" checked> ✕ Unavailable</label>
+            <label class="filter-chip"><input type="radio" name="avail-kind" value="preferred" id="avail-kind-preferred"> ✓ Preferred</label>
+          </div>
+        </fieldset>
+
+        <p id="avail-selected" class="avail-selected" aria-live="polite"></p>
+        <div class="field-grid">
+          <div class="field">
+            <label for="avail-from" class="field-label">From date</label>
+            <input type="date" id="avail-from">
+          </div>
+          <div class="field" id="avail-to-field">
+            <label for="avail-to" class="field-label">To date <span class="required">(optional)</span></label>
+            <input type="date" id="avail-to">
+          </div>
+        </div>
+
+        <fieldset class="avail-when avail-times-of-day">
+          <legend class="field-label">What time?</legend>
           <label class="checkbox-row">
             <input type="radio" name="avail-when" value="all-day" id="avail-all-day" checked>
             All day
@@ -96,26 +124,38 @@
           </label>
           <div id="avail-times" class="field-grid avail-times" hidden>
             <div class="field">
-              <label for="avail-start" class="field-label">From</label>
+              <label for="avail-start" class="field-label">Start time</label>
               <input type="time" id="avail-start">
             </div>
             <div class="field">
-              <label for="avail-end" class="field-label">To</label>
+              <label for="avail-end" class="field-label">End time</label>
               <input type="time" id="avail-end">
             </div>
           </div>
         </fieldset>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="avail-repeat">
+          Repeat weekly
+        </label>
+        <div class="field" id="avail-until-field" hidden>
+          <label for="avail-until" class="field-label">Until</label>
+          <input type="date" id="avail-until">
+        </div>
+
+        <div class="field avail-note-field">
+          <label for="avail-note" class="field-label">Note <span class="required">(optional)</span></label>
+          <input type="text" id="avail-note" maxlength="100" autocomplete="off" placeholder="e.g. out of town" aria-describedby="avail-note-help">
+          <p id="avail-note-help" class="field-note">Only you and the manager see this. Please don't include medical details.</p>
+        </div>
+
         <p id="avail-shift-note" class="next-step" hidden></p>
         <p id="avail-error" class="form-error" role="alert" hidden></p>
         <div class="avail-actions">
-          <button type="button" id="avail-clear">Clear selection</button>
+          <button type="button" id="avail-clear">Clear</button>
           <button type="submit" id="avail-submit" class="btn-primary">Mark unavailable</button>
         </div>
       </form>
-
-      <h3 class="avail-heading">My unavailable times</h3>
-      <p id="avail-list-error" class="form-error" role="alert" hidden></p>
-      <ul id="my-avail-list" class="avail-list"></ul>
     </section>
 
     <!-- ===== Team Availability (manager) ===== -->
