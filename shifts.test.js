@@ -719,7 +719,7 @@ test("sortedPeople copes with people who have no lists, and with no dates", () =
   assert.strictEqual(sortedPeople([{ name: "Zed" }], [], "", "")[0].preference, "none");
 });
 
-// ----- YOUR TURN: these FAIL until you write the TODOs in shifts.js -----
+// ----- The rules the availability pages are built on -----
 
 // 1. entryCoversDate
 

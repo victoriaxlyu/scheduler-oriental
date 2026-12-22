@@ -605,12 +605,8 @@ function sortedPeople(people, dates, start, end) {
     order.indexOf(a.preference) - order.indexOf(b.preference) || a.person.name.localeCompare(b.person.name));
 }
 
-// ===== YOUR TURN: five rules the availability pages are built on =====
-// Write them in this order. The first three each use the one before.
-// The tests are at the bottom of shifts.test.js. Run `node shifts.test.js`.
-// Until you write them the page still works, but repeats only show on their first day,
-// clashes aren't caught, nobody sorts as preferred or off, one closed date blocks a whole
-// repeat, and everyone shows as not confirmed.
+// ===== The rules the availability pages are built on =====
+// You wrote entryCoversDate, entriesOverlap, preferenceFor and splitDates.
 
 // Does this entry fall on this date? Returns true or false.
 // entryCoversDate(everyTuesdayUntilMar30, "2027-01-19") → true
@@ -659,22 +655,13 @@ function preferenceFor(employee, when) {
   return "none";
 }
 
-// 4. Which of an entry's dates can still change? Returns three lists:
-//    { past: [...], closed: [...], open: [...] }
-//    Adding, removing and editing all use this. Only the open dates change: past ones are
-//    history, and closed ones are reported to the employee as skipped.
-//    e.g. every Tuesday from Dec 29 to Feb 2, on Jan 8, with Jan 11-24 closed:
-//      { past: ["2026-12-29", "2027-01-05"], closed: ["2027-01-12", "2027-01-19"],
-//        open: ["2027-01-26", "2027-02-02"] }
-// TODO: replace the code below. It's all or nothing: one closed date closes every date, and it
-// never fills in past.
-// Hints:
-// - Start with three empty lists, then loop over entryDates(entry) with for...of.
-// - Put each date in exactly one list with .push(). An if / else if / else fits well.
-// - Past means before todayText (today itself can still change). Check it first, because a past
-//   date is past even if its period is closed.
-// - isAvailabilityClosed(date, period, settings, todayText) says if one date is closed.
-// - Return { past, closed, open }: short for { past: past, closed: closed, open: open }.
+// Which of an entry's dates can still change? Returns three lists:
+// { past: [...], closed: [...], open: [...] }
+// Adding, removing and editing all use this. Only the open dates change: past ones are
+// history, and closed ones are reported to the employee as skipped.
+// e.g. every Tuesday from Dec 29 to Feb 2, on Jan 8, with Jan 11-24 closed:
+//   { past: ["2026-12-29", "2027-01-05"], closed: ["2027-01-12", "2027-01-19"],
+//     open: ["2027-01-26", "2027-02-02"] }
 function splitDates(entry, period, settings, todayText) {
   const past = [];
   const closed = [];
@@ -693,17 +680,15 @@ function splitDates(entry, period, settings, todayText) {
   return { past, closed, open };
 }
 
-// 5. Has this person confirmed their availability for this period?
-//    Returns "confirmed", "late" (they confirmed after the due date) or "missing".
-//    The reminder banner and the manager's Confirmed list both use this.
-// TODO: replace the placeholder.
-// Hints:
-// - employee.confirmations is described above confirmAvailability. It can be missing.
-// - .find() the one whose periodStart is the same as period.start. If there isn't one, .find()
-//   gives undefined, which counts as false in an if.
-// - Then its .late decides between the other two answers.
+// Has this person confirmed their availability for this period? (written by Claude)
+// Returns "confirmed", "late" (they confirmed after the due date) or "missing".
+// The reminder banner and the manager's Confirmed list both use this.
 function confirmationStatus(employee, period) {
-  return "missing";
+  const confirmation = (employee.confirmations || []).find((c) => c.periodStart === period.start);
+  if (!confirmation) {
+    return "missing"; // .find() gave undefined: they haven't confirmed this period
+  }
+  return confirmation.late ? "late" : "confirmed";
 }
 
 // ===== Grouped shifts =====

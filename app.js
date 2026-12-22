@@ -811,7 +811,7 @@ function startAvailabilityEdit(entry, kind) {
   document.getElementById("avail-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// Written by Claude. Like your handleMarkAvailabilitySubmit, but replaces the entry being edited.
+// Written by Claude. Like handleMarkAvailabilitySubmit, but replaces the entry being edited.
 function handleEditAvailabilitySubmit() {
   try {
     const skipped = replaceAvailability(currentEmployee(), availabilityEdit.kind, availabilityEdit.entry,
@@ -1728,10 +1728,10 @@ function setUpAvailability() {
     if (availabilityEdit) {
       handleEditAvailabilitySubmit();
     } else {
-      handleMarkAvailabilitySubmit(); // yours (bottom of file)
+      handleMarkAvailabilitySubmit();
     }
   });
-  document.getElementById("confirm-btn").addEventListener("click", handleConfirmAvailabilityClick); // yours
+  document.getElementById("confirm-btn").addEventListener("click", handleConfirmAvailabilityClick);
   document.getElementById("confirm-reminder-btn").addEventListener("click", () => {
     currentTab = "my-availability";
     render();
@@ -2718,44 +2718,15 @@ function handleUndoRemove(shift) {
 
 // Runs when "Mark unavailable" or "Mark preferred" is pressed on My Availability.
 // (The page already stopped the form from reloading the page.)
-// TODO: your code below saves tapped days as unavailable. Make it handle everything in the form:
-// preferred times, From/To dates, weekly repeats and notes.
-// Hints:
-// - readAvailabilityEntries() does the reading for you. It returns a list like
-//   [{ date: "2027-01-12", start: null, end: null, repeatUntil: null, note: "" }], and throws if
-//   something is missing, so call it inside the try.
-// - readAvailabilityKind() is "unavailable" or "preferred".
-// - saveAvailability(person, kind, entries, upcomingPeriod, availabilitySettings, todayText())
-//   does what your two loops do, for either kind: it checks everything, then saves. Read it in
-//   shifts.js to see how it calls your functions. It returns the closed dates it had to skip.
-// - Then clearAvailabilityForm(), render(), and last showSkippedDates(skipped) to tell them.
-// - In the catch, friendlyWarning(error.message) turns "2027-01-12" into "Tue, Jan 12".
-// - Delete the "Not built yet" check when you're done.
 function handleMarkAvailabilitySubmit() {
-  const person = currentEmployee();     // the employee object for "Viewing as"
-  const dates = selectedDatesList();    // e.g. ["2027-01-12", "2027-01-13"], sorted
   try {
-    // Not built yet: stop here, so a preferred day can't be saved as unavailable by mistake.
-    if (readAvailabilityKind() === "preferred" || document.getElementById("avail-from").value ||
-        document.getElementById("avail-to").value || document.getElementById("avail-repeat").checked ||
-        document.getElementById("avail-note").value) {
-      throw new Error("Finish handleMarkAvailabilitySubmit in app.js to use this");
-    }
-    const times = readAvailabilityForm(); // { start: null, end: null } for all day,
-                                          // or { start: "09:00", end: "12:00" }; throws if a time is missing
-    if (dates.length === 0) {
-      throw new Error("Tap at least one day");
-    }
-    for (const date of dates) {
-      checkUnavailableEntry(person, { date, ...times }, upcomingPeriod, availabilitySettings, todayText());
-    }
-    for (const date of dates) {
-      addUnavailable(person, { date, ...times }, upcomingPeriod, availabilitySettings, todayText());
-    }
-    clearDaySelection();
+    const skipped = saveAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
+      upcomingPeriod, availabilitySettings, todayText());
+    clearAvailabilityForm();
     render();
+    showSkippedDates(skipped);
   } catch (error) {
-    showAvailError(error.message);
+    showAvailError(friendlyWarning(error.message));
   }
 }
 
@@ -2774,24 +2745,21 @@ function handleRemoveUnavailableClick(entry) {
 }
 
 // Runs when "Confirm availability for ..." is pressed on My Availability.
-// TODO: record it, then update the page.
-// Hints:
-// - confirmAvailability (shifts.js) records it. It needs the employee, the period, the settings
-//   and today. Look at handleRemoveUnavailableClick above for how to get each of them.
-// - Then redraw. Once confirmationStatus is written too, the button and the reminder disappear.
 function handleConfirmAvailabilityClick() {
+  confirmAvailability(currentEmployee(), upcomingPeriod, availabilitySettings, todayText());
+  render(); // the button and the reminder disappear, because confirmationStatus changed
 }
 
 // Runs when the manager taps a shift on Team Availability.
 // shiftIds is a list of ids: one for a single spot, e.g. [12], or several when they tap a whole
 // "2 of 3 filled" shift in the Month view, e.g. [43, 44, 45].
-// TODO: open the right panel.
-// Hints:
-// - Edit changes one person at a time. If there's exactly one id, call openEditShiftForm(id).
-// - With several, the manager has to pick a spot first. openDayList(dateText) shows them all.
-// - findShift(id) gives you the shift, and shift.date is the date text openDayList needs.
-//   They all share the same date, so any of them will do.
 function handleTeamShiftClick(shiftIds) {
+  if (shiftIds.length === 1) {
+    openEditShiftForm(shiftIds[0]);
+    return;
+  }
+  // Edit changes one spot, so show the day and let the manager pick which.
+  openDayList(findShift(shiftIds[0]).date);
 }
 
 // Runs when the manager changes the due days or flips "Allow changes after the due date".
