@@ -414,6 +414,65 @@ function overlapMessage(entry, other, otherKind) {
   return `${date} is already marked ${otherKind}. Remove that first.`;
 }
 
+// ===== YOUR TURN: trim and merge two times =====
+// These two decide what happens when a new time meets an old one on the same day.
+// `time`, `cut`, `a` and `b` are all { start, end } with real times like "13:00", never null:
+// a whole day arrives as 00:00 to 23:59. The tests are at the bottom of shifts.test.js.
+
+// 1. What's left of `time` after taking `cut` out of it? Returns a list of { start, end }.
+//    cutFromList (below) uses it when the new entry is the OTHER type.
+//    subtractTime({ start: "13:00", end: "17:00" }, { start: "11:00", end: "14:00" })
+//      → [{ start: "14:00", end: "17:00" }]
+//    A cut in the middle leaves two pieces, and a cut that covers everything leaves [].
+// TODO: replace the throw.
+// Hints:
+// - Draw both on a line. Something can be left before the cut, after the cut, both or neither.
+// - Start with an empty list. Ask one question about each side, and .push() a piece if it's left.
+//   They're two separate ifs, not if / else, because both can be true.
+// - Is anything left before the cut? Compare where `time` starts with where `cut` starts.
+// - First check whether they overlap at all. If they don't (or only touch), nothing is taken
+//   away, so all of `time` is left. entriesOverlap has the comparison for that.
+function subtractTime(time, cut) {
+  throw new Error("Write subtractTime in shifts.js to use this");
+}
+
+// 2. Join two times into one, if they overlap or touch. Returns { start, end }, or null if
+//    there's a gap between them.
+//    mergeIntoList (below) uses it when the new entry is the SAME type.
+//    mergeTimes({ start: "13:00", end: "17:00" }, { start: "15:00", end: "18:00" })
+//      → { start: "13:00", end: "18:00" }
+// TODO: replace the throw.
+// Hints:
+// - Check for a gap first: one of them ends before the other starts. It can be either one.
+//   Ending exactly when the other starts is touching, not a gap.
+// - The joined time starts at the earlier start and ends at the later end.
+// - Times compare as text with <, but Math.min only works on numbers. Use an if or a ? b : c.
+function mergeTimes(a, b) {
+  throw new Error("Write mergeTimes in shifts.js to use this");
+}
+
+// ===== Helpers for trimming and merging (written by Claude) =====
+
+const DAY_START = "00:00";
+const DAY_END = "23:59";
+
+// An entry's times, with a whole day written out as 00:00 to 23:59 so it can be cut or joined.
+function realTimes(entry) {
+  return entry.start === null ? { start: DAY_START, end: DAY_END } : { start: entry.start, end: entry.end };
+}
+
+// The other way: 00:00 to 23:59 is stored as a whole day (null and null).
+function tidyTimes(time) {
+  const isWholeDay = time.start === DAY_START && time.end === DAY_END;
+  return isWholeDay ? { start: null, end: null } : { start: time.start, end: time.end };
+}
+
+// "Class" and "Dentist" → "Class; Dentist". Empty notes and doubles are left out.
+function joinNotes(a, b) {
+  const notes = [...(a || "").split("; "), ...(b || "").split("; ")].filter((note) => note !== "");
+  return [...new Set(notes)].join("; "); // a Set keeps each note once
+}
+
 // ===== Saving and removing entries (written by Claude) =====
 // These work on either list, so unavailable and preferred times follow the same rules.
 
@@ -790,6 +849,7 @@ if (typeof module !== "undefined") {
     checkUnavailableEntry, addUnavailable, removeUnavailable, isUnavailableFor,
     entryDates, entryLastDate, checkRepeat, isEntryLate, checkPreferredEntry, addPreferred, removePreferred, sortedPeople,
     partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability,
-    entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus };
+    entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
+    subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes };
 }
 

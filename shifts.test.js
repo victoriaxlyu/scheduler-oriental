@@ -5,6 +5,7 @@ const {
   periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
   entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
   splitDates, partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability, confirmationStatus,
+  subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes,
 } = require("./shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
@@ -909,6 +910,72 @@ test("confirmationStatus: confirming one period doesn't confirm the next", () =>
   const amy = person();
   confirmAvailability(amy, period, allowLate, BEFORE_DUE);
   assert.strictEqual(confirmationStatus(amy, { start: "2027-01-25", days: 14 }), "missing");
+});
+
+// ===== Trim, split and merge =====
+
+// A time range, to keep the tests short: t("13:00", "17:00").
+function t(start, end) {
+  return { start, end };
+}
+
+test("realTimes and tidyTimes turn a whole day into real times and back", () => {
+  assert.deepStrictEqual(realTimes(allDay("2027-01-12")), t("00:00", "23:59"));
+  assert.deepStrictEqual(realTimes({ date: "2027-01-12", start: "09:00", end: "12:00" }), t("09:00", "12:00"));
+  assert.deepStrictEqual(tidyTimes(t("00:00", "23:59")), t(null, null));
+  assert.deepStrictEqual(tidyTimes(t("00:00", "13:00")), t("00:00", "13:00"));
+});
+
+test("joinNotes keeps both notes, each once", () => {
+  assert.strictEqual(joinNotes("Class", "Dentist"), "Class; Dentist");
+  assert.strictEqual(joinNotes("Class", "Class"), "Class");
+  assert.strictEqual(joinNotes("Class", ""), "Class");
+  assert.strictEqual(joinNotes(undefined, "Class"), "Class");
+  assert.strictEqual(joinNotes("Class; Dentist", "Dentist"), "Class; Dentist");
+});
+
+// ----- YOUR TURN: these FAIL until you write subtractTime and mergeTimes in shifts.js -----
+
+test("subtractTime (yours): cuts off the start", () => {
+  assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("11:00", "14:00")), [t("14:00", "17:00")]);
+});
+
+test("subtractTime (yours): cuts off the end", () => {
+  assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("16:00", "18:00")), [t("13:00", "16:00")]);
+});
+
+test("subtractTime (yours): a cut in the middle leaves two pieces", () => {
+  assert.deepStrictEqual(subtractTime(t("09:00", "17:00"), t("12:00", "13:00")), [t("09:00", "12:00"), t("13:00", "17:00")]);
+});
+
+test("subtractTime (yours): nothing is left if the cut covers it", () => {
+  assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("13:00", "17:00")), []);
+  assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("09:00", "18:00")), []);
+});
+
+test("subtractTime (yours): a cut that only touches changes nothing", () => {
+  assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("17:00", "18:00")), [t("13:00", "17:00")]);
+  assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("12:00", "13:00")), [t("13:00", "17:00")]);
+});
+
+test("mergeTimes (yours): overlapping times, either way round", () => {
+  assert.deepStrictEqual(mergeTimes(t("13:00", "17:00"), t("15:00", "18:00")), t("13:00", "18:00"));
+  assert.deepStrictEqual(mergeTimes(t("15:00", "18:00"), t("13:00", "17:00")), t("13:00", "18:00"));
+});
+
+test("mergeTimes (yours): times that touch", () => {
+  assert.deepStrictEqual(mergeTimes(t("13:00", "15:00"), t("15:00", "17:00")), t("13:00", "17:00"));
+  assert.deepStrictEqual(mergeTimes(t("15:00", "17:00"), t("13:00", "15:00")), t("13:00", "17:00"));
+});
+
+test("mergeTimes (yours): one time inside the other", () => {
+  assert.deepStrictEqual(mergeTimes(t("09:00", "17:00"), t("12:00", "13:00")), t("09:00", "17:00"));
+  assert.deepStrictEqual(mergeTimes(t("12:00", "13:00"), t("09:00", "17:00")), t("09:00", "17:00"));
+});
+
+test("mergeTimes (yours): null when there's a gap between them", () => {
+  assert.strictEqual(mergeTimes(t("09:00", "10:00"), t("11:00", "12:00")), null);
+  assert.strictEqual(mergeTimes(t("11:00", "12:00"), t("09:00", "10:00")), null);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.
