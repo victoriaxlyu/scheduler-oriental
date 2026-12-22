@@ -52,6 +52,12 @@
 
       <!-- app.js fills this in with the list, week or month view. -->
       <div id="schedule-view"></div>
+      <p id="schedule-legend" class="avail-legend">
+        <span><span class="legend-swatch swatch-scheduled"></span> Scheduled</span>
+        <span><span class="legend-swatch swatch-offered"></span> Needs cover: still assigned</span>
+        <span><span class="legend-swatch swatch-open"></span> Open: nobody assigned</span>
+        <span><span class="legend-swatch swatch-pending"></span> Pending approval</span>
+      </p>
     </section>
 
     <section id="available-tab" hidden>
@@ -83,6 +89,13 @@
 
       <div id="my-avail-month-view">
         <div id="my-avail-calendar" class="month-grid avail-grid"></div>
+        <p class="avail-legend">
+        <span><span class="legend-swatch swatch-off"></span> ✕ Off</span>
+        <span><span class="legend-swatch swatch-preferred"></span> ✓ Preferred</span>
+        <span><span class="legend-swatch swatch-period"></span> Upcoming period</span>
+        <span><span class="shift-mark">Shift</span> You work</span>
+        <span><span class="legend-swatch swatch-selected"></span> Selected</span>
+        </p>
       </div>
       <div id="my-avail-list-view">
         <h3 class="avail-heading">My times</h3>
@@ -192,6 +205,13 @@
         </div>
       </div>
       <div id="team-avail-view"></div>
+      <p id="team-legend" class="avail-legend">
+        <span><span class="legend-swatch swatch-off"></span> ✕ Off</span>
+        <span><span class="legend-swatch swatch-preferred"></span> ✓ Preferred</span>
+        <span><span class="legend-swatch swatch-unfilled"></span> Unfilled spots</span>
+        <span><span class="legend-swatch swatch-period"></span> Upcoming period</span>
+        <span><span class="late-flag">Late</span> Marked after the due date</span>
+      </p>
     </section>
 
     <!-- ===== Manage (manager): Staff, Requests and Settings in one tab ===== -->

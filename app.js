@@ -581,6 +581,7 @@ function render() {
     button.setAttribute("aria-pressed", button.dataset.view === currentView);
   }
   document.getElementById("date-nav").hidden = currentView === "list";
+  document.getElementById("schedule-legend").hidden = currentView === "list";
   document.getElementById("add-shift-btn").hidden = !isManager();
 
   if (currentView === "list") {
@@ -1244,6 +1245,7 @@ function renderTeamAvailability() {
     button.setAttribute("aria-pressed", button.dataset.teamView === teamView);
   }
   document.getElementById("team-month-nav").hidden = teamView !== "month";
+  document.getElementById("team-legend").hidden = teamView !== "month";
   document.getElementById("team-month").textContent =
     teamMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
