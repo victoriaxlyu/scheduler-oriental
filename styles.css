@@ -1480,3 +1480,10 @@ main {
 .shift-day[open] > summary::after {
   content: "▾";
 }
+
+/* In the Add shift panel the spots are plain text, not buttons. */
+span.team-spot {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}

@@ -587,6 +587,17 @@ test("addUnavailable twice with the same time keeps one entry", () => {
   assert.strictEqual(amy.unavailable.length, 1);
 });
 
+test("marking the same time again with a note saves the note", () => {
+  const amy = person();
+  addUnavailable(amy, allDay("2027-01-15"), period, allowLate, BEFORE_DUE);
+  addUnavailable(amy, { ...allDay("2027-01-15"), note: "out of town" }, period, allowLate, BEFORE_DUE);
+  addUnavailable(amy, allDay("2027-01-15"), period, allowLate, BEFORE_DUE); // no note: keeps the old one
+  assert.deepStrictEqual(amy.unavailable.map((u) => u.note), ["out of town"]);
+  addPreferred(amy, allDay("2027-01-18"), period, allowLate, BEFORE_DUE);
+  addPreferred(amy, { ...allDay("2027-01-18"), note: "extra hours" }, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(amy.preferred.map((p) => p.note), ["extra hours"]);
+});
+
 test("removeUnavailable tells a one-day entry from a repeat", () => {
   const amy = person({ unavailable: [tuesdays(), tuesdays({ repeatUntil: null })] });
   removeUnavailable(amy, tuesdays({ repeatUntil: null }), period, allowLate, BEFORE_DUE);

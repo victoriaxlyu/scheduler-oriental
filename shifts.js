@@ -309,8 +309,11 @@ function addUnavailable(employee, entry, period, settings, todayText) {
   if (!employee.unavailable) {
     employee.unavailable = [];
   }
-  if (employee.unavailable.some((u) => isSameEntry(u, entry))) {
-    return; // already marked, so don't add it twice
+  const same = employee.unavailable.find((u) => isSameEntry(u, entry));
+  if (same) {
+    // Already marked, so don't add it twice. A new note replaces the old one, though.
+    same.note = entry.note || same.note;
+    return;
   }
   employee.unavailable.push({
     date: entry.date,
@@ -435,8 +438,11 @@ function addPreferred(employee, entry, period, settings, todayText) {
   if (!employee.preferred) {
     employee.preferred = [];
   }
-  if (employee.preferred.some((p) => isSameEntry(p, entry))) {
-    return; // already marked, so don't add it twice
+  const same = employee.preferred.find((p) => isSameEntry(p, entry));
+  if (same) {
+    // Already marked, so don't add it twice. A new note replaces the old one, though.
+    same.note = entry.note || same.note;
+    return;
   }
   employee.preferred.push({
     date: entry.date,

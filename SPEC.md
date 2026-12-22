@@ -97,7 +97,8 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   `start` and `end` are both `null` for a whole day. Preferred times are stored the same way in a
   separate list, `employee.preferred`, and follow the same due date, Late and Closed rules.
 - The same time can't be both unavailable and preferred. Adding one that overlaps the other is
-  refused, and the message names the day. Marking exactly the same time twice adds nothing.
+  refused, and the message names the day. Marking exactly the same time twice adds
+  nothing, but a new note replaces the old one.
 - **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
   (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
   that many days. Employees and the manager see the due date in a banner.

@@ -1137,8 +1137,9 @@ function dayPersonItem(row) {
 }
 
 // A day's shifts, then its people in four groups. Used by the List view, the day list panel
-// and the Add shift panel. Tapping a spot calls your handleTeamShiftClick.
-function daySummary(dateText, people) {
+// and the Add shift panel. Tapping a spot calls your handleTeamShiftClick. canEdit is false in
+// the Add shift panel, where opening Edit would throw away what the manager is typing.
+function daySummary(dateText, people, canEdit) {
   const box = document.createElement("div");
   box.className = "day-summary";
 
@@ -1160,16 +1161,18 @@ function daySummary(dateText, people) {
     const spots = document.createElement("div");
     spots.className = "team-spots";
     for (const shift of group.shifts) {
-      const spot = document.createElement("button");
-      spot.type = "button";
+      const spot = document.createElement(canEdit ? "button" : "span");
       spot.className = shift.assignedTo === null ? "team-spot is-unfilled" : "team-spot";
       const label = STATUS_LABELS[shift.status];
       spot.textContent = shift.assignedTo || "Unfilled";
       if (label && shift.status !== "open") {
         spot.textContent += ` · ${label}`;
       }
-      spot.setAttribute("aria-label", `Edit ${first.role} shift, ${spot.textContent}`);
-      spot.addEventListener("click", () => handleTeamShiftClick([shift.id]));
+      if (canEdit) {
+        spot.type = "button";
+        spot.setAttribute("aria-label", `Edit ${first.role} shift, ${spot.textContent}`);
+        spot.addEventListener("click", () => handleTeamShiftClick([shift.id]));
+      }
       spots.appendChild(spot);
     }
     card.appendChild(spots);
@@ -1223,7 +1226,7 @@ function renderDayList() {
     return;
   }
   document.getElementById("day-title").textContent = dayText(dayListDate);
-  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, visiblePeople()));
+  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, visiblePeople(), true));
 }
 
 // Tapping a day on Team Availability. A phone's Month view only has room for counts, so it
@@ -1396,7 +1399,7 @@ function teamDayGroup(dateText) {
   button.append(words, add);
   button.addEventListener("click", () => handleTeamDayClick(dateText));
   heading.appendChild(button);
-  group.append(heading, daySummary(dateText, visiblePeople()));
+  group.append(heading, daySummary(dateText, visiblePeople(), true));
   return group;
 }
 
@@ -1711,7 +1714,7 @@ function renderShiftDay() {
     return;
   }
   document.getElementById("shift-day-title").textContent = `Shifts and people on ${dayText(dateText)}`;
-  document.getElementById("shift-day-summary").replaceChildren(daySummary(dateText, availabilityStaff()));
+  document.getElementById("shift-day-summary").replaceChildren(daySummary(dateText, availabilityStaff(), false));
 }
 
 // ----- Several days (Add only) -----
@@ -2270,7 +2273,8 @@ function setUp() {
       hideUndoToast();
     }
     // Whatever is typed on My Availability belongs to the last person.
-    clearAvailabilityForm();
+    clearDaySelection();
+    document.getElementById("avail-form").reset(); // back to Unavailable, All day and empty boxes
     hideAvailError();
     document.getElementById("avail-list-error").hidden = true;
     render();

@@ -7,7 +7,7 @@ const roles = ["kitchen", "cashier"];
 
 // Each employee can have several roles (a list). The manager has none.
 // status is "active" (has an account) or "invited" (added in the Staff panel, no account yet).
-// unavailable: times they can't work, from the My Availability tab. Each entry is one day:
+// unavailable: times they can't work, from the My Availability tab. Each entry is one day, or one weekly repeat:
 //   start and end are null for the whole day, or times like "09:00" for part of it.
 //   late is true if it was added after the availability due date (the manager sees a Late label).
 //   repeatUntil is null, or the last date of a weekly repeat (Ben has class every Tuesday).
@@ -26,7 +26,7 @@ const employees = [
 // Availability for it is due dueDaysBefore days before start (here Jan 4).
 const upcomingPeriod = { start: "2027-01-11", days: 14 };
 
-// The manager changes these on the Team Availability tab.
+// The manager changes these on the Manage tab, under Settings.
 // allowLateChanges: after the due date, true = changes are saved and marked Late,
 // false = changes to dates in the period are refused.
 const availabilitySettings = { dueDaysBefore: 7, allowLateChanges: true };

@@ -50,7 +50,8 @@ without switching pages.
   kind, on any date both cover. A whole day overlaps everything that day; times that only touch
   don't overlap. The message names the day and says to remove the other entry first.
 - Every date is checked before any is saved, so one bad day saves none.
-- Adding an entry identical to one already there (same date, times and repeat) does nothing.
+- Adding an entry identical to one already there (same date, times and repeat) adds nothing, but a
+  new note replaces the old one.
 - **Repeats:** `repeatUntil` must be after `date` and at most a year later. A repeat is Late if any
   of its dates would be late, and adding or removing it is refused if any of its dates is closed.
 - `preferenceFor(employee, when)` returns `"off"`, `"preferred"` or `"none"`; off wins. `when` is
