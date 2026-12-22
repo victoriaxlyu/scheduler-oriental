@@ -1651,12 +1651,25 @@ function readPersonPicks() {
   return [...selects].map((select) => select.value || null);
 }
 
-// Draws `count` dropdowns. Each lists "Leave open" plus only the employees with this role.
+// The form's dates, or [] while they don't make sense yet.
+function shiftDatesOrNone() {
+  try {
+    return readShiftDates().filter(Boolean); // drops "" when the date is empty
+  } catch (error) {
+    return [];
+  }
+}
+
+// Draws `count` dropdowns. Each lists "Leave open" plus only the employees with this role:
+// preferred first, then no preference, then off, e.g. "Amy (preferred)", "Ben (off 9–12)".
 // keepNames are the earlier picks: each one stays if that person still has the role.
 function renderPersonDropdowns(count, role, keepNames) {
   const list = document.getElementById("shift-person-list");
   list.innerHTML = "";
   const people = employees.filter((e) => e.roles.includes(role));
+  const dates = shiftDatesOrNone();
+  const rows = sortedPeople(people, dates,
+    document.getElementById("shift-start").value, document.getElementById("shift-end").value);
   for (let i = 0; i < count; i++) {
     const id = `shift-person-${i}`;
     const label = document.createElement("label");
@@ -1667,9 +1680,11 @@ function renderPersonDropdowns(count, role, keepNames) {
     const select = document.createElement("select");
     select.id = id;
     select.append(new Option("Leave open", ""));
-    for (const person of people) {
-      const text = person.status === "invited" ? `${person.name} (invite pending)` : person.name;
-      select.append(new Option(text, person.name));
+    for (const row of rows) {
+      const { person } = row;
+      const entries = dates.length === 1 ? entriesOn(person, dates[0]) : { off: [], preferred: [] };
+      const invited = person.status === "invited" ? " (invite pending)" : "";
+      select.append(new Option(personLabel(row, entries, dates.length) + invited, person.name));
     }
     const kept = keepNames[i];
     select.value = kept && hasRole(kept, role) ? kept : "";
@@ -1678,10 +1693,23 @@ function renderPersonDropdowns(count, role, keepNames) {
   }
 }
 
-// Redraws the dropdowns after the role or the number of people changes, keeping picks.
+// Redraws the dropdowns after the role, dates, times or number of people change, keeping picks.
 function refreshPersonDropdowns() {
   const count = shiftFormMode === "edit" ? 1 : peopleCount();
   renderPersonDropdowns(count, document.getElementById("shift-role").value, readPersonPicks());
+}
+
+// Add only: the From day's shifts and people, at the top of the panel. It shows everyone,
+// whatever the Team Availability filters say, so nobody is missed.
+function renderShiftDay() {
+  const box = document.getElementById("shift-day");
+  const dateText = document.getElementById("shift-date").value;
+  box.hidden = shiftFormMode === "edit" || !dateText;
+  if (box.hidden) {
+    return;
+  }
+  document.getElementById("shift-day-title").textContent = `Shifts and people on ${dayText(dateText)}`;
+  document.getElementById("shift-day-summary").replaceChildren(daySummary(dateText, availabilityStaff()));
 }
 
 // ----- Several days (Add only) -----
@@ -1738,6 +1766,7 @@ function openAddShiftForm(dateText) {
   fillRoleOptions(roles[0]);
   renderPersonDropdowns(1, roles[0], []);
   hideShiftFormError();
+  renderShiftDay();
   updateShiftWarnings();
   document.getElementById("shift-dialog").showModal();
 }
@@ -1761,6 +1790,7 @@ function openEditShiftForm(shiftId) {
   fillRoleOptions(shift.role);
   renderPersonDropdowns(1, shift.role, [shift.assignedTo]);
   hideShiftFormError();
+  renderShiftDay();
   updateShiftWarnings();
   document.getElementById("shift-dialog").showModal();
 }
@@ -2282,8 +2312,6 @@ function setUp() {
   // Add / Edit shift panel
   const shiftDialog = document.getElementById("shift-dialog");
   document.getElementById("add-shift-btn").addEventListener("click", () => openAddShiftForm(toDateText(focusDate)));
-  document.getElementById("shift-role").addEventListener("change", refreshPersonDropdowns);
-  document.getElementById("shift-people").addEventListener("input", refreshPersonDropdowns);
   document.getElementById("shift-to").addEventListener("input", updateWeekdayVisibility);
   document.getElementById("shift-date").addEventListener("change", () => {
     const from = document.getElementById("shift-date").value;
@@ -2294,8 +2322,14 @@ function setUp() {
   // Any change anywhere in the form: clear the old error and recheck the warnings.
   // ("input" fires while typing; "change" fires when a dropdown or checkbox changes.)
   for (const eventName of ["input", "change"]) {
-    document.getElementById("shift-form").addEventListener(eventName, () => {
+    document.getElementById("shift-form").addEventListener(eventName, (event) => {
       hideShiftFormError();
+      // Everything except picking a person can change who's preferred or off, so sort again.
+      // .closest() looks for a matching parent: here, "was this one of the person dropdowns?"
+      if (!event.target.closest("#shift-person-list")) {
+        refreshPersonDropdowns();
+        renderShiftDay();
+      }
       updateShiftWarnings();
     });
   }

@@ -1447,3 +1447,30 @@ main {
 .people-names {
   margin: 4px 0 0;
 }
+
+/* The day's shifts and people at the top of the Add shift panel */
+.shift-day {
+  margin-bottom: 16px;
+  padding: 0 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.shift-day > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shift-day > summary::after {
+  content: "▸";
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.shift-day[open] > summary::after {
+  content: "▾";
+}

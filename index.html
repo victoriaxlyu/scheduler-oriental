@@ -261,6 +261,12 @@
     <form id="shift-form" novalidate>
       <h2 id="shift-title">Add shift</h2>
 
+      <!-- Add only: that day's shifts and people. Tap the title to fold it away. -->
+      <details id="shift-day" class="shift-day" open>
+        <summary id="shift-day-title"></summary>
+        <div id="shift-day-summary"></div>
+      </details>
+
       <div class="field-grid">
         <div class="field">
           <label for="shift-date" class="field-label" id="shift-date-label">From</label>
