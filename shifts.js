@@ -614,16 +614,21 @@ function sortedPeople(people, dates, start, end) {
 
 // 1. Does this entry fall on this date? Returns true or false.
 //    entryCoversDate(everyTuesdayUntilMar30, "2027-01-19") → true
-// TODO: right now this only handles one-day entries. Make it handle weekly repeats too.
-// Hints:
-// - No entry.repeatUntil (null or missing)? Then the line below is already the answer.
-// - A repeat covers dateText when all three are true: it's on or after entry.date, it's on or
-//   before entry.repeatUntil, and it's the same weekday. Date texts compare with <= and >=.
-// - dateFromText(text).getDay() gives the weekday as a number. Compare the two dates' numbers.
-// - A repeat can leave out some weeks: if entry.skipDates includes dateText, the answer is false.
-//   skipDates can be missing, so use (entry.skipDates || []).
 function entryCoversDate(entry, dateText) {
-  return entry.date === dateText;
+  // One-day entry: covers only its own date
+  if (!entry.repeatUntil) {
+    return entry.date === dateText;
+  }
+  // A skipped week
+  if ((entry.skipDates || []).includes(dateText)) {
+    return false;
+  }
+  // Weekly repeat: within the range, and on the same weekday
+  return (
+    dateText >= entry.date &&
+    dateText <= entry.repeatUntil &&
+    dateFromText(dateText).getDay() === dateFromText(entry.date).getDay()
+  );
 }
 
 // 2. Do two entries clash: at least one day in common, with times that overlap? true or false.
