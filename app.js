@@ -83,14 +83,6 @@ function formatDay(date) {
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
-// "15:30" → "3:30 PM"
-function formatTime(text) {
-  const [hours, minutes] = text.split(":").map(Number);
-  const suffix = hours >= 12 ? "PM" : "AM";
-  const hour12 = hours % 12 || 12; // 13 → 1, and 0 or 12 → 12
-  return `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`;
-}
-
 
 // ===== Shift helpers =====
 
@@ -648,11 +640,6 @@ function dayText(dateText) {
   return formatDay(parseDate(dateText));
 }
 
-// "All day", or "9:00 AM – 12:00 PM"
-function entryTimeText(entry) {
-  return entry.start === null ? "All day" : `${formatTime(entry.start)} – ${formatTime(entry.end)}`;
-}
-
 // Everyone whose availability the manager can look at (all staff, not the manager).
 function availabilityStaff() {
   return employees.filter((e) => e.name !== "Manager");
@@ -801,11 +788,11 @@ function myAvailDayCell(person, date, month) {
   dayNumber.textContent = date.getDate();
   cell.appendChild(dayNumber);
 
-  // Short text on each day: "Off" for a whole day, or the first window's start time.
-  if (entries.length > 0) {
+  // One line per entry: "✕ Off all day" or "✕ Off 1:25–3:00 PM".
+  for (const entry of entries) {
     const off = document.createElement("span");
     off.className = "off-label";
-    off.textContent = entries.some((u) => u.start === null) ? "Off" : `Off ${formatTime(entries[0].start).replace(":00", "")}`;
+    off.textContent = `✕ Off ${entryTimeText(entry)}`;
     cell.appendChild(off);
   }
   if (working.length > 0) {
@@ -850,7 +837,7 @@ function renderMyAvailabilityList(person) {
     text.className = "avail-entry";
     const when = document.createElement("strong");
     when.textContent = dayText(entry.date);
-    text.append(when, ` · ${entryTimeText(entry)}`);
+    text.append(when, ` · ${capitalize(entryTimeText(entry))}`);
     if (entry.late) {
       text.append(" ", lateTag());
     }
@@ -911,7 +898,7 @@ function teamEntryItem(person, entry) {
   const item = document.createElement("li");
   const name = document.createElement("strong");
   name.textContent = person.name;
-  item.append(name, ` · ${entryTimeText(entry)}`);
+  item.append(name, ` · ${capitalize(entryTimeText(entry))}`);
   if (entry.late) {
     item.append(" ", lateTag());
   }
@@ -1113,8 +1100,7 @@ function teamDayCell(date, month) {
     for (const { person, entry } of rows) {
       const chip = document.createElement("span");
       chip.className = entry.late ? "chip chip-late" : "chip chip-off";
-      const time = entry.start === null ? "" : ` ${formatTime(entry.start).replace(":00", "")}`;
-      chip.textContent = `${person.name}${time}${entry.late ? " · Late" : ""}`;
+      chip.textContent = `✕ ${person.name} ${entryTimeText(entry)}${entry.late ? " · Late" : ""}`;
       chips.appendChild(chip);
     }
     cell.appendChild(chips);
