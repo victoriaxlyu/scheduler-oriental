@@ -82,10 +82,22 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 
 ## Availability
 - Employees mark days, or times within days, they can't work, ahead of time. They can select
-  several days at once and give them the same choice: all day, or a From/To time window.
-- Stored as `employee.unavailable`, one entry per day:
-  `{ date: "YYYY-MM-DD", start: "HH:MM" or null, end: "HH:MM" or null, late: true/false }`.
-  `start` and `end` are both `null` for a whole day.
+  several days at once, or enter a From/To date range (at most 92 days; an empty To means one
+  day), and give them the same choice: all day, or a From/To time window.
+- They can also mark days or times they'd **prefer** to work, the same way. Preferred is optional
+  and only a hint for the manager: it never blocks a claim or a save, and never shows a warning.
+- Either kind can **repeat weekly** until a date, at most a year ahead (e.g. every Tuesday 9–12,
+  until Mar 30). A repeat is stored as one entry and removed as one. It is Late if any of its dates
+  would be late, and can't be added or removed if any of its dates is closed.
+- Any entry can have a short **note** (e.g. "out of town"), shown only to the manager and the
+  employee who wrote it. The form asks people not to include medical details.
+- Stored as `employee.unavailable`, one entry per day (or per weekly repeat):
+  `{ date: "YYYY-MM-DD", start: "HH:MM" or null, end: "HH:MM" or null, late: true/false,
+  repeatUntil: "YYYY-MM-DD" or null, note: "" }`. For a weekly repeat, `date` is the first day.
+  `start` and `end` are both `null` for a whole day. Preferred times are stored the same way in a
+  separate list, `employee.preferred`, and follow the same due date, Late and Closed rules.
+- The same time can't be both unavailable and preferred. Adding one that overlaps the other is
+  refused, and the message names the day. Marking exactly the same time twice adds nothing.
 - **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
   (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
   that many days. Employees and the manager see the due date in a banner.
@@ -100,8 +112,11 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   using the normal rules, and My Availability tells them so (on the selected days and in their
   list of unavailable times).
 - Rules in `shifts.js` (written by the user): `checkUnavailableEntry`, `addUnavailable`,
-  `removeUnavailable`, `isUnavailableFor`. Helpers (Claude): `availabilityDueDate`,
-  `periodEndDate`, `isInPeriod`, `isPastDue`, `isLateChange`, `isAvailabilityClosed`.
+  `removeUnavailable`, `isUnavailableFor`, `entryCoversDate`, `entriesOverlap`, `preferenceFor`
+  (`off`, `preferred` or `none`). Written by Claude: the weekly repeat, overlap and note changes to
+  the first four, `entryDates`, `checkRepeat`, `isEntryLate`, `isEntryClosed`, `checkPreferredEntry`, `addPreferred`,
+  `removePreferred`, `availabilityDueDate`, `periodEndDate`, `isInPeriod`, `isPastDue`,
+  `isLateChange`, `isAvailabilityClosed`.
 
 ## Screens
 Everyone:
@@ -121,32 +136,47 @@ Everyone:
      and one dropdown per person (see Shift rules). Edit changes one shift: date, times, role and
      one person. Clicking a day in the calendar opens Add with that date filled in. Remove asks for
      confirmation on the page and names the assigned person, if there is one, then offers Undo. A
-     shift with nobody assigned is `open`.
+     shift with nobody assigned is `open`. The top of the Add panel shows that day's shifts and
+     who is working, preferred, off or has no preference.
+   - **Person dropdowns** (Add and Edit) list preferred people first, then no preference, then
+     unavailable, with labels such as "Amy (preferred)" and "Ben (off 9–12)".
    - **Grouped shifts**: shifts with the same date, times and role show as one card, e.g.
      "Kitchen 10:30 AM – 3:30 PM · 2 of 3 filled" ("filled" means someone is assigned). It is
      collapsed, with "Needs cover" if any spot needs it, and opens to show each person with their
      own buttons. It starts open if it involves you. Available Shifts still lists each spot.
 2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
-3. **My Availability** (employees only): a month calendar of the days they can't work, with the
-   upcoming period marked and a mark on days they have a shift. Tap days to select several, choose
-   All day or Part of the day (From/To), then **Mark unavailable**. Errors appear inside the form.
-   Below: "My unavailable times", each with Remove (or a Closed label) and a Late label if late.
+3. **My Availability** (employees only): a **List / Month** toggle, with the form below both.
+   - **Month** (the default): the upcoming period and days with a shift are marked. Unavailable days
+     have a red outline and preferred days a green one; a day with both is red. Text on the day
+     gives the full time, e.g. "✕ Off all day", "✕ Off 1:25–3:00 PM" or
+     "✓ Prefers 9:00 AM–1:00 PM". Selected days have a filled background and say "Selected".
+   - **List**: upcoming unavailable and preferred times, each with Remove (or a Closed label) and a
+     Late label if late.
+   - **Form**: an **Unavailable / Preferred** toggle; tapped days or From/To dates (using one clears
+     the other); All day or Part of the day; Repeat weekly until a date; a note; then
+     **Mark unavailable** or **Mark preferred**. Errors appear inside the form.
 
 Manager only:
 4. **Schedule Builder**: calendar of the period, unfilled spots highlighted, and a list of
    available staff with the right role for the selected shift.
-5. **Team Availability** (in place of My Availability): everyone's unavailable times.
-   - An availability settings box: due days before the period, and "Allow changes after the due
-     date". (It moves to Settings once that screen exists.)
+5. **Team Availability** (in place of My Availability): each day's shifts next to its people, grouped
+   as **Working / Preferred / Off / No preference**, so the manager can staff a day without switching
+   pages.
    - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks
-     everyone with it; only the people checkboxes decide who shows.
-   - Toggle between **List** (each day of the period with who is off, then other upcoming dates)
-     and **Month** (names on each day on laptop, a count on iPhone; tap a day to list it).
-   - Late entries show a Late label and color.
-6. **Requests**: claims and swaps waiting for approval.
-7. **Settings**: period length, availability due date and late changes on/off (for now on Team
-   Availability), schedule release date, shift templates, staff (the Staff panel above), role
-   names (add, rename, remove), approval on/off.
+     everyone with it; only the people checkboxes decide who shows. Shifts always show.
+   - Each shift shows "2 of 3 filled". Days with unfilled spots are highlighted, with a text label.
+   - Toggle between **List** (each day of the period, then other upcoming dates with a shift or an
+     entry) and **Month** (shifts and names on laptop, counts on iPhone). Preferred people have a ✓
+     and a green outline, unavailable people a ✕ and a red one.
+   - Tapping a day opens Add shift with that date filled in. In Month on iPhone it opens a list of
+     the day instead, with an Add shift button. Tapping a shift opens Edit; if it has several spots,
+     the day's list opens so the manager can pick one.
+   - Late entries show a Late label and color. Notes show here.
+6. **Manage**: one tab holding the manager-only pages:
+   - **Staff**: the Staff panel above.
+   - **Requests**: claims and swaps waiting for approval.
+   - **Settings**: period length, availability due date and "Allow changes after the due date",
+     schedule release date, shift templates, role names (add, rename, remove), approval on/off.
 
 ## Notifications (phone and email)
 | Event | Who is told |
@@ -160,8 +190,11 @@ Manager only:
 | Invite (phase 5) | The new employee, by email |
 
 ## Design
+- Never rely on color alone: preferred has a ✓, unavailable a ✕, and every calendar has a legend.
+- Each page keeps its last view (e.g. List or Month) while the app is open.
 - Clean, simple and easy to navigate, with large tap targets.
-- iPhone: bottom tabs, with list view as the default. (assumed)
+- iPhone: bottom tabs, at most 5, with list view as the default, except My Availability, which opens
+  in Month. (assumed)
 - Laptop: full calendar as the default. (assumed)
 
 ## Build order
