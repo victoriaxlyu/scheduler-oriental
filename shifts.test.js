@@ -578,14 +578,14 @@ test("addUnavailable stores the repeat and the note", () => {
   assert.strictEqual(amy.unavailable[0].note, "out of town");
 });
 
-test("addUnavailable twice with the same time keeps one entry", () => {
+test("(needs mergeTimes) addUnavailable twice with the same time keeps one entry", () => {
   const amy = person();
   addUnavailable(amy, allDay("2027-01-15"), period, allowLate, BEFORE_DUE);
   addUnavailable(amy, allDay("2027-01-15"), period, allowLate, BEFORE_DUE);
   assert.strictEqual(amy.unavailable.length, 1);
 });
 
-test("marking the same time again with a note saves the note", () => {
+test("(needs mergeTimes) marking the same time again with a note saves the note", () => {
   const amy = person();
   addUnavailable(amy, allDay("2027-01-15"), period, allowLate, BEFORE_DUE);
   addUnavailable(amy, { ...allDay("2027-01-15"), note: "out of town" }, period, allowLate, BEFORE_DUE);
@@ -620,23 +620,24 @@ test("partOfEntry keeps some dates of a repeat and skips the gaps", () => {
   assert.strictEqual(partOfEntry(tuesdays(), ["2027-01-19"]).repeatUntil, null); // one date isn't a repeat
 });
 
-test("marking a day a repeat already covers doesn't mark it twice", () => {
+test("(needs mergeTimes) marking a day a repeat already covers doesn't mark it twice", () => {
   const amy = person({ unavailable: [tuesdays()] });
   addUnavailable(amy, { date: "2027-01-19", start: "09:00", end: "12:00" }, period, allowLate, BEFORE_DUE);
   addUnavailable(amy, { date: "2027-01-19", start: "10:00", end: "11:00" }, period, allowLate, BEFORE_DUE);
   assert.strictEqual(amy.unavailable.length, 1);
-  addUnavailable(amy, allDay("2027-01-19"), period, allowLate, BEFORE_DUE); // longer, so it does count
+  addUnavailable(amy, allDay("2027-01-19"), period, allowLate, BEFORE_DUE); // longer, so it takes over that week
   assert.strictEqual(amy.unavailable.length, 2);
+  assert.deepStrictEqual(amy.unavailable[0].skipDates, ["2027-01-19"]);
 });
 
-test("two repeats on the same weekday don't cover the same week twice", () => {
+test("(needs mergeTimes) two repeats on the same weekday don't cover the same week twice", () => {
   const amy = person();
   addPreferred(amy, tuesdays({ repeatUntil: "2027-02-02" }), period, allowLate, BEFORE_DUE);
   addPreferred(amy, tuesdays({ date: "2027-01-19", repeatUntil: "2027-02-16" }), period, allowLate, BEFORE_DUE);
   assert.deepStrictEqual(entryDates(amy.preferred[1]), ["2027-02-09", "2027-02-16"]);
 });
 
-test("a new note on a covered day is kept, not lost", () => {
+test("(needs mergeTimes) a new note on a covered day is kept, not lost", () => {
   const amy = person({ unavailable: [tuesdays()] });
   addUnavailable(amy, { date: "2027-01-19", start: "09:00", end: "12:00", note: "dentist" }, period, allowLate, BEFORE_DUE);
   assert.strictEqual(amy.unavailable[1].note, "dentist");
@@ -681,7 +682,7 @@ test("confirmAvailability records the period, the day and whether it was late", 
   assert.strictEqual(eli.confirmations[0].late, true);
 });
 
-test("addPreferred adds, marks late and skips doubles", () => {
+test("(needs mergeTimes) addPreferred adds, marks late and skips doubles", () => {
   const amy = { name: "Amy", roles: ["kitchen"], unavailable: [] }; // no preferred list yet
   addPreferred(amy, allDay("2027-01-15"), period, allowLate, AFTER_DUE);
   addPreferred(amy, allDay("2027-01-15"), period, allowLate, AFTER_DUE);
@@ -781,13 +782,14 @@ test("entriesOverlap: two repeats", () => {
   assert.strictEqual(entriesOverlap(tuesdays(), tuesdays({ date: "2027-01-13" })), false); // Wednesdays
 });
 
-test("entriesOverlap stops a time being both unavailable and preferred", () => {
+test("(needs subtractTime) a time is never both unavailable and preferred: the newest wins", () => {
   const amy = person({ preferred: [allDay("2027-01-19")] });
-  assert.throws(() => addUnavailable(amy, tuesdays(), period, allowLate, BEFORE_DUE), /2027-01-19 is already marked preferred/);
-  assert.strictEqual(amy.unavailable.length, 0);
+  addUnavailable(amy, { ...tuesdays(), start: null, end: null }, period, allowLate, BEFORE_DUE);
+  assert.strictEqual(amy.preferred.length, 0);
   const ben = person({ unavailable: [tuesdays()] });
-  assert.throws(() => addPreferred(ben, allDay("2027-01-26"), period, allowLate, BEFORE_DUE), /2027-01-26 is already marked unavailable/);
-  assert.strictEqual(ben.preferred.length, 0);
+  addPreferred(ben, allDay("2027-01-26"), period, allowLate, BEFORE_DUE);
+  assert.strictEqual(preferenceFor(ben, allDay("2027-01-26")), "preferred");
+  assert.strictEqual(preferenceFor(ben, allDay("2027-01-19")), "off");
 });
 
 // 3. preferenceFor (needs entriesOverlap)
@@ -976,6 +978,300 @@ test("mergeTimes (yours): one time inside the other", () => {
 test("mergeTimes (yours): null when there's a gap between them", () => {
   assert.strictEqual(mergeTimes(t("09:00", "10:00"), t("11:00", "12:00")), null);
   assert.strictEqual(mergeTimes(t("11:00", "12:00"), t("09:00", "10:00")), null);
+});
+
+// ===== Adding a time over older ones (these need your subtractTime or mergeTimes) =====
+// The rules: an older entry of the OTHER type is trimmed or split, and one of the SAME type is
+// joined with the new one. On a repeat, only the affected weeks change.
+
+// Shorthand for adding, before the due date unless settings and today say otherwise.
+function addOff(who, entry, settings = allowLate, today = BEFORE_DUE) {
+  return addUnavailable(who, entry, period, settings, today);
+}
+function addPref(who, entry, settings = allowLate, today = BEFORE_DUE) {
+  return addPreferred(who, entry, period, settings, today);
+}
+// One day with a time: day("2027-01-12", "13:00", "17:00").
+function day(date, start, end, changes) {
+  return { date, start, end, late: false, repeatUntil: null, note: "", skipDates: [], ...changes };
+}
+// A list's times on one day, in order: ["09:00-11:00", "13:00-17:00"], or ["all day"].
+function timesOn(list, date) {
+  return list.filter((e) => entryCoversDate(e, date)).map((e) => (e.start === null ? "all day" : `${e.start}-${e.end}`)).sort();
+}
+const TUE = "2027-01-12";
+const JAN19 = "2027-01-19";
+const TUESDAYS = entryDates(tuesdays()); // the 12 dates, Jan 12 to Mar 30
+
+// ----- The other type: trim and split -----
+
+test("(needs subtractTime) preferred 11-2 trims unavailable 1-5 to 2-5", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00")] });
+  addPref(amy, day(TUE, "11:00", "14:00"));
+  assert.deepStrictEqual(timesOn(amy.preferred, TUE), ["11:00-14:00"]);
+  assert.deepStrictEqual(timesOn(amy.unavailable, TUE), ["14:00-17:00"]);
+});
+
+test("(needs subtractTime) unavailable trims preferred the same way", () => {
+  const amy = person({ preferred: [day(TUE, "13:00", "17:00")] });
+  addOff(amy, day(TUE, "11:00", "14:00"));
+  assert.deepStrictEqual(timesOn(amy.unavailable, TUE), ["11:00-14:00"]);
+  assert.deepStrictEqual(timesOn(amy.preferred, TUE), ["14:00-17:00"]);
+});
+
+test("(needs subtractTime) a new time in the middle splits the old one, which keeps its note and Late", () => {
+  const amy = person({ unavailable: [day(TUE, "09:00", "17:00", { note: "Class", late: true })] });
+  addPref(amy, day(TUE, "12:00", "13:00"));
+  assert.deepStrictEqual(amy.unavailable, [
+    day(TUE, "09:00", "12:00", { note: "Class", late: true }),
+    day(TUE, "13:00", "17:00", { note: "Class", late: true }),
+  ]);
+});
+
+test("times that only touch the other type aren't trimmed", () => {
+  const amy = person({ preferred: [day(TUE, "13:00", "17:00")] });
+  addOff(amy, day(TUE, "17:00", "18:00"));
+  assert.deepStrictEqual(amy.preferred, [day(TUE, "13:00", "17:00")]);
+});
+
+test("(needs subtractTime) a whole day replaces everything of the other type that day", () => {
+  const amy = person({ unavailable: [day(TUE, "09:00", "10:00"), day(TUE, "13:00", "17:00"), day("2027-01-13", "09:00", "10:00")] });
+  addPref(amy, allDay(TUE));
+  assert.deepStrictEqual(amy.unavailable, [day("2027-01-13", "09:00", "10:00")]);
+  assert.deepStrictEqual(timesOn(amy.preferred, TUE), ["all day"]);
+});
+
+test("(needs both) cutting a whole day leaves before and after, and filling the gap makes it whole again", () => {
+  const amy = person({ preferred: [allDay(TUE)] });
+  addOff(amy, day(TUE, "13:00", "17:00"));
+  assert.deepStrictEqual(timesOn(amy.preferred, TUE), ["00:00-13:00", "17:00-23:59"]);
+  removeUnavailable(amy, day(TUE, "13:00", "17:00"), period, allowLate, BEFORE_DUE);
+  addPref(amy, day(TUE, "13:00", "17:00"));
+  assert.strictEqual(amy.preferred.length, 1);
+  assert.deepStrictEqual(timesOn(amy.preferred, TUE), ["all day"]);
+});
+
+// ----- The same type: merge -----
+
+test("(needs mergeTimes) unavailable 1-5 plus 3-6 is one entry, 1-6", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00")] });
+  addOff(amy, day(TUE, "15:00", "18:00"));
+  assert.deepStrictEqual(amy.unavailable, [day(TUE, "13:00", "18:00")]);
+});
+
+test("(needs mergeTimes) a time touching one entry on each side joins all three", () => {
+  const amy = person({ preferred: [day(TUE, "13:00", "15:00"), day(TUE, "17:00", "19:00")] });
+  addPref(amy, day(TUE, "15:00", "17:00"));
+  assert.deepStrictEqual(amy.preferred, [day(TUE, "13:00", "19:00")]);
+});
+
+test("(needs mergeTimes) times with a gap stay separate", () => {
+  const amy = person({ unavailable: [day(TUE, "09:00", "10:00")] });
+  addOff(amy, day(TUE, "11:00", "12:00"));
+  assert.deepStrictEqual(timesOn(amy.unavailable, TUE), ["09:00-10:00", "11:00-12:00"]);
+});
+
+test("(needs mergeTimes) a whole day takes in shorter times of the same type", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00")] });
+  addOff(amy, allDay(TUE));
+  assert.deepStrictEqual(amy.unavailable, [day(TUE, null, null)]);
+});
+
+test("(needs mergeTimes) a time that's already covered changes nothing", () => {
+  const amy = person({ unavailable: [day(TUE, "09:00", "12:00", { note: "Class" })] });
+  addOff(amy, day(TUE, "10:00", "11:00"));
+  assert.deepStrictEqual(amy.unavailable, [day(TUE, "09:00", "12:00", { note: "Class" })]);
+});
+
+test("(needs mergeTimes) merging keeps both notes, but the exact same time replaces its note", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00", { note: "Class" })] });
+  addOff(amy, day(TUE, "15:00", "18:00", { note: "Dentist" }));
+  assert.deepStrictEqual(amy.unavailable, [day(TUE, "13:00", "18:00", { note: "Class; Dentist" })]);
+  addOff(amy, day(TUE, "13:00", "18:00", { note: "Trip" }));
+  addOff(amy, day(TUE, "13:00", "18:00")); // no note: keeps the last one
+  assert.deepStrictEqual(amy.unavailable, [day(TUE, "13:00", "18:00", { note: "Trip" })]);
+});
+
+test("(needs mergeTimes) a merged entry is Late if the new part is late", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00")] });
+  addOff(amy, day(TUE, "15:00", "18:00"), allowLate, AFTER_DUE);
+  assert.strictEqual(amy.unavailable[0].late, true);
+});
+
+// ----- Repeats: only some dates affected -----
+
+test("(needs subtractTime) one week of a repeat: skipped in the repeat, and what's left is a one-day entry", () => {
+  const amy = person({ unavailable: [tuesdays({ note: "Class" })] });
+  addPref(amy, day(JAN19, "11:00", "14:00"));
+  assert.deepStrictEqual(amy.unavailable, [
+    tuesdays({ note: "Class", skipDates: [JAN19] }),
+    day(JAN19, "09:00", "11:00", { note: "Class" }),
+  ]);
+});
+
+test("(needs subtractTime) the first or last week of a repeat really leaves the repeat", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addPref(amy, day(TUE, "11:00", "14:00"));
+  addPref(amy, day("2027-03-30", "11:00", "14:00"));
+  assert.deepStrictEqual(timesOn(amy.unavailable, TUE), ["09:00-11:00"]);
+  assert.deepStrictEqual(timesOn(amy.unavailable, "2027-03-30"), ["09:00-11:00"]);
+  const repeat = amy.unavailable.find((e) => e.repeatUntil);
+  assert.deepStrictEqual(entryDates(repeat), TUESDAYS.slice(1, -1));
+});
+
+test("(needs subtractTime) a whole day of the other type just skips that week", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addPref(amy, allDay(JAN19));
+  assert.deepStrictEqual(amy.unavailable, [tuesdays({ skipDates: [JAN19] })]);
+});
+
+test("(needs mergeTimes) the same type on one week of a repeat: skipped, and joined as a one-day entry", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addOff(amy, day(JAN19, "11:00", "14:00"));
+  assert.deepStrictEqual(amy.unavailable, [tuesdays({ skipDates: [JAN19] }), day(JAN19, "09:00", "14:00")]);
+});
+
+test("a week the repeat already skips isn't affected", () => {
+  const amy = person({ unavailable: [tuesdays({ skipDates: [JAN19] })] });
+  addPref(amy, day(JAN19, "09:00", "12:00"));
+  addOff(amy, day("2027-01-20", "09:00", "12:00")); // a Wednesday
+  assert.deepStrictEqual(amy.unavailable[0], tuesdays({ skipDates: [JAN19] }));
+  assert.deepStrictEqual(timesOn(amy.preferred, JAN19), ["09:00-12:00"]);
+});
+
+test("(needs subtractTime) a shorter repeat of the other type: one-day entries for its weeks", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addPref(amy, tuesdays({ start: "11:00", end: "14:00", repeatUntil: "2027-02-02" }));
+  const repeat = amy.unavailable.find((e) => e.repeatUntil);
+  assert.deepStrictEqual(entryDates(repeat), TUESDAYS.slice(4)); // from Feb 9
+  const oneDay = amy.unavailable.filter((e) => !e.repeatUntil);
+  assert.deepStrictEqual(oneDay, TUESDAYS.slice(0, 4).map((date) => day(date, "09:00", "11:00")));
+});
+
+test("(needs mergeTimes) a new repeat over a one-day entry skips that week and joins it", () => {
+  const amy = person({ unavailable: [day(JAN19, "11:00", "14:00", { note: "Dentist" })] });
+  addOff(amy, tuesdays({ note: "Class" }));
+  assert.strictEqual(amy.unavailable.length, 2);
+  assert.deepStrictEqual(timesOn(amy.unavailable, JAN19), ["09:00-14:00"]);
+  assert.strictEqual(amy.unavailable.find((e) => !e.repeatUntil).note, "Dentist; Class");
+  assert.deepStrictEqual(amy.unavailable.find((e) => e.repeatUntil).skipDates, [JAN19]);
+});
+
+// ----- Repeats: every date affected -----
+
+test("(needs subtractTime) a repeat over every date trims the old repeat itself", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addPref(amy, tuesdays({ start: "11:00", end: "14:00" }));
+  assert.deepStrictEqual(amy.unavailable, [tuesdays({ end: "11:00", skipDates: [] })]);
+  assert.deepStrictEqual(amy.preferred.map(entryDates), [TUESDAYS]);
+});
+
+test("(needs subtractTime) trimming a repeat on every date keeps its skipDates", () => {
+  const amy = person({ unavailable: [tuesdays({ skipDates: ["2027-02-02"] })] });
+  addPref(amy, tuesdays({ start: "11:00", end: "14:00" }));
+  assert.deepStrictEqual(amy.unavailable, [tuesdays({ end: "11:00", skipDates: ["2027-02-02"] })]);
+});
+
+test("(needs subtractTime) a repeat in the middle splits the old repeat into two repeats", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addPref(amy, tuesdays({ start: "10:00", end: "11:00" }));
+  assert.deepStrictEqual(amy.unavailable, [
+    tuesdays({ end: "10:00", skipDates: [] }), tuesdays({ start: "11:00", skipDates: [] }),
+  ]);
+});
+
+test("(needs mergeTimes) two repeats on the same dates become one", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addOff(amy, tuesdays({ start: "11:00", end: "14:00" }));
+  assert.deepStrictEqual(amy.unavailable, [tuesdays({ end: "14:00", skipDates: [] })]);
+});
+
+test("(needs mergeTimes) a longer repeat: the old repeat grows, and the rest is its own repeat", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addOff(amy, tuesdays({ start: "11:00", end: "14:00", repeatUntil: "2027-04-13" }));
+  assert.strictEqual(amy.unavailable.length, 2);
+  const grown = amy.unavailable.find((e) => e.start === "09:00");
+  const rest = amy.unavailable.find((e) => e.start === "11:00");
+  assert.strictEqual(grown.end, "14:00");
+  assert.deepStrictEqual(entryDates(grown), TUESDAYS);
+  assert.deepStrictEqual(entryDates(rest), ["2027-04-06", "2027-04-13"]);
+});
+
+test("(needs mergeTimes) a shorter repeat of the same type: one joined repeat, and the old one has the rest", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addOff(amy, tuesdays({ start: "11:00", end: "14:00", repeatUntil: "2027-02-02" }));
+  assert.strictEqual(amy.unavailable.length, 2);
+  assert.deepStrictEqual(entryDates(amy.unavailable.find((e) => e.end === "14:00")), TUESDAYS.slice(0, 4));
+  assert.deepStrictEqual(entryDates(amy.unavailable.find((e) => e.end === "12:00")), TUESDAYS.slice(4));
+});
+
+test("a repeat on another weekday changes nothing", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addOff(amy, tuesdays({ date: "2027-01-13", repeatUntil: "2027-03-31" }));
+  addPref(amy, tuesdays({ date: "2027-01-14", repeatUntil: "2027-04-01" }));
+  assert.deepStrictEqual(amy.unavailable[0], tuesdays());
+  assert.strictEqual(amy.unavailable.length, 2);
+});
+
+// ----- Past and closed dates -----
+
+test("(needs subtractTime) past and closed weeks keep the old time; the rest is trimmed as a repeat", () => {
+  const amy = person({ unavailable: [longRepeat()] }); // Tuesdays, Dec 29 to Feb 2
+  const skipped = addPref(amy, tuesdays({ start: "11:00", end: "14:00", repeatUntil: "2027-02-02" }), closeLate, AFTER_DUE);
+  assert.deepStrictEqual(skipped, [TUE, JAN19]);
+  assert.strictEqual(amy.unavailable.length, 2);
+  const [old, trimmed] = amy.unavailable;
+  assert.strictEqual(old.end, "12:00");
+  assert.deepStrictEqual(entryDates(old), ["2026-12-29", "2027-01-05", TUE, JAN19]);
+  assert.strictEqual(trimmed.end, "11:00");
+  assert.deepStrictEqual(entryDates(trimmed), ["2027-01-26", "2027-02-02"]);
+  assert.deepStrictEqual(entryDates(amy.preferred[0]), ["2027-01-26", "2027-02-02"]);
+});
+
+test("(needs mergeTimes) merging leaves past and closed weeks alone too", () => {
+  const amy = person({ unavailable: [longRepeat()] });
+  addOff(amy, tuesdays({ start: "11:00", end: "14:00", repeatUntil: "2027-02-02" }), closeLate, AFTER_DUE);
+  for (const date of ["2026-12-29", "2027-01-05", TUE, JAN19]) {
+    assert.deepStrictEqual(timesOn(amy.unavailable, date), ["09:00-12:00"], date);
+  }
+  assert.deepStrictEqual(timesOn(amy.unavailable, "2027-01-26"), ["09:00-14:00"]);
+  assert.strictEqual(amy.unavailable.length, 2);
+});
+
+test("(needs subtractTime) a repeat that has started keeps its history", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  addPref(amy, tuesdays({ date: "2027-02-16", start: "11:00", end: "14:00" }), allowLate, "2027-02-10");
+  const [old, trimmed] = amy.unavailable;
+  assert.strictEqual(old.end, "12:00");
+  assert.strictEqual(old.repeatUntil, "2027-02-09");
+  assert.strictEqual(trimmed.date, "2027-02-16");
+  assert.strictEqual(trimmed.end, "11:00");
+});
+
+test("a closed day can't be trimmed", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00")] });
+  assert.throws(() => addPref(amy, day(TUE, "11:00", "14:00"), closeLate, AFTER_DUE), /closed/);
+  assert.deepStrictEqual(amy.unavailable, [day(TUE, "13:00", "17:00")]);
+});
+
+// ----- Safety -----
+
+test("adding works for someone with no lists, and entries with missing fields", () => {
+  const zed = { name: "Zed", roles: [] };
+  addPref(zed, allDay(TUE));
+  addOff(zed, allDay("2027-01-13"));
+  assert.deepStrictEqual(zed.preferred, [day(TUE, null, null)]);
+  assert.deepStrictEqual(zed.unavailable, [day("2027-01-13", null, null)]);
+});
+
+test("(needs both) adding never changes the old entry objects or lists", () => {
+  const off = [tuesdays()];
+  const pref = [day(JAN19, "13:00", "17:00")];
+  const amy = person({ unavailable: off, preferred: pref });
+  addPref(amy, day(JAN19, "11:00", "14:00"));
+  assert.deepStrictEqual(off, [tuesdays()]);
+  assert.deepStrictEqual(pref, [day(JAN19, "13:00", "17:00")]);
+  assert.deepStrictEqual(timesOn(amy.preferred, JAN19), ["11:00-17:00"]);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

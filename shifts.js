@@ -268,7 +268,7 @@ function isAvailabilityClosed(dateText, period, settings, todayText) {
 }
 
 // ===== Availability rules =====
-// You wrote these four. Claude added weekly repeats, notes, skipped dates and the overlap check.
+// You wrote these four. Claude added weekly repeats, notes, skipped dates, trimming and merging.
 //
 // Each employee has two lists of entries, employee.unavailable and employee.preferred:
 //   { date: "2027-01-12", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] }
@@ -304,21 +304,16 @@ function checkUnavailableEntry(employee, entry, period, settings, todayText) {
   if (open.length === 0) {
     throw new Error("Availability for this period is closed");
   }
-  // The same time can't be both unavailable and preferred. Only the dates we'd save matter.
-  const part = partOfEntry(entry, open);
-  const clash = (employee.preferred || []).find((p) => entriesOverlap(part, p));
-  if (clash) {
-    throw new Error(overlapMessage(part, clash, "preferred"));
-  }
 }
 
-// Checks the entry, then adds it to employee.unavailable. Returns the closed dates it skipped.
+// Checks the entry, then adds it to employee.unavailable. Unavailable times it touches are joined
+// with it, and preferred times it overlaps are trimmed. Returns the closed dates it skipped.
 function addUnavailable(employee, entry, period, settings, todayText) {
   checkUnavailableEntry(employee, entry, period, settings, todayText);
-  if (!employee.unavailable) {
-    employee.unavailable = [];
-  }
-  return addEntry(employee.unavailable, entry, period, settings, todayText);
+  const { closed, open } = splitDates(entry, period, settings, todayText);
+  employee.preferred = cutFromList(employee.preferred || [], entry, open, period, settings, todayText);
+  employee.unavailable = mergeIntoList(employee.unavailable || [], entry, open, period, settings, todayText);
+  return closed;
 }
 
 // Takes the matching entry out of employee.unavailable, from today on. Returns the closed dates
@@ -408,12 +403,6 @@ function isSameEntry(a, b) {
     (a.repeatUntil || null) === (b.repeatUntil || null);
 }
 
-// "2027-01-19 is already marked preferred. Remove that first." Names the first day both cover.
-function overlapMessage(entry, other, otherKind) {
-  const date = entryDates(entry).find((d) => entryCoversDate(other, d)) || entry.date;
-  return `${date} is already marked ${otherKind}. Remove that first.`;
-}
-
 // ===== YOUR TURN: trim and merge two times =====
 // These two decide what happens when a new time meets an old one on the same day.
 // `time`, `cut`, `a` and `b` are all { start, end } with real times like "13:00", never null:
@@ -476,39 +465,133 @@ function joinNotes(a, b) {
 // ===== Saving and removing entries (written by Claude) =====
 // These work on either list, so unavailable and preferred times follow the same rules.
 
-// Does `existing` already say everything `entry` says about this date? True for the same time
-// or a longer one: a whole day covers 9-12, but 9-12 doesn't cover a whole day.
-function alreadyCovers(existing, entry, date) {
-  if (!entryDates(existing).includes(date)) {
-    return false;
+// Cuts a new entry's time out of a list of the OTHER type, on `dates` (its open dates). Returns
+// a new list: the old entries aren't changed, so a preview can be thrown away.
+function cutFromList(list, entry, dates, period, settings, todayText) {
+  const result = [];
+  for (const old of list) {
+    // The old entry's dates that lose time. None if the times don't overlap.
+    const hit = entriesOverlap(old, entry) ? entryDates(old).filter((date) => dates.includes(date)) : [];
+    if (hit.length === 0) {
+      result.push(old);
+      continue; // on to the next old entry
+    }
+    // The dates that stay as they were: other weeks, and past or closed ones.
+    const rest = entryDates(old).filter((date) => !hit.includes(date));
+    if (rest.length > 0) {
+      result.push(partOfEntry(old, rest));
+    }
+    // A repeat has the same time every week, so what's left is the same for every date.
+    const pieces = subtractTime(realTimes(old), realTimes(entry)).map(tidyTimes);
+    const everyDate = hit.length === splitDates(old, period, settings, todayText).open.length;
+    for (const piece of pieces) {
+      if (everyDate) {
+        result.push({ ...partOfEntry(old, hit), ...piece }); // still one repeat, with a new time
+      } else {
+        for (const date of hit) {
+          result.push({ ...partOfEntry(old, [date]), ...piece }); // a one-day entry
+        }
+      }
+    }
   }
-  return existing.start === null ||
-    (entry.start !== null && existing.start <= entry.start && entry.end <= existing.end);
+  return result;
 }
 
-// Adds an entry that was already checked. Dates that are closed, or marked already, are left
-// out. Returns the closed ones, so the page can tell the employee.
-function addEntry(list, entry, period, settings, todayText) {
-  const { closed, open } = splitDates(entry, period, settings, todayText);
-  const same = list.find((e) => isSameEntry(e, entry));
-  if (same) {
-    same.note = entry.note || same.note; // a new note replaces the old one
+// Same time and note? Then they say the same thing about a day.
+function saysTheSame(a, b) {
+  return a.start === b.start && a.end === b.end && (a.note || "") === (b.note || "");
+}
+
+// What one day looks like once the new entry joins the ones it overlaps or touches.
+// Returns { date, start, end, note, joined }, where joined lists the old entries that joined.
+function joinDay(list, entry, date) {
+  const sameDay = list.filter((old) => entryCoversDate(old, date));
+  let time = realTimes(entry);
+  const joined = [];
+  // Joining makes the time longer, so it may now reach an entry it missed before.
+  // Keep going around until nothing more joins.
+  let foundOne = true;
+  while (foundOne) {
+    foundOne = false;
+    for (const old of sameDay) {
+      const longer = joined.includes(old) ? null : mergeTimes(time, realTimes(old));
+      if (longer) {
+        time = longer;
+        joined.push(old);
+        foundOne = true;
+      }
+    }
   }
-  // With a new note, save it even on a day that's already marked, or the note would be lost.
-  const dates = entry.note && !same ? open : open.filter((date) => !list.some((e) => alreadyCovers(e, entry, date)));
-  if (dates.length > 0) {
-    const part = partOfEntry(entry, dates);
-    list.push({
+  let note = "";
+  for (const old of joined) {
+    // Marking exactly the same time with a new note replaces the old note.
+    const isReplaced = entry.note && old.start === entry.start && old.end === entry.end;
+    note = isReplaced ? note : joinNotes(note, old.note);
+  }
+  return { date, ...tidyTimes(time), note: joinNotes(note, entry.note), joined };
+}
+
+// Adds a new entry to a list of the SAME type, on `dates` (its open dates), joining it with the
+// times it overlaps or touches. Returns a new list, like cutFromList.
+function mergeIntoList(list, entry, dates, period, settings, todayText) {
+  const newEntry = { ...entry, ...tidyTimes(realTimes(entry)) };
+  // Leave out days where an old entry already says it all.
+  const days = dates
+    .map((date) => joinDay(list, newEntry, date))
+    .filter((day) => !(day.joined.length === 1 && saysTheSame(day.joined[0], day)));
+
+  // 1. Take those days out of the old entries that joined.
+  const result = [];
+  for (const old of list) {
+    const taken = days.filter((day) => day.joined.includes(old)).map((day) => day.date);
+    const rest = entryDates(old).filter((date) => !taken.includes(date));
+    if (taken.length === 0) {
+      result.push(old);
+    } else if (rest.length > 0) {
+      result.push(partOfEntry(old, rest));
+    }
+  }
+
+  // 2. Put them back with their joined times. `save` stores some days as one entry (a repeat, if
+  //    there are several). `base` is the entry whose dates they are.
+  let left = days;
+  const save = (base, group) => {
+    if (group.length === 0) {
+      return;
+    }
+    const part = partOfEntry(base, group.map((day) => day.date));
+    result.push({
       date: part.date,
-      start: part.start,
-      end: part.end,
-      late: isEntryLate(part, period, settings, todayText),
+      start: group[0].start,
+      end: group[0].end,
+      late: isEntryLate(part, period, settings, todayText) || group.some((day) => day.joined.some((old) => old.late)),
       repeatUntil: part.repeatUntil,
-      note: part.note || "",
+      note: group[0].note,
       skipDates: part.skipDates,
     });
+    left = left.filter((day) => !group.includes(day));
+  };
+  const allTheSame = (group) => group.every((day) => saysTheSame(day, group[0]));
+
+  if (allTheSame(days)) {
+    save(newEntry, days); // the usual case: one entry
+    return result;
   }
-  return closed;
+  // The weeks where the new repeat didn't change stay one repeat.
+  save(newEntry, left.filter((day) => saysTheSame(day, newEntry)));
+  // An old repeat that changed the same way on every date stays a repeat too.
+  for (const old of list) {
+    const group = left.filter((day) => day.joined.includes(old));
+    const openCount = splitDates(old, period, settings, todayText).open.length;
+    if (group.length > 1 && group.length === openCount && allTheSame(group)) {
+      save(old, group);
+    }
+  }
+  // Anything else is a one-day entry.
+  for (const day of left) {
+    save(newEntry, [day]);
+  }
+  return result;
 }
 
 // Removes an entry from today on. Past dates stay as history and closed dates stay too, so a
@@ -600,41 +683,17 @@ function confirmAvailability(employee, period, settings, todayText) {
 // Like the unavailable rules, but for employee.preferred. Preferred is only a hint for the
 // manager: nothing in claimShift, isUnavailableFor or shiftWarnings reads this list.
 
+// The same checks as for an unavailable time.
 function checkPreferredEntry(employee, entry, period, settings, todayText) {
-  if (!entry.date) {
-    throw new Error("Pick a date");
-  }
-  if (entry.date < todayText) {
-    throw new Error("You can't change a past date");
-  }
-  if ((entry.start === null) !== (entry.end === null)) {
-    throw new Error("Pick a start and end time");
-  }
-  if (entry.start !== null && entry.end <= entry.start) {
-    throw new Error("End time must be after start time");
-  }
-  checkRepeat(entry);
-  if (entryLastDate(entry) > lastMarkableDate(todayText)) {
-    throw new Error("You can only mark up to a year ahead");
-  }
-  const { open } = splitDates(entry, period, settings, todayText);
-  if (open.length === 0) {
-    throw new Error("Availability for this period is closed");
-  }
-  // The same time can't be both unavailable and preferred. Only the dates we'd save matter.
-  const part = partOfEntry(entry, open);
-  const clash = (employee.unavailable || []).find((u) => entriesOverlap(part, u));
-  if (clash) {
-    throw new Error(overlapMessage(part, clash, "unavailable"));
-  }
+  checkUnavailableEntry(employee, entry, period, settings, todayText);
 }
 
 function addPreferred(employee, entry, period, settings, todayText) {
   checkPreferredEntry(employee, entry, period, settings, todayText);
-  if (!employee.preferred) {
-    employee.preferred = [];
-  }
-  return addEntry(employee.preferred, entry, period, settings, todayText);
+  const { closed, open } = splitDates(entry, period, settings, todayText);
+  employee.unavailable = cutFromList(employee.unavailable || [], entry, open, period, settings, todayText);
+  employee.preferred = mergeIntoList(employee.preferred || [], entry, open, period, settings, todayText);
+  return closed;
 }
 
 function removePreferred(employee, entry, period, settings, todayText) {
@@ -850,6 +909,6 @@ if (typeof module !== "undefined") {
     entryDates, entryLastDate, checkRepeat, isEntryLate, checkPreferredEntry, addPreferred, removePreferred, sortedPeople,
     partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability,
     entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
-    subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes };
+    subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList };
 }
 
