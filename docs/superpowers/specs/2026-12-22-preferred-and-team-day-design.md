@@ -48,6 +48,8 @@ without switching pages.
 
 ## Rules
 - Preferred follows the same checks as unavailable: past dates, times, Late and Closed.
+- **Replaced:** overlaps are now trimmed or merged after a preview. See
+  `2026-12-22-availability-merge-design.md`. The original rule was:
 - Overlap: a time can't be both. Adding either kind is refused if it overlaps an entry of the other
   kind, on any date both cover. A whole day overlaps everything that day; times that only touch
   don't overlap. The message names the day and says to remove the other entry first.

@@ -109,9 +109,24 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   first day and `skipDates` lists the weeks it leaves out.
   `start` and `end` are both `null` for a whole day. Preferred times are stored the same way in a
   separate list, `employee.preferred`, and follow the same due date, Late and Closed rules.
-- The same time can't be both unavailable and preferred. Adding one that overlaps the other is
-  refused, and the message names the day. Marking a time that's
-  already covered, e.g. by a repeat, adds nothing, unless it has a new note.
+- **The newest entry wins.** The same time can't be both unavailable and preferred, so saving an
+  entry adjusts the older ones on the same days:
+  - **Other type:** the new time is cut out, which trims or splits the older entry. E.g. unavailable
+    1–5 PM, plus preferred 11 AM–2 PM, gives preferred 11–2 and unavailable 2–5. Times that only
+    touch aren't cut. A whole day replaces everything of the other type that day.
+  - **Same type:** overlapping or touching times become one entry. E.g. unavailable 1–5, plus
+    unavailable 3–6, gives unavailable 1–6. Marking a time that's already covered adds nothing.
+  - **Cutting a whole day** leaves the time before and after, stored as `00:00`–`13:00` and
+    `17:00`–`23:59` and shown as "before 1:00 PM" and "after 5:00 PM".
+  - **Repeats:** if only some dates are affected, the repeat skips those dates and what's left on each
+    becomes a one-day entry. If every date that can still change is affected, the repeat itself gets
+    the new time. Past and closed dates keep the old time.
+  - **Notes:** joined entries keep both notes ("Class; Dentist"). Marking exactly the same time again
+    replaces its note. Trimmed entries keep their note.
+  - **Late:** a trimmed entry keeps its label. A joined entry is Late if any part of it is.
+- **Preview:** adding or editing first shows every change, e.g. "Your Unavailable 1:00–5:00 PM on Tue,
+  Jan 12 becomes 2:00–5:00 PM.", and any dates skipped because they're closed. Nothing changes until
+  the employee confirms. Remove has no preview.
 - **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
   (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
   that many days. Employees and the manager see the due date in a banner.
@@ -125,14 +140,17 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - Marking a date unavailable does not remove a shift already assigned. The employee must drop it
   using the normal rules, and My Availability tells them so (on the selected days and in their
   list of unavailable times).
-- Rules in `shifts.js` (written by the user): `checkUnavailableEntry`, `addUnavailable`,
+- Rules in `shifts.js` written by the user: `checkUnavailableEntry`, `addUnavailable`,
   `removeUnavailable`, `isUnavailableFor`, `entryCoversDate`, `entriesOverlap`, `preferenceFor`
-  (`off`, `preferred` or `none`), `splitDates` (past, closed and open dates), `confirmationStatus`
-  (`confirmed`, `late` or `missing`). Written by Claude: the weekly repeat, overlap and note changes to
-  the first four, `entryDates`, `partOfEntry`, `checkRepeat`, `lastMarkableDate`, `isEntryLate`,
-  `saveAvailability`, `replaceAvailability`, `confirmAvailability`, `checkPreferredEntry`, `addPreferred`,
-  `removePreferred`, `availabilityDueDate`, `periodEndDate`, `isInPeriod`, `isPastDue`,
-  `isLateChange`, `isAvailabilityClosed`.
+  (`off`, `preferred` or `none`), `splitDates` (past, closed and open dates), and, still to write,
+  `subtractTime` (trim or split) and `mergeTimes` (join).
+- Written by Claude: the weekly repeat, note, trim and merge changes to the first four,
+  `confirmationStatus` (`confirmed`, `late` or `missing`), `cutFromList`, `mergeIntoList`,
+  `planAvailability` (works out a change on a copy), `applyPlan` (saves it), `availabilityChanges`
+  (what the preview lists), `entryDates`, `partOfEntry`, `checkRepeat`, `lastMarkableDate`,
+  `isEntryLate`, `confirmAvailability`, `checkPreferredEntry`, `addPreferred`, `removePreferred`,
+  `availabilityDueDate`, `periodEndDate`, `isInPeriod`, `isPastDue`, `isLateChange`,
+  `isAvailabilityClosed`.
 
 ## Screens
 Everyone:
@@ -172,6 +190,8 @@ Everyone:
    - **Form**: an **Unavailable / Preferred** toggle; tapped days or From/To dates (using one clears
      the other); All day or Part of the day; Repeat weekly until a date; a note; then
      **Mark unavailable** or **Mark preferred**. Errors appear inside the form.
+   - **Preview**: a panel listing every change, with **Go back** (keeps the form filled in) and
+     **Confirm changes**. If nothing would change, it says so and has no Confirm button.
 
 Manager only:
 4. **Schedule Builder**: calendar of the period, unfilled spots highlighted, and a list of
