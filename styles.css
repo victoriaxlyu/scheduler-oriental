@@ -716,11 +716,6 @@ main {
 }
 
 /* ===== Staff panel ===== */
-#staff-btn {
-  width: 100%;
-  margin-top: 8px;
-}
-
 .staff-list {
   list-style: none;
   margin: 0;
@@ -775,13 +770,6 @@ main {
 .copy-row input {
   flex: 1;
   min-width: 0;
-}
-
-@media (min-width: 768px) {
-  #staff-btn {
-    width: auto;
-    margin-top: 0;
-  }
 }
 
 #staff-invite-view .field-note {
@@ -1302,4 +1290,12 @@ main {
 
 .controls .month-nav {
   margin-bottom: 0;
+}
+
+/* Phone: four tabs have to fit across the bottom. */
+@media (max-width: 767px) {
+  .tab {
+    padding: 0 4px;
+    font-size: 0.85rem;
+  }
 }

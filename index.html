@@ -24,9 +24,10 @@
     <button type="button" class="tab" data-tab="available">
       Available Shifts <span id="available-count" class="count"></span>
     </button>
-    <!-- Only one of these two shows: app.js hides the other depending on "Viewing as". -->
+    <!-- app.js shows My Availability to employees, and the last two to the manager. -->
     <button type="button" class="tab" data-tab="my-availability">My Availability</button>
     <button type="button" class="tab" data-tab="team-availability">Team Availability</button>
+    <button type="button" class="tab" data-tab="manage">Manage</button>
   </nav>
 
   <main>
@@ -47,7 +48,6 @@
 
         <!-- Manager only: app.js shows it when "Viewing as" is Manager. -->
         <button type="button" id="add-shift-btn" class="btn-primary" hidden>+ Add shift</button>
-        <button type="button" id="staff-btn" hidden>Staff</button>
       </div>
 
       <!-- app.js fills this in with the list, week or month view. -->
@@ -163,21 +163,6 @@
       <h2 class="tab-title">Team Availability</h2>
       <p id="team-avail-banner" class="avail-banner"></p>
 
-      <!-- Settings for now; a full Settings tab comes later. -->
-      <form id="avail-settings-form" class="avail-box" novalidate>
-        <h3>Availability settings</h3>
-        <div class="field">
-          <label for="avail-due-days" class="field-label">Due how many days before the period starts?</label>
-          <input type="number" id="avail-due-days" min="0" step="1" inputmode="numeric">
-        </div>
-        <label class="checkbox-row">
-          <input type="checkbox" id="avail-allow-late">
-          Allow changes after the due date (marked Late)
-        </label>
-        <p id="avail-settings-note" class="field-note"></p>
-        <p id="avail-settings-error" class="form-error" role="alert" hidden></p>
-      </form>
-
       <details class="avail-box avail-filters" id="team-filters" open>
         <summary>Show whose availability <span id="team-filter-count" class="filter-count"></span></summary>
         <fieldset class="filter-group">
@@ -208,6 +193,36 @@
       <div id="team-avail-view"></div>
       <!-- Month view: tapping a day lists who is off that day here. -->
       <div id="team-day-detail" class="avail-box" hidden></div>
+    </section>
+
+    <!-- ===== Manage (manager): Staff, Requests and Settings in one tab ===== -->
+    <section id="manage-tab" hidden>
+      <h2 class="tab-title">Manage</h2>
+
+      <div class="avail-box">
+        <h3>Staff</h3>
+        <p id="manage-staff-count" class="tab-help"></p>
+        <button type="button" id="staff-btn">Open staff list</button>
+      </div>
+
+      <h3 class="avail-heading">Requests</h3>
+      <p class="tab-help">Claims waiting for your approval.</p>
+      <div id="requests-list"></div>
+
+      <h3 class="avail-heading">Settings</h3>
+      <form id="avail-settings-form" class="avail-box" novalidate>
+        <h3>Availability settings</h3>
+        <div class="field">
+          <label for="avail-due-days" class="field-label">Due how many days before the period starts?</label>
+          <input type="number" id="avail-due-days" min="0" step="1" inputmode="numeric">
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="avail-allow-late">
+          Allow changes after the due date (marked Late)
+        </label>
+        <p id="avail-settings-note" class="field-note"></p>
+        <p id="avail-settings-error" class="form-error" role="alert" hidden></p>
+      </form>
     </section>
   </main>
 

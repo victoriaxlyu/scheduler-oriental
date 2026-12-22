@@ -15,7 +15,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
 let currentUser = employees[0].name;
-let currentTab = "schedule"; // "schedule", "available", "my-availability" or "team-availability"
+let currentTab = "schedule"; // "schedule", "available", "my-availability", "team-availability" or "manage"
 
 // matchMedia checks a CSS media query from JavaScript.
 // .matches is true on screens at least 768px wide (laptops).
@@ -561,12 +561,16 @@ function render() {
     currentTab = "team-availability";
   } else if (!isManager() && currentTab === "team-availability") {
     currentTab = "my-availability";
+  } else if (!isManager() && currentTab === "manage") {
+    currentTab = "schedule"; // employees have no Manage tab
   }
   for (const tab of document.querySelectorAll(".tab")) {
     tab.setAttribute("aria-selected", tab.dataset.tab === currentTab);
   }
   document.querySelector('[data-tab="my-availability"]').hidden = isManager();
   document.querySelector('[data-tab="team-availability"]').hidden = !isManager();
+  document.querySelector('[data-tab="manage"]').hidden = !isManager();
+  document.getElementById("manage-tab").hidden = currentTab !== "manage";
   document.getElementById("schedule-tab").hidden = currentTab !== "schedule";
   document.getElementById("available-tab").hidden = currentTab !== "available";
   document.getElementById("my-availability-tab").hidden = currentTab !== "my-availability";
@@ -578,7 +582,6 @@ function render() {
   }
   document.getElementById("date-nav").hidden = currentView === "list";
   document.getElementById("add-shift-btn").hidden = !isManager();
-  document.getElementById("staff-btn").hidden = !isManager();
 
   if (currentView === "list") {
     renderList();
@@ -591,6 +594,7 @@ function render() {
   renderAvailable();
   if (isManager()) {
     renderTeamAvailability();
+    renderManage();
   } else {
     renderMyAvailability();
   }
@@ -1082,20 +1086,6 @@ function teamEntryItem(person, entry) {
 function renderTeamAvailability() {
   showBanner("team-avail-banner");
 
-  // Settings box. Leave the number alone while an error is showing, so the typo stays visible.
-  const daysInput = document.getElementById("avail-due-days");
-  if (document.getElementById("avail-settings-error").hidden) {
-    daysInput.value = availabilitySettings.dueDaysBefore;
-  }
-  document.getElementById("avail-allow-late").checked = availabilitySettings.allowLateChanges;
-  const due = availabilityDueDate(upcomingPeriod, availabilitySettings);
-  const dayCount = Math.round((parseDate(due) - parseDate(todayText())) / 86400000); // ms in a day
-  let when = "today";
-  if (dayCount > 0) when = `in ${dayCount} ${dayCount === 1 ? "day" : "days"}`;
-  if (dayCount < 0) when = `${-dayCount} ${dayCount === -1 ? "day" : "days"} ago`;
-  document.getElementById("avail-settings-note").textContent =
-    `Due ${dayText(due)} (${when}) for the period starting ${dayText(upcomingPeriod.start)}.`;
-
   renderTeamFilters();
 
   for (const button of document.querySelectorAll("[data-team-view]")) {
@@ -1115,6 +1105,38 @@ function renderTeamAvailability() {
     renderTeamMonth(view);
   }
   renderTeamDayDetail();
+}
+
+// ----- Manage (manager): Staff, Requests and Settings -----
+
+function renderManage() {
+  const staff = availabilityStaff();
+  const invited = staff.filter((e) => e.status === "invited").length;
+  document.getElementById("manage-staff-count").textContent =
+    `${staff.length} ${staff.length === 1 ? "employee" : "employees"}${invited > 0 ? `, ${invited} with an invite pending` : ""}`;
+
+  // Each pending card has your Approve button (see shiftCard).
+  const requests = document.getElementById("requests-list");
+  const pending = shifts.filter((s) => s.status === "pending");
+  if (pending.length === 0) {
+    requests.innerHTML = `<p class="empty">No requests waiting.</p>`;
+  } else {
+    renderDayGroups(requests, pending, false);
+  }
+
+  // Settings box. Leave the number alone while an error is showing, so the typo stays visible.
+  const daysInput = document.getElementById("avail-due-days");
+  if (document.getElementById("avail-settings-error").hidden) {
+    daysInput.value = availabilitySettings.dueDaysBefore;
+  }
+  document.getElementById("avail-allow-late").checked = availabilitySettings.allowLateChanges;
+  const due = availabilityDueDate(upcomingPeriod, availabilitySettings);
+  const dayCount = Math.round((parseDate(due) - parseDate(todayText())) / 86400000); // ms in a day
+  let when = "today";
+  if (dayCount > 0) when = `in ${dayCount} ${dayCount === 1 ? "day" : "days"}`;
+  if (dayCount < 0) when = `${-dayCount} ${dayCount === -1 ? "day" : "days"} ago`;
+  document.getElementById("avail-settings-note").textContent =
+    `Due ${dayText(due)} (${when}) for the period starting ${dayText(upcomingPeriod.start)}.`;
 }
 
 // Role boxes tick or untick everyone with that role. People boxes decide who shows.
