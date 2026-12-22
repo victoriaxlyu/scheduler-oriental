@@ -222,7 +222,7 @@ function shiftWarnings(details, shiftList, employees, ignoreShiftId) {
 // "Ben is unavailable 09:00–12:00 on 2027-01-13" for a time window.
 // (The page turns the dates and times into "Wed, Jan 13" and "9:00 AM".)
 function unavailableWarning(person, date) {
-  const entries = (person.unavailable || []).filter((u) => u.date === date);
+  const entries = (person.unavailable || []).filter((u) => entryCoversDate(u, date));
   if (entries.some((u) => u.start === null)) {
     return `${person.name} is unavailable on ${date}`;
   }
@@ -267,13 +267,15 @@ function isAvailabilityClosed(dateText, period, settings, todayText) {
   return isLateChange(dateText, period, settings, todayText) && !settings.allowLateChanges;
 }
 
-// ===== YOUR TURN: availability rules =====
-// shifts.test.js has tests for these (search "Availability"). Run `node shifts.test.js`.
+// ===== Availability rules =====
+// You wrote these four. Claude added the weekly repeats, notes and the overlap check.
 //
-// Each employee has employee.unavailable, a list of entries:
-//   { date: "2027-01-12", start: null, end: null, late: false }      ← the whole day
-//   { date: "2027-01-13", start: "09:00", end: "12:00", late: true } ← just that window
-// The page sends entry as { date, start, end }. start and end are both null for a whole day.
+// Each employee has two lists of entries, employee.unavailable and employee.preferred:
+//   { date: "2027-01-12", start: null, end: null, late: false, repeatUntil: null, note: "" }
+//       ← the whole day
+//   { date: "2027-01-12", start: "09:00", end: "12:00", late: true, repeatUntil: "2027-03-30", note: "Class" }
+//       ← 9:00 to 12:00 every Tuesday (Jan 12 is one) until Mar 30, stored as one entry
+// The page sends the same thing without late. repeatUntil and note can be missing.
 
 // Throws an Error if the entry can't be added. Returns nothing if it's fine.
 // The page calls this for every selected day first, so a problem with one day saves none.
@@ -290,8 +292,14 @@ function checkUnavailableEntry(employee, entry, period, settings, todayText) {
   if (entry.start !== null && entry.end <= entry.start) {
     throw new Error("End time must be after start time");
   }
-  if (isAvailabilityClosed(entry.date, period, settings, todayText)) {
+  checkRepeat(entry);
+  if (isEntryClosed(entry, period, settings, todayText)) {
     throw new Error("Availability for this period is closed");
+  }
+  // The same time can't be both unavailable and preferred.
+  const clash = (employee.preferred || []).find((p) => entriesOverlap(entry, p));
+  if (clash) {
+    throw new Error(overlapMessage(entry, clash, "preferred"));
   }
 }
 
@@ -301,22 +309,26 @@ function addUnavailable(employee, entry, period, settings, todayText) {
   if (!employee.unavailable) {
     employee.unavailable = [];
   }
+  if (employee.unavailable.some((u) => isSameEntry(u, entry))) {
+    return; // already marked, so don't add it twice
+  }
   employee.unavailable.push({
     date: entry.date,
     start: entry.start,
     end: entry.end,
-    late: isLateChange(entry.date, period, settings, todayText),
+    late: isEntryLate(entry, period, settings, todayText),
+    repeatUntil: entry.repeatUntil || null,
+    note: entry.note || "",
   });
 }
 
 // Takes the matching entry out of employee.unavailable.
 function removeUnavailable(employee, entry, period, settings, todayText) {
-  if (isAvailabilityClosed(entry.date, period, settings, todayText)){
+  if (isEntryClosed(entry, period, settings, todayText)) {
     throw new Error("Availability for this period is closed");
   }
   const list = employee.unavailable || [];
-  const index = list.findIndex(
-    (u) => u.date === entry.date && u.start === entry.start && u.end === entry.end);
+  const index = list.findIndex((u) => isSameEntry(u, entry));
   if (index === -1) {
     throw new Error("That time isn't marked");
   }
@@ -326,10 +338,192 @@ function removeUnavailable(employee, entry, period, settings, todayText) {
 // true if the employee marked any time that clashes with the shift, otherwise false.
 // shift only needs date, start and end.
 function isUnavailableFor(employee, shift) {
-  return (employee.unavailable || []).some((u) => u.date === shift.date &&
+  return (employee.unavailable || []).some((u) => entryCoversDate(u, shift.date) &&
           (u.start === null || (u.start < shift.end && shift.start < u.end)));
 }
 
+// ===== Weekly repeats (written by Claude) =====
+
+// Every date an entry falls on: one date, or one per week for a repeat.
+function entryDates(entry) {
+  const dates = [entry.date];
+  if (!entry.repeatUntil) {
+    return dates;
+  }
+  let date = dateFromText(entry.date);
+  while (true) {
+    date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 7); // a week later
+    const text = textFromDate(date);
+    if (text > entry.repeatUntil) {
+      return dates;
+    }
+    dates.push(text);
+  }
+}
+
+// The last day an entry could matter. After it, the entry drops off "My times".
+function entryLastDate(entry) {
+  return entry.repeatUntil || entry.date;
+}
+
+// Throws an Error if the repeat's end date doesn't make sense. Fine if it doesn't repeat.
+function checkRepeat(entry) {
+  if (!entry.repeatUntil) {
+    return;
+  }
+  if (entry.repeatUntil <= entry.date) {
+    throw new Error("The repeat must end after its first day");
+  }
+  // "2027-01-12" → "2028-01-12": the same day next year.
+  const yearLater = `${Number(entry.date.slice(0, 4)) + 1}${entry.date.slice(4)}`;
+  if (entry.repeatUntil > yearLater) {
+    throw new Error("A repeat can last at most a year");
+  }
+}
+
+// A repeat is late if ANY of its dates would be late. Closed works the same way.
+function isEntryLate(entry, period, settings, todayText) {
+  return entryDates(entry).some((date) => isLateChange(date, period, settings, todayText));
+}
+
+function isEntryClosed(entry, period, settings, todayText) {
+  return entryDates(entry).some((date) => isAvailabilityClosed(date, period, settings, todayText));
+}
+
+// Same day, times and repeat? (The note doesn't matter.)
+// `|| null` makes a missing repeatUntil count the same as null.
+function isSameEntry(a, b) {
+  return a.date === b.date && a.start === b.start && a.end === b.end &&
+    (a.repeatUntil || null) === (b.repeatUntil || null);
+}
+
+// "2027-01-19 is already marked preferred. Remove that first." Names the first day both cover.
+function overlapMessage(entry, other, otherKind) {
+  const date = entryDates(entry).find((d) => entryCoversDate(other, d)) || entry.date;
+  return `${date} is already marked ${otherKind}. Remove that first.`;
+}
+
+// ===== Preferred times (written by Claude) =====
+// Like the unavailable rules, but for employee.preferred. Preferred is only a hint for the
+// manager: nothing in claimShift, isUnavailableFor or shiftWarnings reads this list.
+
+function checkPreferredEntry(employee, entry, period, settings, todayText) {
+  if (!entry.date) {
+    throw new Error("Pick a date");
+  }
+  if (entry.date < todayText) {
+    throw new Error("You can't change a past date");
+  }
+  if ((entry.start === null) !== (entry.end === null)) {
+    throw new Error("Pick a start and end time");
+  }
+  if (entry.start !== null && entry.end <= entry.start) {
+    throw new Error("End time must be after start time");
+  }
+  checkRepeat(entry);
+  if (isEntryClosed(entry, period, settings, todayText)) {
+    throw new Error("Availability for this period is closed");
+  }
+  const clash = (employee.unavailable || []).find((u) => entriesOverlap(entry, u));
+  if (clash) {
+    throw new Error(overlapMessage(entry, clash, "unavailable"));
+  }
+}
+
+function addPreferred(employee, entry, period, settings, todayText) {
+  checkPreferredEntry(employee, entry, period, settings, todayText);
+  if (!employee.preferred) {
+    employee.preferred = [];
+  }
+  if (employee.preferred.some((p) => isSameEntry(p, entry))) {
+    return; // already marked, so don't add it twice
+  }
+  employee.preferred.push({
+    date: entry.date,
+    start: entry.start,
+    end: entry.end,
+    late: isEntryLate(entry, period, settings, todayText),
+    repeatUntil: entry.repeatUntil || null,
+    note: entry.note || "",
+  });
+}
+
+function removePreferred(employee, entry, period, settings, todayText) {
+  if (isEntryClosed(entry, period, settings, todayText)) {
+    throw new Error("Availability for this period is closed");
+  }
+  const list = employee.preferred || [];
+  const index = list.findIndex((p) => isSameEntry(p, entry));
+  if (index === -1) {
+    throw new Error("That time isn't marked");
+  }
+  list.splice(index, 1);
+}
+
+// Puts people in the order the shift form lists them: preferred, no preference, then off.
+// Returns [{ person, preference, offDays, preferredDays }]. For several dates, someone off on
+// any of them counts as off. start and end can be "" while the form is half filled in.
+function sortedPeople(people, dates, start, end) {
+  const wholeDay = !start || !end;
+  const rows = people.map((person) => {
+    const answers = dates.map((date) =>
+      preferenceFor(person, { date, start: wholeDay ? null : start, end: wholeDay ? null : end }));
+    const offDays = answers.filter((answer) => answer === "off").length;
+    const preferredDays = answers.filter((answer) => answer === "preferred").length;
+    let preference = "none";
+    if (offDays > 0) {
+      preference = "off";
+    } else if (preferredDays > 0) {
+      preference = "preferred";
+    }
+    return { person, preference, offDays, preferredDays };
+  });
+  const order = ["preferred", "none", "off"];
+  return rows.sort((a, b) =>
+    order.indexOf(a.preference) - order.indexOf(b.preference) || a.person.name.localeCompare(b.person.name));
+}
+
+// ===== YOUR TURN: three rules the availability pages are built on =====
+// Write them in this order: each one uses the one before it.
+// The tests are at the bottom of shifts.test.js. Run `node shifts.test.js`.
+// Until you write them the page still works, but repeats only show on their first day,
+// clashes aren't caught, and nobody sorts as preferred or off.
+
+// 1. Does this entry fall on this date? Returns true or false.
+//    entryCoversDate(everyTuesdayUntilMar30, "2027-01-19") → true
+// TODO: right now this only handles one-day entries. Make it handle weekly repeats too.
+// Hints:
+// - No entry.repeatUntil (null or missing)? Then the line below is already the answer.
+// - A repeat covers dateText when all three are true: it's on or after entry.date, it's on or
+//   before entry.repeatUntil, and it's the same weekday. Date texts compare with <= and >=.
+// - dateFromText(text).getDay() gives the weekday as a number. Compare the two dates' numbers.
+function entryCoversDate(entry, dateText) {
+  return entry.date === dateText;
+}
+
+// 2. Do two entries clash: at least one day in common, with times that overlap? true or false.
+//    a or b can also be a shift, or { date, start: null, end: null } for a whole day.
+// TODO: replace the placeholder.
+// Hints:
+// - Days: entryDates(a) lists a's dates. .some() with entryCoversDate tells you if b covers one.
+// - Times: if either one has start === null it's a whole day, so the times always overlap.
+// - Otherwise it's the check you wrote in isUnavailableFor: each starts before the other ends.
+function entriesOverlap(a, b) {
+  return false;
+}
+
+// 3. How does this person feel about working then? Returns "off", "preferred" or "none".
+//    `when` is { date, start, end }: a shift, or null times to ask about the whole day.
+// TODO: replace the placeholder.
+// Hints:
+// - Go through employee.unavailable with .some() and entriesOverlap. Any match means "off".
+// - Then do the same with employee.preferred. Off comes first, so it wins.
+// - Either list can be missing: (employee.preferred || []) gives an empty list instead.
+function preferenceFor(employee, when) {
+  return "none";
+}
+
+// ===== Grouped shifts (written by Claude) =====
 // A shift needing 3 people is 3 shift objects with the same date, times and role.
 // The page shows them as one card, so we group them here.
 
@@ -425,6 +619,8 @@ function removeShift(shiftList, shiftId) {
 if (typeof module !== "undefined") {
   module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
     periodEndDate, availabilityDueDate, isInPeriod, isPastDue, isLateChange, isAvailabilityClosed,
-    checkUnavailableEntry, addUnavailable, removeUnavailable, isUnavailableFor };
+    checkUnavailableEntry, addUnavailable, removeUnavailable, isUnavailableFor,
+    entryDates, entryLastDate, checkRepeat, isEntryLate, isEntryClosed, checkPreferredEntry, addPreferred, removePreferred, sortedPeople,
+    entryCoversDate, entriesOverlap, preferenceFor };
 }
 

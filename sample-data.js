@@ -10,13 +10,16 @@ const roles = ["kitchen", "cashier"];
 // unavailable: times they can't work, from the My Availability tab. Each entry is one day:
 //   start and end are null for the whole day, or times like "09:00" for part of it.
 //   late is true if it was added after the availability due date (the manager sees a Late label).
+//   repeatUntil is null, or the last date of a weekly repeat (Ben has class every Tuesday).
+//   note is a short text only that employee and the manager see.
+// preferred: times they'd like to work, in the same shape. Only a hint for the manager.
 const employees = [
-  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-06", start: null, end: null, late: false }] },
-  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-13", start: "09:00", end: "12:00", late: true }] },
-  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-31", start: null, end: null, late: false }] },
-  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-24", start: null, end: null, late: false }] },
-  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-15", start: null, end: null, late: false }] },
-  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailable: [] },
+  { name: "Amy", email: "amy@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-06", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [{ date: "2027-01-12", start: null, end: null, late: false, repeatUntil: null, note: "" }] },
+  { name: "Ben", email: "ben@example.com", roles: ["kitchen", "cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-13", start: "09:00", end: "12:00", late: true, repeatUntil: null, note: "" }, { date: "2027-01-12", start: "09:00", end: "12:00", late: false, repeatUntil: "2027-03-30", note: "Class" }], preferred: [] },
+  { name: "Carla", email: "carla@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-31", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [] },
+  { name: "Dev", email: "dev@example.com", roles: ["kitchen"], status: "active", inviteToken: null, unavailable: [{ date: "2026-12-24", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [] },
+  { name: "Eli", email: "eli@example.com", roles: ["cashier"], status: "active", inviteToken: null, unavailable: [{ date: "2027-01-15", start: null, end: null, late: false, repeatUntil: null, note: "" }], preferred: [] },
+  { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailable: [], preferred: [] },
 ];
 
 // The next schedule period, until phase 4's Schedule Builder makes real ones.
@@ -82,4 +85,9 @@ const shifts = [
   { id: 40, date: "2027-01-09", start: "09:00", end: "14:00", role: "kitchen", assignedTo: "Ben", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
   { id: 41, date: "2027-01-09", start: "09:00", end: "14:00", role: "cashier", assignedTo: "Carla", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
   { id: 42, date: "2027-01-10", start: "09:00", end: "14:00", role: "kitchen", assignedTo: "Amy", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
+
+  // Upcoming period: one kitchen shift for 3 people, with one spot still open
+  { id: 43, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Amy", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
+  { id: 44, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Dev", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
+  { id: 45, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: null, status: "open", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
 ];
