@@ -1,5 +1,5 @@
 // Tests for the text helpers. Run in the terminal with:  node labels.test.js
-const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel } = require("./labels.js");
+const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText } = require("./labels.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as shifts.test.js.
@@ -67,6 +67,68 @@ test("personLabel for several days counts them", () => {
   assert.strictEqual(personLabel(row("Ben", "off", 2, 0), none, 5), "Ben (off 2 of 5 days)");
   assert.strictEqual(personLabel(row("Amy", "preferred", 0, 3), none, 5), "Amy (preferred 3 of 5 days)");
   assert.strictEqual(personLabel(row("Eli", "none", 0, 0), none, 5), "Eli");
+});
+
+// ----- Times that run to the start or end of the day -----
+
+test("a time from midnight says before, and one to 23:59 says after", () => {
+  assert.strictEqual(entryTimeText({ start: "00:00", end: "13:00" }), "before 1:00 PM");
+  assert.strictEqual(entryTimeText({ start: "17:00", end: "23:59" }), "after 5:00 PM");
+  assert.strictEqual(shortTimeRange("00:00", "13:00"), "before 1 PM");
+  assert.strictEqual(shortTimeRange("00:00", "09:30"), "before 9:30 AM");
+  assert.strictEqual(shortTimeRange("17:00", "23:59"), "after 5 PM");
+});
+
+// ----- changeText: the lines in the preview -----
+
+// Stands in for the page's dayText: "2027-01-12" → "Jan 12".
+const jan = (date) => `Jan ${Number(date.slice(8))}`;
+const time = (start, end, more) => ({ start, end, note: "", late: false, ...more });
+function change(kind, from, to, dates = ["2027-01-12"]) {
+  return { kind, dates, from, to };
+}
+
+test("changeText: a time becomes another, or splits", () => {
+  assert.strictEqual(changeText(change("unavailable", [time("13:00", "17:00")], [time("14:00", "17:00")]), jan),
+    "Your Unavailable 1:00–5:00 PM on Jan 12 becomes 2:00–5:00 PM.");
+  assert.strictEqual(changeText(change("preferred", [time(null, null)], [time("00:00", "13:00"), time("17:00", "23:59")]), jan),
+    "Your Preferred all day on Jan 12 becomes before 1:00 PM and after 5:00 PM.");
+});
+
+test("changeText: several times become one", () => {
+  assert.strictEqual(changeText(change("unavailable", [time("13:00", "15:00"), time("17:00", "19:00")], [time("13:00", "19:00")]), jan),
+    "Your Unavailable 1:00–3:00 PM and 5:00–7:00 PM on Jan 12 become 1:00–7:00 PM.");
+});
+
+test("changeText: added and removed", () => {
+  assert.strictEqual(changeText(change("preferred", [], [time("11:00", "14:00")]), jan), "Preferred 11:00 AM–2:00 PM is added on Jan 12.");
+  assert.strictEqual(changeText(change("preferred", [time(null, null)], []), jan), "Your Preferred all day on Jan 12 is removed.");
+});
+
+test("changeText: notes", () => {
+  const noted = (note) => time("13:00", "17:00", { note });
+  assert.strictEqual(changeText(change("unavailable", [noted("Class")], [noted("Dentist")]), jan),
+    'The note on your Unavailable 1:00–5:00 PM on Jan 12 becomes "Dentist".');
+  assert.strictEqual(changeText(change("unavailable", [noted("Class")], [noted("")]), jan),
+    "The note on your Unavailable 1:00–5:00 PM on Jan 12 is removed.");
+  assert.strictEqual(changeText(change("unavailable", [noted("Class")], [time("13:00", "18:00", { note: "Class; Dentist" })]), jan),
+    'Your Unavailable 1:00–5:00 PM on Jan 12 becomes 1:00–6:00 PM. Note: "Class; Dentist".');
+  // Trimming keeps the note, so there's nothing to say about it.
+  assert.strictEqual(changeText(change("unavailable", [noted("Class")], [time("14:00", "17:00", { note: "Class" })]), jan),
+    "Your Unavailable 1:00–5:00 PM on Jan 12 becomes 2:00–5:00 PM.");
+});
+
+test("changeText: late", () => {
+  const late = time("13:00", "17:00", { late: true });
+  assert.strictEqual(changeText(change("unavailable", [], [late]), jan), "Unavailable 1:00–5:00 PM is added on Jan 12. Marked late.");
+  assert.strictEqual(changeText(change("unavailable", [late], [time("14:00", "17:00", { late: true })]), jan),
+    "Your Unavailable 1:00–5:00 PM on Jan 12 becomes 2:00–5:00 PM."); // it was late already
+});
+
+test("changeText: lists up to 5 days, then counts them", () => {
+  const days = (count) => Array.from({ length: count }, (_, i) => `2027-01-${10 + i}`);
+  assert.strictEqual(changeText(change("preferred", [], [time(null, null)], days(3)), jan), "Preferred all day is added on Jan 10; Jan 11; Jan 12.");
+  assert.strictEqual(changeText(change("preferred", [], [time(null, null)], days(6)), jan), "Preferred all day is added on 6 days from Jan 10 to Jan 15.");
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

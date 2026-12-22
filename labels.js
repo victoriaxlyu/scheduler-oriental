@@ -18,16 +18,32 @@ function timeRangeText(start, end) {
   return `${sameHalf ? from.slice(0, -3) : from}–${to}`;
 }
 
-// The shortest version, for dropdowns: "9–12", "9:30–3", "1–3 PM".
+// The shortest version, for dropdowns: "9–12", "9:30–3", "1–3 PM", "before 1 PM".
 function shortTimeRange(start, end) {
+  if (start === "00:00") {
+    return `before ${formatTime(end).replace(":00", "")}`;
+  }
+  if (end === "23:59") {
+    return `after ${formatTime(start).replace(":00", "")}`;
+  }
   const short = (time) => formatTime(time).slice(0, -3).replace(":00", "");
   const suffix = start >= "12:00" ? " PM" : "";
   return `${short(start)}–${short(end)}${suffix}`;
 }
 
-// An availability entry's time: "all day", or "9:00 AM–12:00 PM".
+// An availability entry's time: "all day", "9:00 AM–12:00 PM", or "before 1:00 PM" and
+// "after 5:00 PM" for what's left of a whole day that was cut (stored as 00:00 and 23:59).
 function entryTimeText(entry) {
-  return entry.start === null ? "all day" : timeRangeText(entry.start, entry.end);
+  if (entry.start === null) {
+    return "all day";
+  }
+  if (entry.start === "00:00") {
+    return `before ${formatTime(entry.end)}`;
+  }
+  if (entry.end === "23:59") {
+    return `after ${formatTime(entry.start)}`;
+  }
+  return timeRangeText(entry.start, entry.end);
 }
 
 // A name for the shift form's dropdowns, saying how they feel about the shift:
@@ -59,7 +75,42 @@ function personLabel(row, entries, dayCount) {
   return words.length === 0 ? row.person.name : `${row.person.name} (${words.join(", ")})`;
 }
 
+// One line of the availability preview, from an item of availabilityChanges (shifts.js):
+// "Your Unavailable 1:00–5:00 PM on Tue, Jan 12 becomes 2:00–5:00 PM."
+// dayText is the page's function that turns "2027-01-12" into "Tue, Jan 12".
+function changeText(change, dayText) {
+  const { dates, from, to } = change;
+  const kind = change.kind === "preferred" ? "Preferred" : "Unavailable";
+  const times = (list) => list.map(entryTimeText).join(" and ");
+  const days = dates.length > 5
+    ? `${dates.length} days from ${dayText(dates[0])} to ${dayText(dates[dates.length - 1])}`
+    : dates.map(dayText).join("; ");
+
+  if (to.length === 0) {
+    return `Your ${kind} ${times(from)} on ${days} ${from.length > 1 ? "are" : "is"} removed.`;
+  }
+  const newNote = to[0].note;
+  if (from.length === 1 && to.length === 1 && times(from) === times(to)) {
+    // Same time, so only the note is different.
+    return `The note on your ${kind} ${times(from)} on ${days} ${newNote ? `becomes "${newNote}"` : "is removed"}.`;
+  }
+
+  let text = from.length === 0
+    ? `${kind} ${times(to)} ${to.length > 1 ? "are" : "is"} added on ${days}.`
+    : `Your ${kind} ${times(from)} on ${days} ${from.length > 1 ? "become" : "becomes"} ${times(to)}.`;
+  // Mention the note and Late only if they're new.
+  if (newNote && !from.some((time) => time.note === newNote)) {
+    text += ` Note: "${newNote}".`;
+  } else if (!newNote && from.some((time) => time.note)) {
+    text += " Its note is removed.";
+  }
+  if (to.some((time) => time.late) && !from.some((time) => time.late)) {
+    text += " Marked late.";
+  }
+  return text;
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText };
 }

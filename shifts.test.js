@@ -4,7 +4,7 @@ const {
   dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
   periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
   entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
-  splitDates, partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability, confirmationStatus,
+  splitDates, partOfEntry, lastMarkableDate, planAvailability, applyPlan, availabilityChanges, confirmAvailability, confirmationStatus,
   subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes,
 } = require("./shifts.js");
 
@@ -643,28 +643,36 @@ test("(needs mergeTimes) a new note on a covered day is kept, not lost", () => {
   assert.strictEqual(amy.unavailable[1].note, "dentist");
 });
 
-test("saveAvailability skips closed days in a range and says which", () => {
+// Plans and saves in one go, like pressing the button and then Confirm. Returns the plan.
+function save(who, kind, entries, replacing, settings, today) {
+  const plan = planAvailability(who, kind, entries, replacing, period, settings, today);
+  applyPlan(who, plan);
+  return plan;
+}
+
+test("a plan skips closed days in a range and says which", () => {
   const amy = person();
   const days = ["2027-01-23", "2027-01-24", "2027-01-25"].map(allDay); // the period ends Jan 24
-  const skipped = saveAvailability(amy, "unavailable", days, period, closeLate, AFTER_DUE);
+  const { skipped, changes } = save(amy, "unavailable", days, null, closeLate, AFTER_DUE);
   assert.deepStrictEqual(skipped, ["2027-01-23", "2027-01-24"]);
+  assert.deepStrictEqual(changes.map((c) => c.dates), [["2027-01-25"]]);
   assert.deepStrictEqual(amy.unavailable.map((u) => u.date), ["2027-01-25"]);
-  assert.throws(() => saveAvailability(amy, "preferred", [allDay("2027-01-20")], period, closeLate, AFTER_DUE), /closed/);
+  assert.throws(() => save(amy, "preferred", [allDay("2027-01-20")], null, closeLate, AFTER_DUE), /closed/);
 });
 
-test("saveAvailability saves nothing if one entry is wrong", () => {
+test("a plan throws if one entry is wrong, and changes nothing", () => {
   const amy = person();
   const days = [allDay("2027-01-25"), allDay("2026-12-01")];
-  assert.throws(() => saveAvailability(amy, "preferred", days, period, allowLate, BEFORE_DUE), /past date/);
-  assert.strictEqual(amy.preferred.length, 0);
+  assert.throws(() => save(amy, "preferred", days, null, allowLate, BEFORE_DUE), /past date/);
+  assert.deepStrictEqual(amy, person());
 });
 
-test("replaceAvailability swaps an entry, and changes nothing if the new one is wrong", () => {
+test("editing swaps an entry, and changes nothing if the new one is wrong", () => {
   const amy = person({ unavailable: [allDay("2027-01-15")] });
-  assert.throws(() => replaceAvailability(amy, "unavailable", allDay("2027-01-15"), "preferred",
-    [allDay("2028-06-01")], period, allowLate, BEFORE_DUE), /year ahead/);
-  assert.strictEqual(amy.unavailable.length, 1);
-  replaceAvailability(amy, "unavailable", allDay("2027-01-15"), "preferred", [allDay("2027-01-16")], period, allowLate, BEFORE_DUE);
+  const old = { kind: "unavailable", entry: allDay("2027-01-15") };
+  assert.throws(() => save(amy, "preferred", [allDay("2028-06-01")], old, allowLate, BEFORE_DUE), /year ahead/);
+  assert.deepStrictEqual(amy, person({ unavailable: [allDay("2027-01-15")] }));
+  save(amy, "preferred", [allDay("2027-01-16")], old, allowLate, BEFORE_DUE);
   assert.strictEqual(amy.unavailable.length, 0);
   assert.strictEqual(amy.preferred[0].date, "2027-01-16");
 });
@@ -889,7 +897,7 @@ test("splitDates stops a past day being removed", () => {
 test("splitDates makes editing a repeat change only today onward", () => {
   const amy = person({ unavailable: [tuesdays()] });
   const changed = tuesdays({ date: "2027-02-16", start: "13:00", end: "15:00" });
-  replaceAvailability(amy, "unavailable", tuesdays(), "unavailable", [changed], period, allowLate, "2027-02-10");
+  save(amy, "unavailable", [changed], { kind: "unavailable", entry: tuesdays() }, allowLate, "2027-02-10");
   assert.strictEqual(amy.unavailable.length, 2);
   assert.strictEqual(amy.unavailable[0].repeatUntil, "2027-02-09"); // the old times, as history
   assert.strictEqual(amy.unavailable[0].start, "09:00");
@@ -1272,6 +1280,88 @@ test("(needs both) adding never changes the old entry objects or lists", () => {
   assert.deepStrictEqual(off, [tuesdays()]);
   assert.deepStrictEqual(pref, [day(JAN19, "13:00", "17:00")]);
   assert.deepStrictEqual(timesOn(amy.preferred, JAN19), ["11:00-17:00"]);
+});
+
+// ===== The plan behind the preview =====
+
+test("(needs subtractTime) planning changes nothing; applyPlan saves exactly the plan", () => {
+  const start = () => person({ unavailable: [day(TUE, "13:00", "17:00")], preferred: [tuesdays()] });
+  const amy = start();
+  planAvailability(amy, "preferred", [day("2027-01-14", "11:00", "14:00")], null, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(amy, start());
+  const plan = planAvailability(amy, "unavailable", [day(JAN19, "11:00", "14:00")], { kind: "unavailable", entry: day(TUE, "13:00", "17:00") }, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(amy, start()); // still nothing: this is what "Go back" relies on
+  applyPlan(amy, plan);
+  assert.deepStrictEqual(amy.unavailable, plan.unavailable);
+  assert.deepStrictEqual(amy.preferred, plan.preferred);
+  assert.deepStrictEqual(timesOn(amy.preferred, JAN19), ["09:00-11:00"]);
+});
+
+test("(needs subtractTime) the plan lists the new time first, then what was trimmed", () => {
+  const amy = person({ unavailable: [day(TUE, "13:00", "17:00")] });
+  const { changes } = planAvailability(amy, "preferred", [day(TUE, "11:00", "14:00")], null, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(changes, [
+    { kind: "preferred", dates: [TUE], from: [], to: [{ start: "11:00", end: "14:00", note: "", late: false }] },
+    { kind: "unavailable", dates: [TUE],
+      from: [{ start: "13:00", end: "17:00", note: "", late: false }],
+      to: [{ start: "14:00", end: "17:00", note: "", late: false }] },
+  ]);
+});
+
+test("(needs subtractTime) days that change the same way are one change", () => {
+  const dates = ["2027-01-12", "2027-01-13", "2027-01-14"];
+  const amy = person({ preferred: dates.map(allDay) });
+  const { changes } = planAvailability(amy, "unavailable", dates.map(allDay), null, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(changes.map((c) => [c.kind, c.dates, c.from.length, c.to.length]),
+    [["unavailable", dates, 0, 1], ["preferred", dates, 1, 0]]);
+});
+
+test("(needs subtractTime) several days on one repeat: all are trimmed, with no in-between steps shown", () => {
+  const amy = person({ unavailable: [tuesdays()] });
+  const dates = [TUE, JAN19, "2027-01-26"];
+  const { changes } = save(amy, "preferred", dates.map((date) => day(date, "11:00", "14:00")), null, allowLate, BEFORE_DUE);
+  assert.strictEqual(changes.length, 2);
+  assert.deepStrictEqual(changes[1].dates, dates);
+  assert.deepStrictEqual(changes[1].to.map((time) => time.end), ["11:00"]);
+  for (const date of dates) {
+    assert.deepStrictEqual(timesOn(amy.unavailable, date), ["09:00-11:00"]);
+  }
+  assert.deepStrictEqual(timesOn(amy.unavailable, "2027-02-02"), ["09:00-12:00"]);
+});
+
+test("(needs mergeTimes) nothing to change gives an empty list, but a new note counts", () => {
+  const amy = person({ unavailable: [day(TUE, "09:00", "12:00")] });
+  const plan = (entry) => planAvailability(amy, "unavailable", [entry], null, period, allowLate, BEFORE_DUE);
+  assert.deepStrictEqual(plan(day(TUE, "10:00", "11:00")).changes, []);
+  const { changes } = plan(day(TUE, "09:00", "12:00", { note: "Dentist" }));
+  assert.strictEqual(changes.length, 1);
+  assert.strictEqual(changes[0].from[0].note, "");
+  assert.strictEqual(changes[0].to[0].note, "Dentist");
+});
+
+test("editing a time is one change, not a removal and an addition", () => {
+  const amy = person({ unavailable: [day(TUE, "09:00", "12:00")] });
+  const replacing = { kind: "unavailable", entry: day(TUE, "09:00", "12:00") };
+  const { changes } = planAvailability(amy, "unavailable", [day(TUE, "10:00", "13:00")], replacing, period, allowLate, BEFORE_DUE);
+  assert.strictEqual(changes.length, 1);
+  assert.strictEqual(changes[0].from[0].start, "09:00");
+  assert.strictEqual(changes[0].to[0].start, "10:00");
+});
+
+test("editing a repeat lists each closed date once and doesn't change it", () => {
+  const amy = person({ unavailable: [longRepeat()] });
+  const changed = tuesdays({ start: "13:00", end: "15:00", repeatUntil: "2027-02-02" });
+  const { skipped, changes } = save(amy, "unavailable", [changed], { kind: "unavailable", entry: longRepeat() }, closeLate, AFTER_DUE);
+  assert.deepStrictEqual(skipped, [TUE, JAN19]);
+  assert.deepStrictEqual(changes.map((c) => c.dates), [["2027-01-26", "2027-02-02"]]);
+  assert.deepStrictEqual(timesOn(amy.unavailable, TUE), ["09:00-12:00"]);
+});
+
+test("planning works for someone with no lists", () => {
+  const zed = { name: "Zed", roles: [] };
+  save(zed, "preferred", [allDay(TUE)], null, allowLate, BEFORE_DUE);
+  assert.strictEqual(zed.preferred.length, 1);
+  assert.deepStrictEqual(zed.unavailable, []);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

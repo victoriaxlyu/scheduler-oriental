@@ -659,6 +659,101 @@ function replaceAvailability(employee, oldKind, oldEntry, newKind, entries, peri
   return [...new Set([...left, ...skipped])].sort(); // a Set drops dates that are in both
 }
 
+// ===== Planning a change (written by Claude) =====
+// Saving takes two steps, so the employee can look before anything changes:
+//   1. planAvailability works everything out on copies. The page shows plan.changes.
+//   2. applyPlan puts the result on the employee, once they confirm.
+
+// kind is "unavailable" or "preferred", and entries is a list, one per day (or weekly repeat).
+// replacing is { kind, entry } when an entry is being edited, or null when adding.
+// Returns { unavailable, preferred, changes, skipped }: the two new lists, what's different (see
+// availabilityChanges), and the closed dates that were left alone. Throws if something is wrong.
+function planAvailability(employee, kind, entries, replacing, period, settings, todayText) {
+  // Work on a copy. Adding and removing would otherwise change the real lists.
+  const copy = {
+    ...employee,
+    unavailable: [...(employee.unavailable || [])],
+    preferred: [...(employee.preferred || [])],
+  };
+  const skipped = [];
+  if (replacing) {
+    const remove = replacing.kind === "preferred" ? removePreferred : removeUnavailable;
+    skipped.push(...remove(copy, replacing.entry, period, settings, todayText));
+  }
+
+  // Functions are values too, so we can pick which one to use and call it below.
+  const add = kind === "preferred" ? addPreferred : addUnavailable;
+  let savedOne = false;
+  for (const entry of entries) {
+    const { closed, open } = splitDates(entry, period, settings, todayText);
+    if (open.length === 0 && closed.length > 0) {
+      skipped.push(...closed); // every date is closed, so there's nothing to save
+    } else {
+      skipped.push(...add(copy, entry, period, settings, todayText));
+      savedOne = true;
+    }
+  }
+  if (!savedOne) {
+    throw new Error("Availability for this period is closed");
+  }
+
+  const changes = availabilityChanges(employee, copy);
+  // Show the type they're marking first. (sort puts smaller numbers first; true counts as 1.)
+  changes.sort((a, b) => (a.kind !== kind) - (b.kind !== kind));
+  return {
+    unavailable: copy.unavailable,
+    preferred: copy.preferred,
+    changes,
+    skipped: [...new Set(skipped)].sort(), // a Set drops dates that are in twice
+  };
+}
+
+// Saves a plan from planAvailability.
+function applyPlan(employee, plan) {
+  employee.unavailable = plan.unavailable;
+  employee.preferred = plan.preferred;
+}
+
+// What's different between two versions of an employee, day by day. Returns a list of
+// { kind, dates, from, to }: on these dates, the times in `from` became the times in `to`.
+// Nothing in from means added; nothing in to means removed. Days that change the same way
+// are one item. e.g. { kind: "unavailable", dates: ["2027-01-12"],
+//   from: [{ start: "13:00", end: "17:00", note: "", late: false }], to: [{ start: "14:00", ... }] }
+function availabilityChanges(before, after) {
+  const changes = [];
+  for (const kind of ["unavailable", "preferred"]) {
+    const oldList = before[kind] || [];
+    const newList = after[kind] || [];
+    const byKey = {}; // the change as text → its item, to find days that change the same way
+    const dates = [...new Set([...oldList, ...newList].flatMap(entryDates))].sort();
+    for (const date of dates) {
+      const oldTimes = timesOnDate(oldList, date);
+      const newTimes = timesOnDate(newList, date);
+      // Leave out times that are in both.
+      const from = oldTimes.filter((time) => !newTimes.some((other) => saysTheSame(time, other)));
+      const to = newTimes.filter((time) => !oldTimes.some((other) => saysTheSame(time, other)));
+      if (from.length === 0 && to.length === 0) {
+        continue;
+      }
+      const key = JSON.stringify([from, to]);
+      if (!byKey[key]) {
+        byKey[key] = { kind, dates: [], from, to };
+        changes.push(byKey[key]);
+      }
+      byKey[key].dates.push(date);
+    }
+  }
+  return changes;
+}
+
+// A list's times on one date, earliest first, with only the fields a change needs.
+function timesOnDate(list, date) {
+  return list
+    .filter((entry) => entryCoversDate(entry, date))
+    .map((entry) => ({ start: entry.start, end: entry.end, note: entry.note || "", late: Boolean(entry.late) }))
+    .sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+}
+
 // ===== Confirming availability (written by Claude) =====
 // employee.confirmations is a list with one item per period they confirmed:
 //   { periodStart: "2027-01-11", confirmedOn: "2026-12-30", late: false }
@@ -909,6 +1004,7 @@ if (typeof module !== "undefined") {
     entryDates, entryLastDate, checkRepeat, isEntryLate, checkPreferredEntry, addPreferred, removePreferred, sortedPeople,
     partOfEntry, lastMarkableDate, saveAvailability, replaceAvailability, confirmAvailability,
     entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
-    subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList };
+    subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList,
+    planAvailability, applyPlan, availabilityChanges };
 }
 
