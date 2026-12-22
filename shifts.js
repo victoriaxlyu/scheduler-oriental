@@ -612,8 +612,8 @@ function sortedPeople(people, dates, start, end) {
 // clashes aren't caught, nobody sorts as preferred or off, one closed date blocks a whole
 // repeat, and everyone shows as not confirmed.
 
-// 1. Does this entry fall on this date? Returns true or false.
-//    entryCoversDate(everyTuesdayUntilMar30, "2027-01-19") → true
+// Does this entry fall on this date? Returns true or false.
+// entryCoversDate(everyTuesdayUntilMar30, "2027-01-19") → true
 function entryCoversDate(entry, dateText) {
   // One-day entry: covers only its own date
   if (!entry.repeatUntil) {
@@ -631,30 +631,31 @@ function entryCoversDate(entry, dateText) {
   );
 }
 
-// 2. Do two entries clash: at least one day in common, with times that overlap? true or false.
-//    a or b can also be a shift, or { date, start: null, end: null } for a whole day.
+// Do two entries clash: at least one day in common, with times that overlap? true or false.
+// a or b can also be a shift, or { date, start: null, end: null } for a whole day.
 function entriesOverlap(a, b) {
-  // 1. No day in common → no clash
+  // 1. No day in common -> no clash
   const shareADay = entryDates(a).some((d) => entryCoversDate(b, d));
   if (!shareADay) {
     return false;
   }
-  // 2. Same day, and either is all day → clash
+  // 2. Same day, and either is all day -> clash
   if (a.start === null || b.start === null) {
     return true;
   }
-  // 3. Same day → clash only if the times overlap
+  // 3. Same day -> clash only if the times overlap
   return a.start < b.end && b.start < a.end;
 }
 
-// 3. How does this person feel about working then? Returns "off", "preferred" or "none".
-//    `when` is { date, start, end }: a shift, or null times to ask about the whole day.
-// TODO: replace the placeholder.
-// Hints:
-// - Go through employee.unavailable with .some() and entriesOverlap. Any match means "off".
-// - Then do the same with employee.preferred. Off comes first, so it wins.
-// - Either list can be missing: (employee.preferred || []) gives an empty list instead.
+// How does this person feel about working then? Returns "off", "preferred" or "none".
+// `when` is { date, start, end }: a shift, or null times to ask about the whole day.
 function preferenceFor(employee, when) {
+  if ((employee.unavailable || []).some((u) => entriesOverlap(u, when))) {
+    return "off";
+  }
+  if ((employee.preferred || []).some((p) => entriesOverlap(p, when))) {
+    return "preferred";
+  }
   return "none";
 }
 
@@ -675,11 +676,21 @@ function preferenceFor(employee, when) {
 // - isAvailabilityClosed(date, period, settings, todayText) says if one date is closed.
 // - Return { past, closed, open }: short for { past: past, closed: closed, open: open }.
 function splitDates(entry, period, settings, todayText) {
-  const dates = entryDates(entry);
-  if (dates.some((date) => isAvailabilityClosed(date, period, settings, todayText))) {
-    return { past: [], closed: dates, open: [] };
+  const past = [];
+  const closed = [];
+  const open = [];
+
+  for (const date of entryDates(entry)) {
+    if (date < todayText) {
+      past.push(date);
+    } else if (isAvailabilityClosed(date, period, settings, todayText)) {
+      closed.push(date);
+    } else {
+      open.push(date);
+    }
   }
-  return { past: [], closed: [], open: dates };
+
+  return { past, closed, open };
 }
 
 // 5. Has this person confirmed their availability for this period?
@@ -695,7 +706,7 @@ function confirmationStatus(employee, period) {
   return "missing";
 }
 
-// ===== Grouped shifts (written by Claude) =====
+// ===== Grouped shifts =====
 // A shift needing 3 people is 3 shift objects with the same date, times and role.
 // The page shows them as one card, so we group them here.
 
