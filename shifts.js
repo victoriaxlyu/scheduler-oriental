@@ -28,10 +28,9 @@ function claimShift(shift, employee, employees) {
   if (employee === shift.assignedTo) {
     throw new Error("You already have this shift");
   }
-  // TODO (phase 4): refuse the claim if this person marked this time unavailable.
-  // Hint: you already found them above (`person`). isUnavailableFor(person, shift) gives
-  // true or false. If true, throw new Error("You marked this time unavailable").
-  // The test "claimShift refuses someone unavailable at that time" checks this.
+  if (isUnavailableFor(person, shift)) {
+    throw new Error("You marked this time unavailable");
+  }
   shift.claimedBy = employee;
   shift.status = "pending";
 }
