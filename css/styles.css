@@ -776,6 +776,20 @@ main {
   color: var(--pending);
 }
 
+/* A day employees can't see yet. The dashed border says "not final" without relying on color. */
+.tag-draft {
+  background: var(--card);
+  color: var(--text);
+  border: 1px dashed var(--muted);
+}
+
+/* Month cells are narrow on a phone, so the label shrinks to fit. */
+.month-day .tag-draft {
+  align-self: flex-start;
+  padding: 0 4px;
+  font-size: 0.65rem;
+}
+
 .role-picks {
   margin: 12px 0 0;
   padding: 0;

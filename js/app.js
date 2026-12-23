@@ -99,9 +99,33 @@ function sortByDateAndTime(list) {
   return [...list].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 }
 
+// The shifts the current user may see: all of them for the manager, only published ones for
+// employees. Anything an employee can look at must use this instead of `shifts`.
+function shiftsForViewer() {
+  return isManager() ? shifts : visibleShifts(shifts, periods);
+}
+
 // .filter() keeps only the items where the arrow function returns true.
 function shiftsOn(dateText) {
-  return sortByDateAndTime(shifts.filter((s) => s.date === dateText));
+  return sortByDateAndTime(shiftsForViewer().filter((s) => s.date === dateText));
+}
+
+// Is this date in a published period, so employees can see its shifts?
+function isPublishedDate(dateText) {
+  const period = periodForDate(periods, dateText);
+  return period !== null && period.status === "published";
+}
+
+// Manager only: a "Draft" label for a day in a draft period. Returns null for other days.
+function draftTag(dateText) {
+  const period = periodForDate(periods, dateText);
+  if (!isManager() || period === null || period.status !== "draft") {
+    return null;
+  }
+  const tag = document.createElement("span");
+  tag.className = "tag tag-draft";
+  tag.textContent = "Draft";
+  return tag;
 }
 
 // Does this person have this role? Employees can have several, so we check their list.
@@ -130,6 +154,7 @@ function needsCover(shift) {
 }
 
 // Start at today if the sample data covers it, otherwise at the first sample shift.
+// (This only picks a date to show, so it can look at every shift.)
 function pickStartDate() {
   const sorted = sortByDateAndTime(shifts);
   const first = sorted[0].date;
@@ -211,10 +236,16 @@ function shiftCard(shift, showClaim) {
   }
   if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && hasRole(currentUser, shift.role)) {
     // isUnavailableFor is yours (js/shifts.js). Instead of a Claim that would be refused, say why.
+    let reason = "";
     if (isUnavailableFor(currentEmployee(), shift)) {
+      reason = "You marked this time unavailable";
+    } else if (hasOverlap(currentUser, shift, shifts)) {
+      reason = "You already work at that time";
+    }
+    if (reason !== "") {
       const note = document.createElement("span");
       note.className = "unavailable-note";
-      note.textContent = "You marked this time unavailable";
+      note.textContent = reason;
       actions.appendChild(note);
     } else {
       addButton(actions, "Claim", () => handleClaimClick(shift.id), true);
@@ -376,6 +407,10 @@ function renderDayGroups(container, list, showClaim) {
     if (date === todayText()) {
       heading.textContent += " · Today";
     }
+    const draft = draftTag(date);
+    if (draft) {
+      heading.append(" ", draft);
+    }
     group.appendChild(heading);
     appendShiftCards(group, sorted.filter((s) => s.date === date), showClaim);
     container.appendChild(group);
@@ -388,7 +423,7 @@ function renderDayGroups(container, list, showClaim) {
 function renderList() {
   const view = document.getElementById("schedule-view");
   view.className = "list-view";
-  renderDayGroups(view, shifts, false);
+  renderDayGroups(view, shiftsForViewer(), false);
 
   // Jump to focusDate, or the next day after it that has shifts.
   if (scrollListToFocus) {
@@ -421,6 +456,10 @@ function renderWeek() {
 
     const heading = document.createElement("h3");
     heading.textContent = formatDay(date);
+    const draft = draftTag(dateText);
+    if (draft) {
+      heading.append(" ", draft);
+    }
     column.appendChild(heading);
 
     if (isManager()) {
@@ -496,6 +535,11 @@ function monthDayCell(date, month) {
     dots.appendChild(dot);
   }
   cell.append(dayNumber, dots);
+  const draft = draftTag(dateText);
+  if (draft) {
+    cell.appendChild(draft);
+    cell.setAttribute("aria-label", `${cell.getAttribute("aria-label")}, draft`);
+  }
   if (coverCount > 0) {
     const flag = document.createElement("span");
     flag.className = "cover-flag";
@@ -542,7 +586,7 @@ function monthDayCell(date, month) {
 
 function renderAvailable() {
   const container = document.getElementById("available-list");
-  const list = shifts.filter((s) => needsCover(s) || s.status === "pending");
+  const list = shiftsForViewer().filter((s) => needsCover(s) || s.status === "pending");
   if (list.length === 0) {
     container.innerHTML = `<p class="empty">No shifts need cover right now.</p>`;
     return;
@@ -555,6 +599,7 @@ function renderAvailable() {
 // Every click changes a state variable and then calls render().
 
 function render() {
+  upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
   // Employees get My Availability; the manager gets Team Availability in its place.
   // If "Viewing as" just changed, swap to the matching tab.
   if (isManager() && currentTab === "my-availability") {
@@ -603,7 +648,7 @@ function render() {
   renderConfirmation();
   renderDayList();
 
-  const coverCount = shifts.filter(needsCover).length;
+  const coverCount = shiftsForViewer().filter(needsCover).length;
   document.getElementById("available-count").textContent = coverCount > 0 ? coverCount : "";
 }
 
@@ -635,6 +680,9 @@ function moveFocus(step) {
 // This part draws the two tabs: My Availability (employees) and Team Availability (manager).
 
 // The calendars start on the month the upcoming period starts.
+// The period employees mark availability for. render() works it out again on every redraw,
+// because the manager can start new periods.
+let upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
 const periodFirstMonth = new Date(parseDate(upcomingPeriod.start).getFullYear(), parseDate(upcomingPeriod.start).getMonth(), 1);
 let myAvailView = "month";              // My Availability: "list" or "month"
 let myAvailMonth = periodFirstMonth;    // which month My Availability shows
@@ -2119,6 +2167,8 @@ function updateSubmitButton(hasWarnings) {
 
 function updateShiftWarnings() {
   syncPersonOptions();
+  const formDate = document.getElementById("shift-date").value;
+  document.getElementById("shift-draft-note").hidden = !formDate || isPublishedDate(formDate);
   const summary = document.getElementById("shift-dates-summary");
   const box = document.getElementById("shift-warning");
   let dates;
@@ -2683,7 +2733,7 @@ function handleCancelDropClick(shiftId) {
 function handleClaimClick(shiftId) {
   const shift = findShift(shiftId);
   try {
-    claimShift(shift, currentUser, employees);
+    claimShift(shift, currentUser, employees, shifts);
     render();
   } catch (error) {
     alert(error.message);
