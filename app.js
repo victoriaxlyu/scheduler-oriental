@@ -2794,17 +2794,20 @@ function handleMarkAvailabilitySubmit() {
 
 // Runs when "Confirm changes" is pressed in the preview.
 // availabilityPlan is the plan the preview is showing: { unavailable, preferred, changes, skipped }.
-// TODO: save the plan, then tidy up the page. Until you do, nothing on the form can be saved.
-// Hints:
-// - applyPlan (shifts.js) saves a plan. It needs the employee and the plan.
-// - closePreview() also forgets the plan (it sets availabilityPlan to null). You need its skipped
-//   dates at the end, so put them in a const first.
-// - Then, in order: close the preview, finishAvailabilityForm(), redraw the page, and last
-//   showSkippedDates(...) to tell them which dates were closed.
-// - Use try / catch like the handlers around this one. Show an error with showPreviewError(message).
 function handleConfirmPreviewClick() {
-  showPreviewError("Finish handleConfirmPreviewClick in app.js to save");
+  try {
+    const plan = availabilityPlan;
+    applyPlan(currentEmployee(), plan);
+    const skipped = plan.skipped;
+    closePreview();
+    finishAvailabilityForm();
+    render();
+    showSkippedDates(skipped);
+  } catch (error) {
+    showPreviewError(error.message);
+  }
 }
+
 
 // Runs when Remove is pressed next to an unavailable time in the My Availability list.
 // entry is that item from currentEmployee().unavailable.

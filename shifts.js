@@ -403,7 +403,7 @@ function isSameEntry(a, b) {
     (a.repeatUntil || null) === (b.repeatUntil || null);
 }
 
-// ===== YOUR TURN: trim and merge two times =====
+// ===== trim and merge two times =====
 // These two decide what happens when a new time meets an old one on the same day.
 // `time`, `cut`, `a` and `b` are all { start, end } with real times like "13:00", never null:
 // a whole day arrives as 00:00 to 23:59. The tests are at the bottom of shifts.test.js.
@@ -413,16 +413,25 @@ function isSameEntry(a, b) {
 //    subtractTime({ start: "13:00", end: "17:00" }, { start: "11:00", end: "14:00" })
 //      → [{ start: "14:00", end: "17:00" }]
 //    A cut in the middle leaves two pieces, and a cut that covers everything leaves [].
-// TODO: replace the throw.
-// Hints:
-// - Draw both on a line. Something can be left before the cut, after the cut, both or neither.
-// - Start with an empty list. Ask one question about each side, and .push() a piece if it's left.
-//   They're two separate ifs, not if / else, because both can be true.
-// - Is anything left before the cut? Compare where `time` starts with where `cut` starts.
-// - First check whether they overlap at all. If they don't (or only touch), nothing is taken
-//   away, so all of `time` is left. entriesOverlap has the comparison for that.
 function subtractTime(time, cut) {
-  throw new Error("Write subtractTime in shifts.js to use this");
+  // No overlap: nothing is cut, so all of time is left
+  if (!(time.start < cut.end && cut.start < time.end)) {
+    return [{ start: time.start, end: time.end }];
+  }
+
+  const pieces = [];
+
+  // Anything left before the cut?
+  if (time.start < cut.start) {
+    pieces.push({ start: time.start, end: cut.start });
+  }
+
+  // Anything left after the cut?
+  if (cut.end < time.end) {
+    pieces.push({ start: cut.end, end: time.end});
+  }
+
+  return pieces;
 }
 
 // 2. Join two times into one, if they overlap or touch. Returns { start, end }, or null if
@@ -430,17 +439,18 @@ function subtractTime(time, cut) {
 //    mergeIntoList (below) uses it when the new entry is the SAME type.
 //    mergeTimes({ start: "13:00", end: "17:00" }, { start: "15:00", end: "18:00" })
 //      → { start: "13:00", end: "18:00" }
-// TODO: replace the throw.
-// Hints:
-// - Check for a gap first: one of them ends before the other starts. It can be either one.
-//   Ending exactly when the other starts is touching, not a gap.
-// - The joined time starts at the earlier start and ends at the later end.
-// - Times compare as text with <, but Math.min only works on numbers. Use an if or a ? b : c.
 function mergeTimes(a, b) {
-  throw new Error("Write mergeTimes in shifts.js to use this");
+  if (a.end < b.start || b.end < a.start) {
+    return null;
+  }
+
+  const earlier = a.start < b.start ? a.start : b.start;   // "if a is before b, use a, otherwise b"
+  const later   = a.end > b.end ? a.end : b.end;
+
+  return { start: earlier, end: later };
 }
 
-// ===== Helpers for trimming and merging (written by Claude) =====
+// ===== Helpers for trimming and merging =====
 
 const DAY_START = "00:00";
 const DAY_END = "23:59";
@@ -614,7 +624,7 @@ function removeEntry(list, entry, period, settings, todayText) {
   return closed;
 }
 
-// ===== Planning a change (written by Claude) =====
+// ===== Planning a change =====
 // Saving takes two steps, so the employee can look before anything changes:
 //   1. planAvailability works everything out on copies. The page shows plan.changes.
 //   2. applyPlan puts the result on the employee, once they confirm.
@@ -709,7 +719,7 @@ function timesOnDate(list, date) {
     .sort((a, b) => (a.start || "").localeCompare(b.start || ""));
 }
 
-// ===== Confirming availability (written by Claude) =====
+// ===== Confirming availability =====
 // employee.confirmations is a list with one item per period they confirmed:
 //   { periodStart: "2027-01-11", confirmedOn: "2026-12-30", late: false }
 
@@ -729,7 +739,7 @@ function confirmAvailability(employee, period, settings, todayText) {
   });
 }
 
-// ===== Preferred times (written by Claude) =====
+// ===== Preferred times  =====
 // Like the unavailable rules, but for employee.preferred. Preferred is only a hint for the
 // manager: nothing in claimShift, isUnavailableFor or shiftWarnings reads this list.
 
@@ -774,7 +784,6 @@ function sortedPeople(people, dates, start, end) {
 }
 
 // ===== The rules the availability pages are built on =====
-// You wrote entryCoversDate, entriesOverlap, preferenceFor and splitDates.
 
 // Does this entry fall on this date? Returns true or false.
 // entryCoversDate(everyTuesdayUntilMar30, "2027-01-19") → true
