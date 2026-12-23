@@ -3,8 +3,9 @@ const {
   nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod,
   checkTemplate, addTemplate, updateTemplate, removeTemplate,
   shiftsFromTemplates, copyDetails, startPeriod, startOver, setPeriodSettings,
-  hoursInPeriod, shiftProblems,
+  hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
 } = require("../js/schedule.js");
+const { canWork, hasOverlap } = require("../js/shifts.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -356,6 +357,125 @@ test("shiftProblems finds overlapping shifts", () => {
 test("shiftProblems finds someone without the role", () => {
   const s = makeShift(1, MONDAY, { assignedTo: "Carla" });
   assert.deepStrictEqual(shiftProblems(s, [s], makeStaff()), ["Carla doesn't work kitchen"]);
+});
+
+// ===== Auto-fill =====
+// autoFill is given the rule for who can take a spot. The page gives it your canWork. Most tests
+// here give it a simpler stand-in, so they check auto-fill itself and not canWork.
+
+const TUESDAY = "2027-01-12";
+const TODAY = "2026-12-23";
+const anyone = () => true;
+const free = (p, spot, list) => !hasOverlap(p.name, spot, list);
+
+function openSpot(id, date, changes) {
+  return makeShift(id, date, { assignedTo: null, status: "open", ...changes });
+}
+
+function pick(people, list, isAble = anyone) {
+  return pickForSpot(openSpot(99, TUESDAY), people, list, makePeriods()[1], isAble);
+}
+
+test("pickForSpot takes someone who prefers the time, even with more hours", () => {
+  const people = [person("Amy", ["kitchen"]), person("Ben", ["kitchen"], { preferred: [entry(TUESDAY, null, null)] })];
+  assert.strictEqual(pick(people, [makeShift(1, MONDAY, { assignedTo: "Ben" })]), "Ben");
+});
+
+test("pickForSpot then takes whoever has the fewest hours", () => {
+  const people = [person("Amy", ["kitchen"]), person("Ben", ["kitchen"])];
+  assert.strictEqual(pick(people, [makeShift(1, MONDAY)]), "Ben"); // Amy already has 5 hours
+});
+
+test("pickForSpot settles a tie by name", () => {
+  assert.strictEqual(pick([person("Ben", ["kitchen"]), person("Amy", ["kitchen"])], []), "Amy");
+});
+
+test("pickForSpot gives null when nobody is able", () => {
+  assert.strictEqual(pick(makeStaff(), [], () => false), null);
+});
+
+function fill(list, staff, isAble, today = TODAY) {
+  return autoFill(list, makePeriods()[1], staff, today, isAble);
+}
+
+test("autoFill fills the spot with the fewest possible people first", () => {
+  // Only Ben can do the cashier spot. If the kitchen spot went first, it would take Ben
+  // (tied on hours, and first by name), leaving nobody for cashier.
+  const staff = [person("Ben", ["kitchen", "cashier"]), person("Dev", ["kitchen"])];
+  const list = [openSpot(1, MONDAY), openSpot(2, MONDAY, { role: "cashier" })];
+  const { filled, openCount } = fill(list, staff, (p, spot, all) => p.roles.includes(spot.role) && free(p, spot, all));
+  assert.deepStrictEqual(list.map((s) => s.assignedTo), ["Dev", "Ben"]);
+  assert.deepStrictEqual(list.map((s) => s.status), ["scheduled", "scheduled"]);
+  assert.strictEqual(filled.length, 2);
+  assert.strictEqual(openCount, 2);
+});
+
+test("autoFill never gives one person two overlapping spots", () => {
+  const list = [openSpot(1, MONDAY), openSpot(2, MONDAY, { start: "15:00", end: "18:00" })];
+  const { filled } = fill(list, [person("Amy", ["kitchen"])], free);
+  assert.strictEqual(filled.length, 1);
+  assert.strictEqual(list.filter((s) => s.assignedTo === null).length, 1);
+});
+
+test("autoFill spreads hours evenly", () => {
+  const list = [openSpot(1, MONDAY), openSpot(2, TUESDAY), openSpot(3, "2027-01-13"), openSpot(4, "2027-01-14")];
+  fill(list, [person("Amy", ["kitchen"]), person("Ben", ["kitchen"])], free);
+  assert.strictEqual(list.filter((s) => s.assignedTo === "Amy").length, 2);
+  assert.strictEqual(list.filter((s) => s.assignedTo === "Ben").length, 2);
+});
+
+test("autoFill leaves people already placed, past dates and other periods alone", () => {
+  const list = [makeShift(1, MONDAY, { assignedTo: "Carla" }), openSpot(2, MONDAY), openSpot(3, "2027-01-13"), openSpot(4, "2027-01-25")];
+  const { filled, openCount } = fill(list, [person("Amy", ["kitchen"])], free, TUESDAY); // today is Tuesday
+  assert.deepStrictEqual(list.map((s) => s.assignedTo), ["Carla", null, "Amy", null]);
+  assert.deepStrictEqual(filled, [{ id: 3, name: "Amy", date: "2027-01-13", start: "10:30", end: "15:30", role: "kitchen" }]);
+  assert.strictEqual(openCount, 1);
+});
+
+test("autoFill leaves a spot open when nobody is able", () => {
+  const list = [openSpot(1, MONDAY)];
+  const { filled, openCount } = fill(list, makeStaff(), () => false);
+  assert.deepStrictEqual(filled, []);
+  assert.strictEqual(openCount, 1);
+  assert.strictEqual(list[0].status, "open");
+});
+
+test("autoFill changes nothing if the rule throws", () => {
+  const list = [openSpot(1, MONDAY), openSpot(2, TUESDAY)];
+  const before = JSON.stringify(list);
+  assert.throws(() => fill(list, makeStaff(), () => { throw new Error("not written"); }), /not written/);
+  assert.strictEqual(JSON.stringify(list), before);
+});
+
+test("undoAutoFill reopens the spots it filled", () => {
+  const list = [openSpot(1, MONDAY), openSpot(2, TUESDAY)];
+  const before = JSON.stringify(list);
+  const { filled } = fill(list, makeStaff(), free);
+  undoAutoFill(list, filled);
+  assert.strictEqual(JSON.stringify(list), before);
+});
+
+test("undoAutoFill leaves spots that were edited or removed since", () => {
+  const list = [openSpot(1, MONDAY), openSpot(2, TUESDAY), openSpot(3, "2027-01-13")];
+  const { filled } = fill(list, [person("Amy", ["kitchen"])], free);
+  list[0].assignedTo = "Ben";
+  list[1].start = "11:00";
+  assert.deepStrictEqual(filled.map((item) => isStillAutoFilled(list.find((s) => s.id === item.id), item)).sort(), [false, false, true]);
+  list.splice(2, 1);
+  undoAutoFill(list, filled);
+  assert.deepStrictEqual(list.map((s) => s.assignedTo), ["Ben", "Amy"]);
+});
+
+test("YOUR TURN (canWork): Auto-fill with your rule only uses people who can work", () => {
+  const staff = [
+    person("Amy", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] }), // off
+    person("Ben", ["kitchen"]),                                               // already working then
+    person("Carla", ["cashier"]),                                             // wrong role
+    person("Dev", ["kitchen"]),
+  ];
+  const list = [makeShift(1, MONDAY, { assignedTo: "Ben" }), openSpot(2, MONDAY), openSpot(3, MONDAY)];
+  fill(list, staff, canWork);
+  assert.deepStrictEqual(list.map((s) => s.assignedTo), ["Ben", "Dev", null]);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

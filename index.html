@@ -241,6 +241,8 @@
         <p id="builder-status" class="builder-status"></p>
       </div>
       <div class="builder-actions">
+        <button type="button" id="builder-auto-fill" class="btn-primary">Auto-fill open spots</button>
+        <button type="button" id="builder-undo-fill">Undo auto-fill</button>
         <button type="button" id="builder-start-next">Start next period</button>
         <button type="button" id="builder-start-over">Start over</button>
       </div>
@@ -452,6 +454,20 @@
         <button type="button" id="preview-back">Go back</button>
         <!-- Calls your handleConfirmPreviewClick (bottom of js/app.js). -->
         <button type="button" id="preview-confirm" class="btn-primary">Confirm changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Filling an open spot (manager only): that day's open spots, then the people for one of them. -->
+  <dialog id="spot-dialog" class="sheet" aria-labelledby="spot-title">
+    <form id="spot-form" novalidate>
+      <h2 id="spot-title"></h2>
+      <div id="spot-preview" class="drop-preview"></div>
+      <div id="spot-choices" class="spot-choices"></div>
+      <p id="spot-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="spot-back">Back</button>
+        <button type="button" id="spot-close">Close</button>
       </div>
     </form>
   </dialog>

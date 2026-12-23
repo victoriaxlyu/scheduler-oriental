@@ -233,12 +233,83 @@ function shiftProblems(shift, shiftList, employees) {
   return problems;
 }
 
+// ===== Auto-fill =====
+// isAble is a function that says whether someone can take a spot: isAble(person, shift, shiftList).
+// The page passes in your canWork. (A function can be passed around like any other value.)
+
+// Who should get this open spot? Returns a name, or null if nobody is able.
+// People who prefer the time come first, then whoever has the fewest hours, then by name.
+function pickForSpot(shift, people, shiftList, period, isAble) {
+  const able = people.filter((person) => isAble(person, shift, shiftList));
+  if (able.length === 0) {
+    return null;
+  }
+  const rows = able.map((person) => ({
+    name: person.name,
+    // 0 sorts before 1, so people who prefer the time come first.
+    order: preferenceFor(person, shift) === "preferred" ? 0 : 1,
+    hours: hoursInPeriod(person.name, shiftList, period),
+  }));
+  // || moves on to the next comparison when the one before is 0 (a tie).
+  rows.sort((a, b) => a.order - b.order || a.hours - b.hours || a.name.localeCompare(b.name));
+  return rows[0].name;
+}
+
+// Fills the period's open spots from today on. Nobody already placed is moved.
+// Returns { filled, openCount }: what it filled, and how many spots were open before.
+function autoFill(shiftList, period, people, todayText, isAble) {
+  let open = shiftsInPeriod(shiftList, period).filter((s) => s.assignedTo === null && s.status === "open" && s.date >= todayText);
+  const openCount = open.length;
+  const filled = [];
+  try {
+    while (open.length > 0) {
+      // The hardest spot goes first: the one the fewest people can take. Count again each time,
+      // because the last pick may have made someone busy.
+      const rows = open.map((shift) => ({
+        shift,
+        count: people.filter((person) => isAble(person, shift, shiftList)).length,
+      }));
+      rows.sort((a, b) => a.count - b.count ||
+        (a.shift.date + a.shift.start).localeCompare(b.shift.date + b.shift.start) || a.shift.id - b.shift.id);
+      const { shift } = rows[0];
+      const name = pickForSpot(shift, people, shiftList, period, isAble);
+      if (name !== null) {
+        shift.assignedTo = name;
+        shift.status = "scheduled";
+        filled.push({ id: shift.id, name, date: shift.date, start: shift.start, end: shift.end, role: shift.role });
+      }
+      open = open.filter((s) => s !== shift); // done with this spot, filled or not
+    }
+  } catch (error) {
+    undoAutoFill(shiftList, filled); // put back anything already filled, then pass the error on
+    throw error;
+  }
+  return { filled, openCount };
+}
+
+// Is this spot still the way Auto-fill left it? item is one from autoFill's filled list.
+function isStillAutoFilled(shift, item) {
+  return Boolean(shift) && shift.id === item.id && shift.status === "scheduled" && shift.assignedTo === item.name &&
+    shift.date === item.date && shift.start === item.start && shift.end === item.end && shift.role === item.role;
+}
+
+// Reopens the spots Auto-fill filled, except any the manager has changed or removed since.
+function undoAutoFill(shiftList, filled) {
+  for (const item of filled) {
+    const shift = shiftList.find((s) => s.id === item.id);
+    if (isStillAutoFilled(shift, item)) {
+      shift.assignedTo = null;
+      shift.status = "open";
+    }
+  }
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
   module.exports = {
     dateAfter, periodDates, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
     checkTemplate, addTemplate, updateTemplate, removeTemplate,
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
-    hoursInPeriod, shiftProblems,
+    hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
   };
 }

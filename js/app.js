@@ -2986,3 +2986,50 @@ function handleRemoveTemplateClick(id) {
   removeTemplate(templates, id);
   render();
 }
+
+// Runs when a person is tapped in the spot panel. Someone who's off can still be picked:
+// the grid then flags it.
+function handlePickPersonClick(shiftId, name) {
+  const shift = findShift(shiftId);
+  try {
+    // { ...shift, assignedTo: [name] } copies the shift with the new person, as the Edit form would.
+    editShift(shift, { ...shift, assignedTo: [name] }, employees, roles);
+  } catch (error) {
+    showSpotError(error.message);
+    return;
+  }
+  render();
+  // Picked from a day's list with more spots left? Go back to it for the next one.
+  if (spotDate !== null && openSpotsOn(spotDate).length > 0) {
+    openSpotPanel(spotDate);
+  } else {
+    closeSpotPanel();
+  }
+}
+
+// Runs when "Auto-fill open spots" is pressed. canWork is yours (js/shifts.js): it decides who
+// can take a spot. Until it's written, this shows its message and changes nothing.
+function handleAutoFillClick() {
+  try {
+    const { filled, openCount } = autoFill(shifts, builderPeriod(), availabilityStaff(), todayText(), canWork);
+    autoFilled = [...autoFilled, ...filled]; // keep earlier ones, so their * and Undo still work
+    render();
+    if (openCount === 0) {
+      showBuilderMessage("There are no open spots to fill.");
+      return;
+    }
+    const left = openCount - filled.length;
+    showBuilderMessage(`Filled ${filled.length} of ${countText(openCount, "open spot")}. ` +
+      (left > 0 ? `Nobody is free for the other ${left}. ` : "") + "Check the ones marked * before you publish.");
+  } catch (error) {
+    showBuilderError(error.message);
+  }
+}
+
+function handleUndoAutoFillClick() {
+  const inPeriod = autoFilled.filter((item) => isInPeriod(item.date, builderPeriod()));
+  undoAutoFill(shifts, inPeriod);
+  autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
+  render();
+  showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
+}

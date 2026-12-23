@@ -1607,6 +1607,7 @@ span.team-spot {
 
 .builder-actions {
   display: flex;
+  margin-top: 12px;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -1812,4 +1813,41 @@ span.team-spot {
     flex-direction: column;
     font-size: 0.8rem;
   }
+}
+
+/* ----- Filling a spot ----- */
+.spot-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spot-choice {
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.spot-name {
+  display: block;
+  font-weight: 700;
+}
+
+.spot-detail {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.spot-busy {
+  color: var(--offered);
+  font-weight: 600;
+}
+
+.builder-cell.laptop-only {
+  height: auto;
+  font-size: 0.8rem;
+}
+
+.builder-cell.laptop-only + .builder-cell.laptop-only {
+  border-top: 1px solid var(--open-line);
 }

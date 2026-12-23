@@ -8,6 +8,8 @@
 let builderPeriodStart = null;   // the start date of the period on screen, or null to pick for you
 let builderWeek = 0;             // which week of the period: 0 is the first
 let isStartPanelOpen = false;    // are the three ways to start a period showing?
+let autoFilled = [];             // the spots Auto-fill filled last time (from autoFill), for the * and Undo
+let spotDate = null;             // the spot panel: the day its open spots are listed for, or null
 let templateIdBeingEdited = null; // which template the template panel is open for (null for a new one)
 
 // The period on screen. If none was picked: the first draft, or the last period.
@@ -99,6 +101,10 @@ function renderBuilder() {
   const isLast = period === periods[periods.length - 1];
   document.getElementById("builder-start-over").hidden = !isDraft || !isLast;
   document.getElementById("builder-start-next").hidden = isStartPanelOpen;
+  // Auto-fill is for drafts only: in a published period, employees would see its picks at once.
+  document.getElementById("builder-auto-fill").hidden = !isDraft || isStartPanelOpen;
+  document.getElementById("builder-undo-fill").hidden =
+    !isDraft || !shiftsInPeriod(shifts, period).some(isAutoFilled);
   renderStartPanel();
 
   // Going to another period, or a shorter one, could leave builderWeek past the end.
@@ -120,6 +126,7 @@ const MARKS = {
   preferred: "✓",
   off: "✕",
   partOff: "◪",
+  auto: "*",
   problem: "⚠\uFE0E", // \uFE0E asks for the plain symbol instead of the colored emoji
 };
 
@@ -201,6 +208,11 @@ function addLine(parent, className, text) {
   return line;
 }
 
+// Was this spot filled by Auto-fill, and not changed since?
+function isAutoFilled(shift) {
+  return autoFilled.some((item) => isStillAutoFilled(shift, item));
+}
+
 function openSpotsOn(date) {
   return shiftsOn(date).filter((s) => s.assignedTo === null);
 }
@@ -215,9 +227,23 @@ function openCell(date) {
     cell.setAttribute("aria-label", `${dayText(date)}: no open spots`);
     return cell;
   }
-  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(count, "open spot")}`, () => openDayList(date));
-  button.classList.add("has-open");
+  // Phone: one count for the day. It lists the day's open spots, or goes straight to the people
+  // when they're all the same shift.
+  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(count, "open spot")}`, () => openSpotPanel(date));
+  button.classList.add("has-open", "phone-only");
   addLine(button, "builder-count", `${count}!`);
+  // Laptop: a button for each shift with open spots, e.g. "10:30 AM–3:30 PM Kitchen 2!".
+  for (const group of groupShifts(openSpotsOn(date))) {
+    const spot = document.createElement("button");
+    spot.type = "button";
+    spot.className = "builder-cell has-open laptop-only";
+    spot.setAttribute("aria-label", `${dayText(date)}: ${countText(group.shifts.length, "open spot")}, ${spotText(group.shifts[0])}`);
+    spot.addEventListener("click", () => openPersonList(group.shifts[0].id));
+    addLine(spot, "builder-spot-time", timeRangeText(group.shifts[0].start, group.shifts[0].end));
+    addLine(spot, "role", group.shifts[0].role);
+    addLine(spot, "builder-count", `${group.shifts.length}!`);
+    cell.appendChild(spot);
+  }
   return cell;
 }
 
@@ -244,6 +270,9 @@ function personCell(person, date) {
   for (const shift of myShifts) {
     words.push(`${shift.role} ${timeRangeText(shift.start, shift.end)}`);
     words.push(...shiftProblems(shift, shifts, employees).map(friendlyWarning));
+    if (isAutoFilled(shift)) {
+      words.push("auto-filled");
+    }
   }
   words.push(...uniqueTimes(entries.preferred).map((e) => `prefers ${entryTimeText(e)}`));
   words.push(...uniqueTimes(entries.off).map((e) => `off ${entryTimeText(e)}`));
@@ -263,7 +292,7 @@ function personCell(person, date) {
   for (const shift of myShifts) {
     const hasProblem = shiftProblems(shift, shifts, employees).length > 0;
     const line = addLine(button, hasProblem ? "builder-shift has-problem" : "builder-shift", "");
-    const flags = hasProblem ? MARKS.problem : "";
+    const flags = (hasProblem ? MARKS.problem : "") + (isAutoFilled(shift) ? MARKS.auto : "");
     addLine(line, "phone-only", codes[shift.role] || shift.role.slice(0, 2).toUpperCase());
     addLine(line, "laptop-only", timeRangeText(shift.start, shift.end));
     addLine(line, "laptop-only role", shift.role);
@@ -279,6 +308,95 @@ function personCell(person, date) {
   return cell;
 }
 
+// ===== Filling a spot by hand =====
+// One panel with two lists: a day's open spots, then the people for one of them.
+
+// "kitchen 10:30 AM–3:30 PM"
+function spotText(shift) {
+  return `${shift.role} ${timeRangeText(shift.start, shift.end)}`;
+}
+
+function openSpotPanel(date) {
+  const groups = groupShifts(openSpotsOn(date));
+  spotDate = date; // so picking someone moves on to the day's next open spot
+  if (groups.length === 1) {
+    openPersonList(groups[0].shifts[0].id);
+    return;
+  }
+  showSpotPanel(`Open spots on ${dayText(date)}`, false);
+  const choices = document.getElementById("spot-choices");
+  for (const group of groups) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "spot-choice";
+    addLine(button, "spot-name role", group.shifts[0].role);
+    addLine(button, "spot-detail", `${timeRangeText(group.shifts[0].start, group.shifts[0].end)} · ${group.shifts.length} open`);
+    button.addEventListener("click", () => openPersonList(group.shifts[0].id));
+    choices.appendChild(button);
+  }
+}
+
+// Everyone with the role: preferred first, then no preference, then off (sortedPeople).
+function openPersonList(shiftId) {
+  const shift = findShift(shiftId);
+  showSpotPanel("Who works this?", true);
+  fillShiftPreview(document.getElementById("spot-preview"), shift);
+  const period = periodForDate(periods, shift.date);
+  const choices = document.getElementById("spot-choices");
+  const people = employees.filter((e) => e.roles.includes(shift.role));
+  if (people.length === 0) {
+    choices.insertAdjacentHTML("beforeend", `<p class="empty">Nobody has this role yet.</p>`);
+  }
+  for (const row of sortedPeople(people, [shift.date], shift.start, shift.end)) {
+    const { person } = row;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "spot-choice";
+    const mark = { preferred: `${MARKS.preferred} `, off: `${MARKS.off} `, none: "" }[row.preference];
+    addLine(button, "spot-name", mark + personLabel(row, entriesOn(person, shift.date), 1));
+    const details = [];
+    if (period) {
+      details.push(`${hoursInPeriod(person.name, shifts, period)}h this period`);
+    }
+    if (person.status === "invited") {
+      details.push("invite pending");
+    }
+    addLine(button, "spot-detail", details.join(" · "));
+    if (hasOverlap(person.name, shift, shifts)) {
+      const busy = shiftsOn(shift.date).filter((s) => s.assignedTo === person.name && s.start < shift.end && shift.start < s.end);
+      addLine(button, "spot-detail spot-busy", `${MARKS.problem} Already works ${busy.map(spotText).join(", ")}`);
+    }
+    button.addEventListener("click", () => handlePickPersonClick(shift.id, person.name));
+    choices.appendChild(button);
+  }
+}
+
+// Empties the panel and opens it. isPersonList adds the shift at the top, and Back if there's a
+// list of spots to go back to.
+function showSpotPanel(title, isPersonList) {
+  document.getElementById("spot-title").textContent = title;
+  document.getElementById("spot-preview").hidden = !isPersonList;
+  const canGoBack = spotDate !== null && groupShifts(openSpotsOn(spotDate)).length > 1;
+  document.getElementById("spot-back").hidden = !isPersonList || !canGoBack;
+  document.getElementById("spot-choices").innerHTML = "";
+  document.getElementById("spot-error").hidden = true;
+  const dialog = document.getElementById("spot-dialog");
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+  dialog.scrollTop = 0;
+}
+
+function closeSpotPanel() {
+  document.getElementById("spot-dialog").close();
+}
+
+function showSpotError(message) {
+  const error = document.getElementById("spot-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
 // Every code and symbol, explained. Role codes follow the roles in Settings.
 function renderBuilderLegend() {
   const legend = document.getElementById("builder-legend");
@@ -291,6 +409,7 @@ function renderBuilderLegend() {
     [MARKS.off, "Off all day"],
     [MARKS.partOff, "Off part of the day"],
     [MARKS.problem, "Problem: off, double-booked or wrong role"],
+    [MARKS.auto, "Auto-filled: check it"],
     ["·", "Nothing marked"],
     ["10h", "Hours in this period"],
     ["?", "Invite pending (after a name)"],
@@ -481,6 +600,17 @@ function setUpBuilder() {
   document.getElementById("builder-next").addEventListener("click", () => {
     builderWeek++;
     render();
+  });
+
+  // Filling spots
+  document.getElementById("builder-auto-fill").addEventListener("click", handleAutoFillClick);
+  document.getElementById("builder-undo-fill").addEventListener("click", handleUndoAutoFillClick);
+  const spotDialog = document.getElementById("spot-dialog");
+  document.getElementById("spot-back").addEventListener("click", () => openSpotPanel(spotDate));
+  document.getElementById("spot-close").addEventListener("click", closeSpotPanel);
+  closeOnBackdropClick(spotDialog, closeSpotPanel);
+  spotDialog.addEventListener("close", () => {
+    spotDate = null;
   });
 
   // Starting a period, and starting over
