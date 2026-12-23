@@ -4,7 +4,7 @@ A web app for scheduling cafe staff, made to work on iPhone and laptop. It is pl
 and JavaScript: nothing to install and no build step.
 
 - **Employees** see the schedule, drop and claim shifts, and mark and confirm their availability.
-- **The manager** adds, edits and removes shifts, approves claims, manages staff and roles, and
+- **The manager** builds and publishes each schedule period, approves claims, manages staff and roles, and
   sees the team's availability.
 
 It currently runs on sample data with no accounts or server, so **reloading the page resets your
@@ -38,6 +38,6 @@ Each test prints `PASS` or `FAIL`. Tests named "YOUR TURN" fail until that rule 
 | Folder | What's in it |
 | --- | --- |
 | `css/` | Styles |
-| `js/` | Shift and staff rules, text helpers, sample data and the page code (`app.js`) |
+| `js/` | Shift and staff rules, text helpers, sample data and the page code (`app.js`, and `builder.js` for the Schedule Builder) |
 | `tests/` | Tests for the rules and text helpers |
 | `docs/` | The spec, plus earlier design notes and plans |
