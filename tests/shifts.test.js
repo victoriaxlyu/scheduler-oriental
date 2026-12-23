@@ -1,12 +1,12 @@
-// Tests for the shift rules. Run in the terminal with:  node shifts.test.js
-// require() loads the functions that shifts.js shares through module.exports.
+// Tests for the shift rules. Run in the terminal with:  node tests/shifts.test.js
+// require() loads the functions that js/shifts.js shares through module.exports.
 const {
   dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
   periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
   entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
   splitDates, partOfEntry, lastMarkableDate, planAvailability, applyPlan, availabilityChanges, confirmAvailability, confirmationStatus,
   subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes,
-} = require("./shifts.js");
+} = require("../js/shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -304,7 +304,7 @@ test("restoreShift refuses a shift whose id is already in the list", () => {
   assert.strictEqual(shiftList.length, 5);
 });
 
-// ===== claimShift role check (TODO 9, you write this in shifts.js) =====
+// ===== claimShift role check (TODO 9, you write this in js/shifts.js) =====
 
 test("claimShift refuses an employee without the shift's role", () => {
   const { employees, shiftList } = makeTestData();
@@ -322,7 +322,7 @@ test("claimShift lets a multi-role employee claim", () => {
   assert.strictEqual(s.status, "pending");
 });
 
-// ===== addShift and removeShift (you write these in shifts.js) =====
+// ===== addShift and removeShift (you write these in js/shifts.js) =====
 
 test("addShift with one person adds one scheduled shift", () => {
   const { roles, employees, shiftList } = makeTestData();
@@ -944,7 +944,7 @@ test("joinNotes keeps both notes, each once", () => {
   assert.strictEqual(joinNotes("Class; Dentist", "Dentist"), "Class; Dentist");
 });
 
-// ----- YOUR TURN: these FAIL until you write subtractTime and mergeTimes in shifts.js -----
+// ----- YOUR TURN: these FAIL until you write subtractTime and mergeTimes in js/shifts.js -----
 
 test("subtractTime (yours): cuts off the start", () => {
   assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("11:00", "14:00")), [t("14:00", "17:00")]);

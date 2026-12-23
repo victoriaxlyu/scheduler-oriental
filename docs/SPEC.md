@@ -140,7 +140,7 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - Marking a date unavailable does not remove a shift already assigned. The employee must drop it
   using the normal rules, and My Availability tells them so (on the selected days and in their
   list of unavailable times).
-- Rules in `shifts.js` written by the user: `checkUnavailableEntry`, `addUnavailable`,
+- Rules in `js/shifts.js` written by the user: `checkUnavailableEntry`, `addUnavailable`,
   `removeUnavailable`, `isUnavailableFor`, `entryCoversDate`, `entriesOverlap`, `preferenceFor`
   (`off`, `preferred` or `none`), `splitDates` (past, closed and open dates), and, still to write,
   `subtractTime` (trim or split) and `mergeTimes` (join).
@@ -237,7 +237,7 @@ Manager only:
 - Laptop: full calendar as the default. (assumed)
 
 ## Build order
-1. Shift rules in `shifts.js`
+1. Shift rules in `js/shifts.js`
 2. Schedule page with sample data: calendar and list views, Available Shifts tab
 3. Working Drop, Claim and Approve buttons
 4. Availability and Schedule Builder

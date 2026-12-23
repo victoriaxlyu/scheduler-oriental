@@ -1,4 +1,4 @@
-// Shift rules. Used by the web page (app.js) and by the tests (shifts.test.js).
+// Shift rules. Used by the web page (js/app.js) and by the tests (tests/shifts.test.js).
 // Statuses: scheduled, offered, open, pending
 
 function dropShift(shift, reason, isEmergency) {
@@ -406,7 +406,7 @@ function isSameEntry(a, b) {
 // ===== trim and merge two times =====
 // These two decide what happens when a new time meets an old one on the same day.
 // `time`, `cut`, `a` and `b` are all { start, end } with real times like "13:00", never null:
-// a whole day arrives as 00:00 to 23:59. The tests are at the bottom of shifts.test.js.
+// a whole day arrives as 00:00 to 23:59. The tests are at the bottom of tests/shifts.test.js.
 
 // 1. What's left of `time` after taking `cut` out of it? Returns a list of { start, end }.
 //    cutFromList (below) uses it when the new entry is the OTHER type.
@@ -915,7 +915,7 @@ function restoreShift(shiftList, shift) {
 }
 
 // ===== YOUR TURN: addShift and removeShift =====
-// shifts.test.js already has tests for these. Run `node shifts.test.js` until they all PASS.
+// tests/shifts.test.js already has tests for these. Run `node tests/shifts.test.js` until they all PASS.
 
 // details is for ONE date: { date, start, end, role, assignedTo }.
 // assignedTo is a list with one entry per person needed: a name, or null for an open spot.
@@ -959,7 +959,7 @@ function removeShift(shiftList, shiftId) {
   return removed[0];
 }
 
-// Lets Node's require() use these functions (see shifts.test.js).
+// Lets Node's require() use these functions (see tests/shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
   module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,

@@ -33,7 +33,7 @@ const upcomingPeriod = { start: "2027-01-11", days: 14 };
 // false = changes to dates in the period are refused.
 const availabilitySettings = { dueDaysBefore: 7, allowLateChanges: true };
 
-// Same shape as the shift in shifts.test.js, plus role and droppedBy.
+// Same shape as the shift in tests/shifts.test.js, plus role and droppedBy.
 // droppedBy remembers who dropped a shift, even after assignedTo becomes null.
 // dropWasEmergency is true when it was a sick or emergency drop.
 // Weekdays 10:30-15:30, weekends 09:00-14:00, Christmas Eve and New Year's Eve 09:00-13:00.

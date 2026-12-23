@@ -1,8 +1,8 @@
-// Tests for the employee (staff) rules. Run in the terminal with:  node staff.test.js
-const { addEmployee, setEmployeeRoles, shiftsOutsideRoles } = require("./staff.js");
+// Tests for the employee (staff) rules. Run in the terminal with:  node tests/staff.test.js
+const { addEmployee, setEmployeeRoles, shiftsOutsideRoles } = require("../js/staff.js");
 const assert = require("node:assert");
 
-// The same tiny test runner as shifts.test.js.
+// The same tiny test runner as tests/shifts.test.js.
 let failures = 0;
 function test(name, fn) {
   try {

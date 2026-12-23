@@ -36,7 +36,7 @@ is scheduled into, or claims, a time they said they can't work.
 ## Decisions
 - Data: `employee.unavailable = [{ date, start, end, late }]`, one entry per day; `null` times = whole day.
 - `availabilitySettings = { dueDaysBefore, allowLateChanges }`, and
-  `upcomingPeriod = { start, days }` in `sample-data.js`.
+  `upcomingPeriod = { start, days }` in `js/sample-data.js`.
 - Due date = period start − `dueDaysBefore`. A change on the due date is on time.
 - Late and closed only apply to dates inside the upcoming period (Claude's call).
 - When changes are closed, removing is refused too. When they're allowed, a removal just removes,
@@ -47,8 +47,8 @@ is scheduled into, or claims, a time they said they can't work.
 - **User:** `checkUnavailableEntry`, `addUnavailable`, `removeUnavailable`, `isUnavailableFor`, the
   availability check in `claimShift`, and the handlers `handleMarkUnavailableSubmit`,
   `handleRemoveUnavailableClick` and `handleAvailabilitySettingsChange`. They're left as TODOs with
-  hints, with tests in `shifts.test.js`.
+  hints, with tests in `tests/shifts.test.js`.
   - `checkUnavailableEntry` was split out of `addUnavailable`, so the handler can check every
     selected day before saving any of them. That's the same pattern as `checkShiftDetails` and `addShift`.
 - **Claude:** due-date helpers, the `shiftWarnings` update, both tabs, the filters, the views,
-  styles, sample data and the SPEC.md update.
+  styles, sample data and the docs/SPEC.md update.

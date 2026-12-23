@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <!-- width=device-width makes phones use their real width instead of zooming out.
        viewport-fit=cover lets the page reach under the iPhone notch and home bar
-       (styles.css adds padding so nothing important is hidden there). -->
+       (css/styles.css adds padding so nothing important is hidden there). -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Oriental Cafe Scheduler</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header class="top-bar">
@@ -18,13 +18,13 @@
     </label>
   </header>
 
-  <!-- Tabs: at the bottom on iPhone, across the top on laptop (see styles.css). -->
+  <!-- Tabs: at the bottom on iPhone, across the top on laptop (see css/styles.css). -->
   <nav class="tabs" aria-label="Main">
     <button type="button" class="tab" data-tab="schedule">Schedule</button>
     <button type="button" class="tab" data-tab="available">
       Available Shifts <span id="available-count" class="count"></span>
     </button>
-    <!-- app.js shows My Availability to employees, and the last two to the manager. -->
+    <!-- js/app.js shows My Availability to employees, and the last two to the manager. -->
     <button type="button" class="tab" data-tab="my-availability">My Availability</button>
     <button type="button" class="tab" data-tab="team-availability">Team Availability</button>
     <button type="button" class="tab" data-tab="manage">Manage</button>
@@ -52,11 +52,11 @@
           <button type="button" id="next-btn">Next ›</button>
         </div>
 
-        <!-- Manager only: app.js shows it when "Viewing as" is Manager. -->
+        <!-- Manager only: js/app.js shows it when "Viewing as" is Manager. -->
         <button type="button" id="add-shift-btn" class="btn-primary" hidden>+ Add shift</button>
       </div>
 
-      <!-- app.js fills this in with the list, week or month view. -->
+      <!-- js/app.js fills this in with the list, week or month view. -->
       <div id="schedule-view"></div>
       <p id="schedule-legend" class="avail-legend">
         <span><span class="legend-swatch swatch-scheduled"></span> Scheduled</span>
@@ -78,7 +78,7 @@
       <p id="my-avail-banner" class="avail-banner"></p>
       <div id="confirm-box" class="confirm-box">
         <p id="confirm-text"></p>
-        <!-- Calls handleConfirmAvailabilityClick (bottom of app.js). -->
+        <!-- Calls handleConfirmAvailabilityClick (bottom of js/app.js). -->
         <button type="button" id="confirm-btn" class="btn-primary"></button>
       </div>
       <p class="tab-help">
@@ -261,8 +261,8 @@
   </main>
 
   <!-- Drop panel. <dialog> is a built-in pop-up box that lives inside the page:
-       app.js opens it with showModal(), which dims the page behind it.
-       styles.css makes it a bottom sheet on iPhone and a centered box on laptop. -->
+       js/app.js opens it with showModal(), which dims the page behind it.
+       css/styles.css makes it a bottom sheet on iPhone and a centered box on laptop. -->
   <dialog id="drop-dialog" class="sheet" aria-labelledby="drop-title">
     <!-- novalidate: we show our own error inside the form instead of the browser's bubble. -->
     <form id="drop-form" novalidate>
@@ -290,7 +290,7 @@
   </dialog>
 
   <!-- Add / Edit shift panel (manager only). Same look as the Drop panel.
-       app.js switches the title, the button text and the "People needed" field
+       js/app.js switches the title, the button text and the "People needed" field
        between Add and Edit. -->
   <dialog id="shift-dialog" class="sheet" aria-labelledby="shift-title">
     <form id="shift-form" novalidate>
@@ -341,7 +341,7 @@
           <label for="shift-people" class="field-label">People needed</label>
           <input type="number" id="shift-people" min="1" max="20" step="1" value="1" inputmode="numeric">
         </div>
-        <!-- app.js puts one dropdown here per person needed. -->
+        <!-- js/app.js puts one dropdown here per person needed. -->
         <div class="field-wide person-picks" id="shift-person-list"></div>
       </div>
 
@@ -385,7 +385,7 @@
       <p id="preview-error" class="form-error" role="alert" hidden></p>
       <div class="sheet-actions">
         <button type="button" id="preview-back">Go back</button>
-        <!-- Calls your handleConfirmPreviewClick (bottom of app.js). -->
+        <!-- Calls your handleConfirmPreviewClick (bottom of js/app.js). -->
         <button type="button" id="preview-confirm" class="btn-primary">Confirm changes</button>
       </div>
     </form>
@@ -405,7 +405,7 @@
     </form>
   </dialog>
 
-  <!-- Staff panel (manager only). One panel with three views that app.js switches between:
+  <!-- Staff panel (manager only). One panel with three views that js/app.js switches between:
        the staff list, the Add/Edit employee form, and the invite link after adding someone. -->
   <dialog id="staff-dialog" class="sheet" aria-labelledby="staff-title">
     <form id="staff-form" novalidate>
@@ -462,11 +462,11 @@
     </form>
   </dialog>
 
-  <!-- Order matters: app.js uses things defined in the files before it. -->
-  <script src="shifts.js"></script>
-  <script src="staff.js"></script>
-  <script src="labels.js"></script>
-  <script src="sample-data.js"></script>
-  <script src="app.js"></script>
+  <!-- Order matters: js/app.js uses things defined in the files before it. -->
+  <script src="js/shifts.js"></script>
+  <script src="js/staff.js"></script>
+  <script src="js/labels.js"></script>
+  <script src="js/sample-data.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

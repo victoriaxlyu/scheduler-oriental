@@ -1,5 +1,5 @@
 // Text helpers, written by Claude: they turn stored data into words for the page.
-// Used by the web page (app.js) and by the tests (labels.test.js).
+// Used by the web page (js/app.js) and by the tests (tests/labels.test.js).
 
 // "15:30" → "3:30 PM"
 function formatTime(text) {
@@ -75,7 +75,7 @@ function personLabel(row, entries, dayCount) {
   return words.length === 0 ? row.person.name : `${row.person.name} (${words.join(", ")})`;
 }
 
-// One line of the availability preview, from an item of availabilityChanges (shifts.js):
+// One line of the availability preview, from an item of availabilityChanges (js/shifts.js):
 // "Your Unavailable 1:00–5:00 PM on Tue, Jan 12 becomes 2:00–5:00 PM."
 // dayText is the page's function that turns "2027-01-12" into "Tue, Jan 12".
 function changeText(change, dayText) {

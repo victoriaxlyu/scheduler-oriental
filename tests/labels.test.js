@@ -1,8 +1,8 @@
-// Tests for the text helpers. Run in the terminal with:  node labels.test.js
-const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText } = require("./labels.js");
+// Tests for the text helpers. Run in the terminal with:  node tests/labels.test.js
+const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText } = require("../js/labels.js");
 const assert = require("node:assert");
 
-// The same tiny test runner as shifts.test.js.
+// The same tiny test runner as tests/shifts.test.js.
 let failures = 0;
 function test(name, fn) {
   try {

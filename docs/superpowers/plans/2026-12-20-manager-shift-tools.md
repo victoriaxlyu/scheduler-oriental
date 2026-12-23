@@ -14,25 +14,25 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
 
 **Goal:** The manager can see drop details, and can add, edit and remove shifts from on-page panels.
 **Architecture:**
-- Rules go in `shifts.js`. They are pure functions that take the data as arguments so Node can test them.
-- The UI goes in `app.js`, `index.html` and `styles.css`, and reuses the `.sheet` dialog pattern from the drop panel.
+- Rules go in `js/shifts.js`. They are pure functions that take the data as arguments so Node can test them.
+- The UI goes in `js/app.js`, `index.html` and `css/styles.css`, and reuses the `.sheet` dialog pattern from the drop panel.
 - Every state change ends with `render()`.
 
 **Tech Stack:** plain HTML, CSS and JS; Node's built-in `node:assert` for tests; no dependencies.
-**Spec:** `SPEC.md`. Task 1 updates it.
+**Spec:** `docs/SPEC.md`. Task 1 updates it.
 
 ## Decisions (from the user)
 - **Emergency flag:** a new field, `dropWasEmergency` (true/false).
   - The user adds `shift.dropWasEmergency = isEmergency;` to `dropShift`.
   - The user clears it in `cancelDrop`.
-  - Claude leaves TODO 6 in `shifts.js` for both.
+  - Claude leaves TODO 6 in `js/shifts.js` for both.
 - **People needed = N separate shifts.** The chosen employee goes on the first shift, and the rest are `open`. The Edit form leaves out "people needed".
 - **Tests:** Claude writes failing tests for `addShift` and `removeShift`, and the user makes them pass.
 - **Commits:** Claude commits after each task. The user commits their own TODO work.
 
 ## Global Constraints
 - Use plain HTML, CSS and JS, and keep it beginner-readable. Explain new ideas in comments.
-- Role names are not hardcoded. Read them from `roles` in `sample-data.js`.
+- Role names are not hardcoded. Read them from `roles` in `js/sample-data.js`.
 - Each employee has exactly one role. An assigned employee must match the shift's role.
 - Manager-only UI shows only when `currentUser === "Manager"`. Employees never see a drop reason.
 - No browser pop-ups in the new features. Errors show inside the panel.
@@ -50,23 +50,23 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
 
 ### Task 1: SPEC, emergency field data, and drop details for the manager
 
-**Files:** Modify `SPEC.md`, `sample-data.js`, `shifts.js` (TODO comments only), `app.js` (`shiftCard`), `styles.css`.
+**Files:** Modify `docs/SPEC.md`, `js/sample-data.js`, `js/shifts.js` (TODO comments only), `js/app.js` (`shiftCard`), `css/styles.css`.
 
 **Interfaces:**
 - Produces: shift field `dropWasEmergency: boolean`.
-- Produces: `dropDetails(shift) -> HTMLElement | null` in `app.js`.
+- Produces: `dropDetails(shift) -> HTMLElement | null` in `js/app.js`.
 
 - [ ] **Step 1: Copy this plan** to `docs/superpowers/plans/2026-12-20-manager-shift-tools.md`.
-- [ ] **Step 2: Update SPEC.md.**
+- [ ] **Step 2: Update docs/SPEC.md.**
   - Shift rules: "Each drop also records whether it was an emergency (`dropWasEmergency`)."
   - Screens, Schedule section, a manager-only bullet: "On `offered`, `open` and `pending` shifts the manager sees who dropped it, the reason, and Emergency or Regular drop. Other employees never see the reason."
   - A manager-only bullet: "**Add, Edit, Remove shifts**: an Add shift button, and Edit and Remove on every shift. The form has date, start, end, role, number of people needed (Add only; N people makes N separate shifts, the chosen employee on the first) and an optional employee with the matching role. Clicking a day in the calendar opens Add with that date filled in. Remove asks for confirmation on the page and names the assigned person, if there is one. A shift with nobody assigned is `open`."
   - Shift rules: "**Edit**: changing the assigned employee clears any drop or claim; the shift becomes `scheduled`, or `open` if nobody. If a role change means a pending claimer no longer matches, the claim is cleared."
-- [ ] **Step 3: Update `sample-data.js`.** Add `dropWasEmergency: false` to every shift, and set it to `true` on ids 17, 29 and 32. Update the shape comment.
-- [ ] **Step 4: Add TODO 6 comments to `shifts.js`.** Don't write the code:
+- [ ] **Step 3: Update `js/sample-data.js`.** Add `dropWasEmergency: false` to every shift, and set it to `true` on ids 17, 29 and 32. Update the shape comment.
+- [ ] **Step 4: Add TODO 6 comments to `js/shifts.js`.** Don't write the code:
   - In `dropShift`: `// TODO 6: remember the checkbox: shift.dropWasEmergency = isEmergency;`
   - In `cancelDrop`: `// TODO 6: also reset shift.dropWasEmergency = false;`
-- [ ] **Step 5: Add `dropDetails(shift)` to `app.js`.**
+- [ ] **Step 5: Add `dropDetails(shift)` to `js/app.js`.**
   - It returns `null` unless `currentUser === "Manager"`, `shift.droppedBy` is set, and the status is `offered`, `open` or `pending`.
   - Otherwise it returns `<div class="drop-info">`, built with `createElement` and `textContent`, containing:
     - "Dropped by {droppedBy}"
@@ -77,12 +77,12 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
   - As Manager, the Dec 22 shift shows "Dropped by Amy · Regular drop · Reason: Family event", and the Dec 23 shift shows Emergency.
   - As Amy, no reasons appear.
   - Drop a shift with the reason `<b>Car</b> & "flat"`, then view as Manager: the text shows exactly as typed. This needs the user's TODO 6, which only affects the tag.
-  - `node shifts.test.js` still passes.
+  - `node tests/shifts.test.js` still passes.
 - [ ] **Step 7: Commit** with the message `Show drop details to the manager; spec for manager shift tools`.
 
 ### Task 2: `checkShiftDetails` and `editShift` (Claude's rules, test-first)
 
-**Files:** Modify `shifts.js`, `shifts.test.js`.
+**Files:** Modify `js/shifts.js`, `tests/shifts.test.js`.
 
 **Interfaces:**
 - Produces: `checkShiftDetails(details, employees, roles)`. It returns nothing and throws an `Error` when something is wrong. `details` is `{ date, start, end, role, assignedTo }` with `assignedTo` a name or `null`.
@@ -94,7 +94,7 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
   - "Pick a role"
   - "{name} works {theirRole}, not {role}"
 
-- [ ] **Step 1: Restructure the tests.** Add a small runner at the top of `shifts.test.js` and keep the user's three console lines as they are.
+- [ ] **Step 1: Restructure the tests.** Add a small runner at the top of `tests/shifts.test.js` and keep the user's three console lines as they are.
   ```js
   const assert = require("node:assert");
   let failures = 0;
@@ -119,8 +119,8 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
   - `editShift removing the employee makes it open with no drop record`: status `"open"`, `droppedBy` is `null`.
   - `editShift keeps an offered shift offered when only the time changes`.
   - `editShift clears a pending claim when the claimer no longer matches the role`: on shift 3, change the role to cashier with `assignedTo: null`. The status goes back to `"open"`, `claimedBy` is `null`, and `droppedBy` stays "Amy".
-- [ ] **Step 3: Run the tests.** `node shifts.test.js` should show FAIL "editShift is not a function" and the original three lines unchanged.
-- [ ] **Step 4: Implement both functions in `shifts.js`.**
+- [ ] **Step 3: Run the tests.** `node tests/shifts.test.js` should show FAIL "editShift is not a function" and the original three lines unchanged.
+- [ ] **Step 4: Implement both functions in `js/shifts.js`.**
   - Times compare as `"HH:MM"` text.
   - An assignment change means `details.assignedTo !== shift.assignedTo`. When it happens, reset the drop and claim fields and set the status from `assignedTo`.
   - If there's a claimer whose role differs from the new role, clear `claimedBy` and set the status to `offered` if someone is assigned, otherwise `open`.
@@ -129,14 +129,14 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
 
 ### Task 3: Failing tests and TODO stubs for the user's `addShift` and `removeShift`
 
-**Files:** Modify `shifts.test.js`, and `shifts.js` (stubs and hints only).
+**Files:** Modify `tests/shifts.test.js`, and `js/shifts.js` (stubs and hints only).
 
 **Interfaces:**
 - Produces `addShift(shiftList, details, employees, roles)`, which returns an array of the new shifts. `details` adds `peopleNeeded` (a number).
 - Produces `removeShift(shiftList, shiftId)`, which returns the removed shift.
 - Both are exported. Messages: "People needed must be at least 1" and "Shift not found".
 
-- [ ] **Step 1: Add stubs to `shifts.js`.** Each stub body is `throw new Error("addShift isn't written yet");` (or `removeShift`). Each gets a TODO with hints:
+- [ ] **Step 1: Add stubs to `js/shifts.js`.** Each stub body is `throw new Error("addShift isn't written yet");` (or `removeShift`). Each gets a TODO with hints:
   - call `checkShiftDetails` first
   - the next id is `Math.max(...shiftList.map(s => s.id)) + 1`
   - make `peopleNeeded` shifts, with the employee on the first one only
@@ -157,11 +157,11 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
 
 ### Task 4: Shift form (Add and Edit), manager buttons, and day click
 
-**Files:** Modify `index.html`, `styles.css`, `app.js`.
+**Files:** Modify `index.html`, `css/styles.css`, `js/app.js`.
 
 **Interfaces:**
 - Consumes `editShift` and `checkShiftDetails` from Task 2, and `addShift` from Task 3.
-- Produces these functions in `app.js`:
+- Produces these functions in `js/app.js`:
   - `openAddShiftForm(dateText)`
   - `openEditShiftForm(shiftId)`
   - `closeShiftForm()`
@@ -180,7 +180,7 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
   - Buttons "Cancel" and a submit button, "Add shift" or "Save changes".
   - The form uses `novalidate`.
 - [ ] **Step 2: Add the styles.** Reuse `.sheet`, `.field-label`, `.form-error` and `.sheet-actions`. Lay out the date and time fields in a 2-column grid on laptop and stacked on phone. All inputs are 16px or more, at least 44px tall, and full width.
-- [ ] **Step 3: Write the panel logic in `app.js`.**
+- [ ] **Step 3: Write the panel logic in `js/app.js`.**
   - `fillEmployeeOptions` lists only `employees` whose role is the chosen one. If the selected person no longer matches, it resets to "Nobody yet".
   - The role `change` event calls it.
   - Closing follows the drop panel: Cancel, the backdrop and Esc.
@@ -201,11 +201,11 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
 
 ### Task 5: Remove confirmation panel
 
-**Files:** Modify `index.html`, `app.js` (and `styles.css` only if needed).
+**Files:** Modify `index.html`, `js/app.js` (and `css/styles.css` only if needed).
 
 **Interfaces:**
 - Consumes `removeShift` from Task 3.
-- Produces these functions in `app.js`:
+- Produces these functions in `js/app.js`:
   - `openRemovePanel(shiftId)`
   - `closeRemovePanel()`
   - `showRemoveError(message)`
@@ -234,6 +234,6 @@ The manager can't yet see why shifts were dropped, and can't add, edit or remove
 Recommended: **Native** (superpowers:executing-plans). There are 5 small tasks in one session that share state names closely, and each task has its own test and browser check. After that, one reviewer checks the whole change. Say if you'd rather use subagent-driven.
 
 ## Final verification
-- `node shifts.test.js`: the Task 2 tests pass, and only the 8 `addShift`/`removeShift` tests fail, until the user writes them.
+- `node tests/shifts.test.js`: the Task 2 tests pass, and only the 8 `addShift`/`removeShift` tests fail, until the user writes them.
 - After the user's TODOs, everything should pass.
 - A full click-through as Manager, Amy and Ben at phone and laptop sizes, with no console errors.

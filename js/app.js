@@ -1,5 +1,5 @@
-// app.js builds the Schedule page.
-// It loads after shifts.js (the rules) and sample-data.js, so it can use
+// js/app.js builds the Schedule page.
+// It loads after js/shifts.js (the rules) and js/sample-data.js, so it can use
 // dropShift, claimShift, approveClaim, employees and shifts.
 
 // ===== Labels shown next to shifts that stand out =====
@@ -210,7 +210,7 @@ function shiftCard(shift, showClaim) {
     addButton(actions, "Cancel drop", () => handleCancelDropClick(shift.id), false);
   }
   if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && hasRole(currentUser, shift.role)) {
-    // isUnavailableFor is yours (shifts.js). Instead of a Claim that would be refused, say why.
+    // isUnavailableFor is yours (js/shifts.js). Instead of a Claim that would be refused, say why.
     if (isUnavailableFor(currentEmployee(), shift)) {
       const note = document.createElement("span");
       note.className = "unavailable-note";
@@ -631,7 +631,7 @@ function moveFocus(step) {
 
 
 // ===== Availability (phase 4) =====
-// The rules (adding, removing, "is this person unavailable?") are in shifts.js.
+// The rules (adding, removing, "is this person unavailable?") are in js/shifts.js.
 // This part draws the two tabs: My Availability (employees) and Team Availability (manager).
 
 // The calendars start on the month the upcoming period starts.
@@ -694,7 +694,7 @@ function periodText() {
 // The employee's Confirm box on My Availability, and the reminder on the other tabs.
 function renderConfirmation() {
   const person = currentEmployee();
-  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (shifts.js)
+  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   const isLate = isPastDue(upcomingPeriod, availabilitySettings, todayText());
   const request = isLate
@@ -824,7 +824,7 @@ function handleEditAvailabilitySubmit() {
 
 // ----- The preview: what will change, before it's saved -----
 
-// Shows a plan from planAvailability (shifts.js). Confirm saves it; Go back forgets it.
+// Shows a plan from planAvailability (js/shifts.js). Confirm saves it; Go back forgets it.
 function openPreview(plan) {
   availabilityPlan = plan;
   const list = document.getElementById("preview-list");
@@ -1300,7 +1300,7 @@ function dayPeople(dateText, people) {
     if (row.shifts.length > 0) {
       groups.working.push(row);
     } else {
-      // preferenceFor is yours (shifts.js). It returns "preferred", "off" or "none", which are
+      // preferenceFor is yours (js/shifts.js). It returns "preferred", "off" or "none", which are
       // also the names of the groups, so groups[...] picks the right one.
       groups[preferenceFor(person, wholeDay)].push(row);
     }
@@ -1688,7 +1688,7 @@ function teamDayCell(date, month) {
     cell.appendChild(tag);
   }
 
-  // Phone: counts. Laptop: chips (styles.css shows one or the other).
+  // Phone: counts. Laptop: chips (css/styles.css shows one or the other).
   const counts = document.createElement("span");
   counts.className = "team-counts";
   const addCount = (className, text) => {
@@ -2766,7 +2766,7 @@ function handleEditEmployeeSubmit() {
 // Runs when Undo is pressed. shift is the one removeShift returned.
 function handleUndoRemove(shift) {
   try {
-    restoreShift(shifts, shift);   // puts it back (from shifts.js)
+    restoreShift(shifts, shift);   // puts it back (from js/shifts.js)
     hideUndoToast();               // also cancels the timer, so nobody is notified
     render();
   } catch (error) {

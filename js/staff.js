@@ -1,5 +1,5 @@
-// Employee (staff) rules, written by Claude. Used by the web page (app.js) and the tests
-// (staff.test.js). An employee looks like:
+// Employee (staff) rules, written by Claude. Used by the web page (js/app.js) and the tests
+// (tests/staff.test.js). An employee looks like:
 // { name, email, roles: ["kitchen"], status: "active" or "invited", inviteToken, unavailable: [], preferred: [], confirmations: [] }
 
 // Shared checks for a list of roles picked in the Staff form.
