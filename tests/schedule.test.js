@@ -3,6 +3,7 @@ const {
   nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod,
   checkTemplate, addTemplate, updateTemplate, removeTemplate,
   shiftsFromTemplates, copyDetails, startPeriod, startOver, setPeriodSettings,
+  hoursInPeriod, shiftProblems,
 } = require("../js/schedule.js");
 const assert = require("node:assert");
 
@@ -321,6 +322,40 @@ test("setPeriodSettings refuses lengths and days that don't make sense", () => {
     assert.throws(() => setPeriodSettings(settings, { weeks: 2, releaseDaysBefore }), /whole number of days/);
   }
   assert.deepStrictEqual(settings, makeSettings());
+});
+
+// ===== The grid =====
+
+test("hoursInPeriod adds up one person's shifts, including half hours", () => {
+  const list = [makeShift(1, MONDAY), makeShift(2, "2027-01-12"), makeShift(3, "2027-01-13", { start: "09:00", end: "13:30" })];
+  assert.strictEqual(hoursInPeriod("Amy", list, makePeriods()[1]), 14.5);
+});
+
+test("hoursInPeriod ignores other people, open spots and other periods", () => {
+  const list = [makeShift(1, MONDAY, { assignedTo: "Ben" }), makeShift(2, MONDAY, { assignedTo: null }), makeShift(3, "2027-01-10")];
+  assert.strictEqual(hoursInPeriod("Amy", list, makePeriods()[1]), 0);
+});
+
+test("shiftProblems is empty for a normal shift and for an open spot", () => {
+  const list = [makeShift(1, MONDAY), makeShift(2, MONDAY, { assignedTo: null, status: "open" })];
+  assert.deepStrictEqual(shiftProblems(list[0], list, makeStaff()), []);
+  assert.deepStrictEqual(shiftProblems(list[1], list, makeStaff()), []);
+});
+
+test("shiftProblems finds someone who is off", () => {
+  const s = makeShift(1, MONDAY);
+  const problems = shiftProblems(s, [s], [person("Amy", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] })]);
+  assert.deepStrictEqual(problems, ["Amy is unavailable on 2027-01-11"]);
+});
+
+test("shiftProblems finds overlapping shifts", () => {
+  const list = [makeShift(1, MONDAY), makeShift(2, MONDAY, { start: "15:00", end: "18:00" })];
+  assert.deepStrictEqual(shiftProblems(list[0], list, makeStaff()), ["Amy already works 15:00–18:00 on 2027-01-11"]);
+});
+
+test("shiftProblems finds someone without the role", () => {
+  const s = makeShift(1, MONDAY, { assignedTo: "Carla" });
+  assert.deepStrictEqual(shiftProblems(s, [s], makeStaff()), ["Carla doesn't work kitchen"]);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

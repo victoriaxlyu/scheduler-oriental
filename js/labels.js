@@ -131,7 +131,26 @@ function weekdaysText(weekdays) {
   return parts.join(", ");
 }
 
+// A short code for each role, for the Builder's small cells: { kitchen: "K", cashier: "C" }.
+// Each code is the shortest start of the name that no other role starts with.
+function roleCodes(roles) {
+  const codes = {};
+  for (const role of roles) {
+    const name = role.toUpperCase();
+    const others = roles.filter((other) => other !== role).map((other) => other.toUpperCase());
+    let length = 1;
+    // Add letters while another role starts the same way, or while the code ends in a space.
+    // If the whole name is the start of another role ("cook", "cook lead"), stop at the whole name.
+    while (length < name.length &&
+        (name[length - 1] === " " || others.some((other) => other.startsWith(name.slice(0, length))))) {
+      length++;
+    }
+    codes[role] = name.slice(0, length);
+  }
+  return codes;
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes };
 }

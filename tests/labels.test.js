@@ -1,5 +1,5 @@
 // Tests for the text helpers. Run in the terminal with:  node tests/labels.test.js
-const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText } = require("../js/labels.js");
+const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes } = require("../js/labels.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -137,6 +137,18 @@ test("weekdaysText joins days in a row, Monday first", () => {
   assert.strictEqual(weekdaysText([1, 3]), "Mon, Wed");
   assert.strictEqual(weekdaysText([0, 5, 1, 2]), "Mon–Tue, Fri, Sun");
   assert.strictEqual(weekdaysText([0, 1, 2, 3, 4, 5, 6]), "Every day");
+});
+
+test("roleCodes uses the first letter when it's enough", () => {
+  assert.deepStrictEqual(roleCodes(["kitchen", "cashier"]), { kitchen: "K", cashier: "C" });
+});
+
+test("roleCodes adds letters until the codes differ", () => {
+  assert.deepStrictEqual(roleCodes(["cashier", "cook"]), { cashier: "CA", cook: "CO" });
+});
+
+test("roleCodes copes with one name being the start of another", () => {
+  assert.deepStrictEqual(roleCodes(["cook", "cook lead"]), { cook: "COOK", "cook lead": "COOK L" });
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

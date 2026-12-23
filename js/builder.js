@@ -107,6 +107,200 @@ function renderBuilder() {
   document.getElementById("builder-week").textContent = `Week ${builderWeek + 1} of ${weeks}`;
   document.getElementById("builder-prev").disabled = builderWeek === 0;
   document.getElementById("builder-next").disabled = builderWeek === weeks - 1;
+
+  renderGrid(period);
+  renderBuilderLegend();
+}
+
+// ===== The grid =====
+// One week: the Open row, then one row per person. It's a real <table>, so screen readers can say
+// which person and day a cell is for. Phones show codes; laptops show times (see css/styles.css).
+
+const MARKS = {
+  preferred: "✓",
+  off: "✕",
+  partOff: "◪",
+  problem: "⚠\uFE0E", // \uFE0E asks for the plain symbol instead of the colored emoji
+};
+
+function renderGrid(period) {
+  const dates = periodDates(period).slice(builderWeek * 7, builderWeek * 7 + 7);
+  const table = document.createElement("table");
+  table.className = "builder-table";
+
+  const head = document.createElement("thead");
+  const dayRow = document.createElement("tr");
+  dayRow.className = "builder-days";
+  dayRow.appendChild(headerCell("Person", "col"));
+  for (const date of dates) {
+    const cell = headerCell("", "col");
+    const day = parseDate(date);
+    const weekday = document.createElement("span");
+    weekday.textContent = day.toLocaleDateString("en-US", { weekday: "short" });
+    const number = document.createElement("span");
+    number.className = "builder-date";
+    number.textContent = day.getDate();
+    cell.replaceChildren(weekday, number);
+    cell.setAttribute("aria-label", dayText(date));
+    if (date === todayText()) {
+      cell.classList.add("is-today");
+    }
+    dayRow.appendChild(cell);
+  }
+  const openRow = document.createElement("tr");
+  openRow.className = "builder-open";
+  openRow.appendChild(headerCell("Open", "row"));
+  for (const date of dates) {
+    openRow.appendChild(openCell(date));
+  }
+  // Both rows go in the <thead>, so they can stay at the top together while the page scrolls.
+  head.append(dayRow, openRow);
+
+  const body = document.createElement("tbody");
+  for (const person of availabilityStaff()) {
+    const row = document.createElement("tr");
+    const name = headerCell(person.name + (person.status === "invited" ? " ?" : ""), "row");
+    const hours = document.createElement("span");
+    hours.className = "builder-hours";
+    hours.textContent = `${hoursInPeriod(person.name, shifts, period)}h`;
+    name.appendChild(hours);
+    row.appendChild(name);
+    for (const date of dates) {
+      row.appendChild(personCell(person, date));
+    }
+    body.appendChild(row);
+  }
+  table.append(head, body);
+  document.getElementById("builder-grid").replaceChildren(table);
+}
+
+function headerCell(text, scope) {
+  const cell = document.createElement("th");
+  cell.scope = scope; // "col" heads a column, "row" heads a row
+  cell.textContent = text;
+  return cell;
+}
+
+// A <td> holding one button that fills it.
+function buttonCell(label, onClick) {
+  const cell = document.createElement("td");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "builder-cell";
+  button.setAttribute("aria-label", label); // read out instead of the codes
+  button.addEventListener("click", onClick);
+  cell.appendChild(button);
+  return { cell, button };
+}
+
+function addLine(parent, className, text) {
+  const line = document.createElement("span");
+  line.className = className;
+  line.textContent = text;
+  parent.appendChild(line);
+  return line;
+}
+
+function openSpotsOn(date) {
+  return shiftsOn(date).filter((s) => s.assignedTo === null);
+}
+
+// The Open row: "2!" when two spots are open that day.
+function openCell(date) {
+  const count = openSpotsOn(date).length;
+  if (count === 0) {
+    const cell = document.createElement("td");
+    cell.className = "builder-none";
+    cell.textContent = "·";
+    cell.setAttribute("aria-label", `${dayText(date)}: no open spots`);
+    return cell;
+  }
+  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(count, "open spot")}`, () => openDayList(date));
+  button.classList.add("has-open");
+  addLine(button, "builder-count", `${count}!`);
+  return cell;
+}
+
+// What someone marked for a day: "✓", "✕", "◪", "✓◪", or "" for nothing.
+function availabilityMark(entries) {
+  let mark = "";
+  if (entries.preferred.length > 0) {
+    mark += MARKS.preferred;
+  }
+  if (entries.off.length > 0) {
+    mark += entries.off.some((e) => e.start === null) ? MARKS.off : MARKS.partOff;
+  }
+  return mark;
+}
+
+// One person on one day: their shifts, then what they marked.
+function personCell(person, date) {
+  const entries = entriesOn(person, date);
+  const myShifts = shiftsOn(date).filter((s) => s.assignedTo === person.name);
+  const codes = roleCodes(roles);
+
+  // The same thing in words, for screen readers.
+  const words = [];
+  for (const shift of myShifts) {
+    words.push(`${shift.role} ${timeRangeText(shift.start, shift.end)}`);
+    words.push(...shiftProblems(shift, shifts, employees).map(friendlyWarning));
+  }
+  words.push(...uniqueTimes(entries.preferred).map((e) => `prefers ${entryTimeText(e)}`));
+  words.push(...uniqueTimes(entries.off).map((e) => `off ${entryTimeText(e)}`));
+  if (words.length === 0) {
+    words.push("nothing marked");
+  }
+
+  // One shift opens Edit. Anything else opens the day's list, which has every shift and Add shift.
+  const { cell, button } = buttonCell(`${person.name}, ${dayText(date)}: ${words.join(", ")}`, () => {
+    if (myShifts.length === 1) {
+      openEditShiftForm(myShifts[0].id);
+    } else {
+      openDayList(date);
+    }
+  });
+
+  for (const shift of myShifts) {
+    const hasProblem = shiftProblems(shift, shifts, employees).length > 0;
+    const line = addLine(button, hasProblem ? "builder-shift has-problem" : "builder-shift", "");
+    const flags = hasProblem ? MARKS.problem : "";
+    addLine(line, "phone-only", codes[shift.role] || shift.role.slice(0, 2).toUpperCase());
+    addLine(line, "laptop-only", timeRangeText(shift.start, shift.end));
+    addLine(line, "laptop-only role", shift.role);
+    addLine(line, "builder-flag", flags);
+  }
+  const mark = availabilityMark(entries);
+  if (mark !== "") {
+    const isOff = entries.off.length > 0;
+    addLine(button, isOff ? "builder-mark off-label" : "builder-mark preferred-label", mark);
+  } else if (myShifts.length === 0) {
+    addLine(button, "builder-mark builder-none", "·");
+  }
+  return cell;
+}
+
+// Every code and symbol, explained. Role codes follow the roles in Settings.
+function renderBuilderLegend() {
+  const legend = document.getElementById("builder-legend");
+  legend.innerHTML = "";
+  const codes = roleCodes(roles);
+  const items = [
+    ...roles.map((role) => [codes[role], capitalize(role)]),
+    ["2!", "Open spots that day"],
+    [MARKS.preferred, "Prefers to work"],
+    [MARKS.off, "Off all day"],
+    [MARKS.partOff, "Off part of the day"],
+    [MARKS.problem, "Problem: off, double-booked or wrong role"],
+    ["·", "Nothing marked"],
+    ["10h", "Hours in this period"],
+    ["?", "Invite pending (after a name)"],
+  ];
+  for (const [code, meaning] of items) {
+    const item = document.createElement("span");
+    addLine(item, "legend-code", code);
+    item.append(` ${meaning}`);
+    legend.appendChild(item);
+  }
 }
 
 // The three ways to start the next period.

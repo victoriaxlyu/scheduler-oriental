@@ -200,11 +200,45 @@ function startOver(periods, shiftList, period) {
   periods.pop();
 }
 
+// ===== The Builder grid =====
+
+// "13:30" → 13.5
+function hoursFromTime(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours + minutes / 60;
+}
+
+// How many hours someone works in a period.
+function hoursInPeriod(name, shiftList, period) {
+  let total = 0;
+  for (const shift of shiftsInPeriod(shiftList, period)) {
+    if (shift.assignedTo === name) {
+      total += hoursFromTime(shift.end) - hoursFromTime(shift.start);
+    }
+  }
+  return total;
+}
+
+// What's wrong with who is on this shift: they're off, already busy, or don't have the role.
+// An open spot has no problems (it's counted as open instead).
+function shiftProblems(shift, shiftList, employees) {
+  if (shift.assignedTo === null) {
+    return [];
+  }
+  const problems = shiftWarnings({ ...shift, assignedTo: [shift.assignedTo] }, shiftList, employees, shift.id);
+  const person = employees.find((e) => e.name === shift.assignedTo);
+  if (!person || !person.roles.includes(shift.role)) {
+    problems.push(`${shift.assignedTo} doesn't work ${shift.role}`);
+  }
+  return problems;
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
   module.exports = {
     dateAfter, periodDates, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
     checkTemplate, addTemplate, updateTemplate, removeTemplate,
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
+    hoursInPeriod, shiftProblems,
   };
 }
