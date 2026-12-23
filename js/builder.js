@@ -10,6 +10,7 @@ let builderWeek = 0;             // which week of the period: 0 is the first
 let isStartPanelOpen = false;    // are the three ways to start a period showing?
 let autoFilled = [];             // the spots Auto-fill filled last time (from autoFill), for the * and Undo
 let spotDate = null;             // the spot panel: the day its open spots are listed for, or null
+let roleBeingRenamed = null;     // the role whose name is being edited in Settings, or null
 let templateIdBeingEdited = null; // which template the template panel is open for (null for a new one)
 
 // The period on screen. If none was picked: the first draft, or the last period.
@@ -570,6 +571,63 @@ function renderScheduleSettings() {
     note.textContent += ` The schedule comes out before availability is due (${countText(availabilitySettings.dueDaysBefore, "day")} before), so you may be missing some answers.`;
   }
   renderTemplateList();
+  renderRoleList();
+  document.getElementById("claims-need-approval").checked = scheduleSettings.claimsNeedApproval;
+}
+
+// ----- Roles -----
+
+// Each role with Rename and Remove. The one being renamed shows a text box instead.
+function renderRoleList() {
+  const list = document.getElementById("role-list");
+  list.innerHTML = "";
+  for (const role of roles) {
+    const item = document.createElement("li");
+    if (role === roleBeingRenamed) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.id = "role-rename";
+      input.maxLength = 30;
+      input.value = role;
+      input.setAttribute("aria-label", `New name for ${role}`);
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          handleRenameRoleClick(role);
+        }
+      });
+      item.appendChild(input);
+      addButton(item, "Save", () => handleRenameRoleClick(role), true);
+      addButton(item, "Cancel", () => startRenamingRole(null), false);
+    } else {
+      const name = document.createElement("strong");
+      name.className = "staff-person role";
+      name.textContent = role;
+      item.appendChild(name);
+      addButton(item, "Rename", () => startRenamingRole(role), false);
+      addButton(item, "Remove", () => handleRemoveRoleClick(role), false);
+    }
+    list.appendChild(item);
+  }
+}
+
+// role is the one to rename, or null to stop.
+function startRenamingRole(role) {
+  roleBeingRenamed = role;
+  hideRoleError();
+  renderRoleList();
+  if (role !== null) {
+    document.getElementById("role-rename").select(); // ready to type over
+  }
+}
+
+function showRoleError(message) {
+  const error = document.getElementById("role-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function hideRoleError() {
+  document.getElementById("role-error").hidden = true;
 }
 
 function showPeriodSettingsError(message) {
@@ -744,6 +802,11 @@ function setUpBuilder() {
   document.getElementById("period-weeks").addEventListener("change", handlePeriodSettingsChange);
   document.getElementById("release-days").addEventListener("change", handlePeriodSettingsChange);
   document.getElementById("period-settings-form").addEventListener("submit", (event) => event.preventDefault());
+  document.getElementById("role-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    handleAddRoleClick();
+  });
+  document.getElementById("claims-need-approval").addEventListener("change", handleApprovalSettingChange);
   document.getElementById("template-add").addEventListener("click", () => openTemplatePanel(null));
 
   // Template panel

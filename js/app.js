@@ -253,6 +253,7 @@ function shiftCard(shift, showClaim) {
   }
   if (shift.status === "pending" && currentUser === "Manager") {
     addButton(actions, "Approve", () => handleApproveClick(shift.id), true);
+    addButton(actions, "Decline", () => handleDeclineClick(shift.id), false);
   }
   if (isManager()) {
     addButton(actions, "Edit", () => openEditShiftForm(shift.id), false);
@@ -2745,6 +2746,11 @@ function handleClaimClick(shiftId) {
   const shift = findShift(shiftId);
   try {
     claimShift(shift, currentUser, employees, shifts);
+    // Approval is off in Settings: confirm the claim straight away.
+    if (!scheduleSettings.claimsNeedApproval) {
+      approveClaim(shift);
+      // TODO (phase 6): tell the manager.
+    }
     render();
   } catch (error) {
     alert(error.message);
@@ -3050,4 +3056,55 @@ function handlePublishClick() {
   } catch (error) {
     showPublishError(error.message);
   }
+}
+
+// Runs when "Decline" is pressed on a claim. The shift needs cover again.
+function handleDeclineClick(shiftId) {
+  // The button only shows on pending shifts, which is all declineClaim checks for.
+  declineClaim(findShift(shiftId));
+  // TODO (phase 6): tell the person who claimed it.
+  render();
+}
+
+function handleAddRoleClick() {
+  const input = document.getElementById("role-new");
+  try {
+    addRole(roles, input.value);
+    input.value = "";
+    hideRoleError();
+    render();
+  } catch (error) {
+    showRoleError(error.message);
+  }
+}
+
+// Runs when Save is pressed next to a role's new name.
+function handleRenameRoleClick(role) {
+  finishPendingRemoval(); // a removed shift waiting for Undo would come back with the old name
+  try {
+    renameRole(roles, role, document.getElementById("role-rename").value, employees, shifts, templates);
+    // Auto-fill's notes about what it filled keep the role too. Without this, their * would go away.
+    const newName = document.getElementById("role-rename").value.trim();
+    autoFilled = autoFilled.map((item) => (item.role === role ? { ...item, role: newName } : item));
+    startRenamingRole(null);
+    render();
+  } catch (error) {
+    showRoleError(error.message);
+  }
+}
+
+function handleRemoveRoleClick(role) {
+  finishPendingRemoval(); // or Undo could bring back a shift whose role is gone
+  try {
+    removeRole(roles, role, employees, shifts, templates, todayText());
+    hideRoleError();
+    render();
+  } catch (error) {
+    showRoleError(error.message);
+  }
+}
+
+function handleApprovalSettingChange() {
+  scheduleSettings.claimsNeedApproval = document.getElementById("claims-need-approval").checked;
+  render();
 }

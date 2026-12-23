@@ -317,6 +317,28 @@
         <button type="button" id="template-add">+ Add template</button>
       </div>
 
+      <div class="avail-box">
+        <h3>Roles</h3>
+        <ul id="role-list" class="staff-list"></ul>
+        <form id="role-form" class="role-form" novalidate>
+          <label for="role-new" class="field-label">New role</label>
+          <div class="copy-row">
+            <input type="text" id="role-new" autocomplete="off" maxlength="30">
+            <button type="submit">Add role</button>
+          </div>
+        </form>
+        <p id="role-error" class="form-error" role="alert" hidden></p>
+      </div>
+
+      <div class="avail-box">
+        <h3>Claims</h3>
+        <label class="checkbox-row">
+          <input type="checkbox" id="claims-need-approval">
+          Claims need my approval
+        </label>
+        <p class="field-note">When this is off, a claim is confirmed right away. Claims already waiting still need you.</p>
+      </div>
+
       <form id="avail-settings-form" class="avail-box" novalidate>
         <h3>Availability settings</h3>
         <div class="field">

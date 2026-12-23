@@ -262,6 +262,7 @@ main {
 
 .card-actions {
   display: flex;
+  flex-wrap: wrap; /* a claim has four buttons, too many for one row on a phone */
   gap: 8px;
   margin-top: 10px;
 }
@@ -1869,4 +1870,23 @@ span.team-spot {
 
 .checklist .spot-choice {
   width: 100%;
+}
+
+/* ----- Role names in Settings ----- */
+.role-form {
+  margin-top: 16px;
+}
+
+#role-new,
+#role-rename {
+  flex: 1;
+  min-width: 0; /* lets the box shrink so the buttons fit beside it */
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; /* 16px or more stops iPhone from zooming in */
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }

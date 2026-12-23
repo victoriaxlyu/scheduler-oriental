@@ -1,5 +1,5 @@
 // Tests for the employee (staff) rules. Run in the terminal with:  node tests/staff.test.js
-const { addEmployee, setEmployeeRoles, shiftsOutsideRoles } = require("../js/staff.js");
+const { addEmployee, setEmployeeRoles, shiftsOutsideRoles, addRole, renameRole, removeRole } = require("../js/staff.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -120,6 +120,89 @@ test("shiftsOutsideRoles finds kitchen shifts when kitchen is removed", () => {
   const left = shiftsOutsideRoles("Ben", ["cashier"], shiftList);
   assert.deepStrictEqual(left.map((s) => s.id), [1, 4]);
   assert.deepStrictEqual(shiftsOutsideRoles("Ben", ["kitchen", "cashier"], shiftList), []);
+});
+
+// ===== Role names =====
+
+const TODAY = "2026-12-23";
+
+// Everything that stores a role name.
+function roleData() {
+  return {
+    roles: ["kitchen", "cashier"],
+    employees: [{ name: "Amy", roles: ["kitchen"] }, { name: "Ben", roles: ["kitchen", "cashier"] }],
+    shifts: [{ id: 1, date: "2026-12-01", role: "kitchen" }, { id: 2, date: "2027-01-12", role: "cashier" }],
+    templates: [{ id: 1, role: "kitchen" }],
+  };
+}
+function rename(d, from, to) {
+  renameRole(d.roles, from, to, d.employees, d.shifts, d.templates);
+}
+function remove(d, role) {
+  removeRole(d.roles, role, d.employees, d.shifts, d.templates, TODAY);
+}
+
+test("addRole adds a trimmed name", () => {
+  const { roles } = roleData();
+  addRole(roles, "  bar ");
+  assert.deepStrictEqual(roles, ["kitchen", "cashier", "bar"]);
+});
+
+test("addRole refuses an empty name or one that's taken, ignoring capitals", () => {
+  const { roles } = roleData();
+  assert.throws(() => addRole(roles, "  "), /Enter a role name/);
+  assert.throws(() => addRole(roles, "Kitchen"), /already a role/);
+  assert.strictEqual(roles.length, 2);
+});
+
+test("renameRole changes it everywhere, in the same place in the list", () => {
+  const d = roleData();
+  rename(d, "kitchen", " cook ");
+  assert.deepStrictEqual(d.roles, ["cook", "cashier"]);
+  assert.deepStrictEqual(d.employees.map((e) => e.roles), [["cook"], ["cook", "cashier"]]);
+  assert.deepStrictEqual(d.shifts.map((s) => s.role), ["cook", "cashier"]);
+  assert.strictEqual(d.templates[0].role, "cook");
+});
+
+test("renameRole can change only the capitals", () => {
+  const d = roleData();
+  rename(d, "kitchen", "Kitchen");
+  assert.strictEqual(d.roles[0], "Kitchen");
+  assert.deepStrictEqual(d.employees[0].roles, ["Kitchen"]);
+});
+
+test("renameRole refuses a bad name and changes nothing", () => {
+  const d = roleData();
+  assert.throws(() => rename(d, "kitchen", "Cashier"), /already a role/);
+  assert.throws(() => rename(d, "kitchen", ""), /Enter a role name/);
+  assert.throws(() => rename(d, "pilot", "bar"), /not found/);
+  assert.deepStrictEqual(d, roleData());
+});
+
+test("removeRole says who and what still uses the role", () => {
+  const d = roleData();
+  assert.throws(() => remove(d, "cashier"), /Ben.*1 upcoming shift/);
+  assert.throws(() => remove(d, "kitchen"), /Amy, Ben.*1 template/);
+  assert.deepStrictEqual(d, roleData());
+});
+
+test("removeRole allows a role only past shifts use", () => {
+  const d = roleData();
+  d.roles.push("bar");
+  d.shifts.push({ id: 3, date: "2026-12-22", role: "bar" });
+  remove(d, "bar");
+  assert.deepStrictEqual(d.roles, ["kitchen", "cashier"]);
+});
+
+test("removeRole counts a shift today as upcoming", () => {
+  const d = roleData();
+  d.roles.push("bar");
+  d.shifts.push({ id: 3, date: TODAY, role: "bar" });
+  assert.throws(() => remove(d, "bar"), /1 upcoming shift/);
+});
+
+test("removeRole keeps at least one role", () => {
+  assert.throws(() => removeRole(["bar"], "bar", [], [], [], TODAY), /Keep at least one role/);
 });
 
 process.exitCode = failures > 0 ? 1 : 0;
