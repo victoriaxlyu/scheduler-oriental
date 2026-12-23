@@ -13,11 +13,11 @@ an empty period to a filled, checked and published schedule without texting anyo
 - See everyone's week and availability in one grid, on iPhone (375px) and laptop.
 - Employees see only published periods.
 - Settings: period length, release date, templates, role names, claim approval.
-- The user writes the four rules that best explain the feature, plus the click handlers.
+- The manager can decline a claim as well as approve it.
+- The user writes one rule, `canWork`. Claude writes the rest, including the click handlers.
 
 ## Non-goals
 - Notifications (phase 6), saved data and logins (phase 5), and swaps. Reloading still resets.
-- Declining a claim. The spec has it, but the app has no Decline button yet.
 - Taking a published period back to draft.
 - Spotting one-off hours when copying. Christmas Eve's 9–1 is copied like any other day.
 
@@ -53,6 +53,7 @@ an empty period to a filled, checked and published schedule without texting anyo
 - **Copy the last period** (the default choice): matched by week and weekday. If the new period is
   longer, the copied weeks repeat; if shorter, the extra weeks are left out.
   - It copies whoever ended up assigned. Drops, reasons and claims are cleared. Open spots stay open.
+  - Shifts whose role has since been removed are left out, and the manager is told. **(call)**
   - Someone who is now off stays assigned and is flagged. Someone who no longer has the role is
     replaced by an open spot, and the manager is told. **(call)**
 - **Fill from templates:** one shift per person needed, on each matching weekday. The usual person is
@@ -60,7 +61,7 @@ an empty period to a filled, checked and published schedule without texting anyo
   doesn't change periods already started. **(call)**
 - **Start empty:** no shifts.
 - Shifts already on those dates are kept. **(call)**
-- **Start over** (drafts only): asks first, then removes the period's shifts and shows the three
+- **Start over** (the last period only, while it's a draft): asks first, then removes the period's shifts and shows the three
   options again. **(call)**
 
 ## Who can see what
@@ -123,6 +124,12 @@ Ben 5h    ·   ✕   C*  ·   K⚠  ·   ✓
   tab, e.g. "The schedule for Jan 11 – Jan 24 was due out 2 days ago", with an Open Builder button. It
   also shows if that period hasn't been started.
 
+## Declining a claim
+- Every pending claim gets a **Decline** button next to Approve, for the manager only.
+- `declineClaim(shift)` clears the claim. The shift goes back to `offered` if someone is still
+  assigned, or `open` if nobody is. The drop reason and who dropped it are kept.
+- There's no confirmation step, and the same person may claim again. **(call)**
+
 ## Settings (inside Manage, to stay within five tabs)
 - Period length, days before a period starts that the schedule comes out, and the existing
   availability settings. A note appears if the release date is before availability is due. **(call)**
@@ -134,30 +141,22 @@ Ben 5h    ·   ✕   C*  ·   K⚠  ·   ✓
 - **Claims need approval:** when off, a claim is confirmed immediately. Claims already waiting stay
   waiting for the manager. **(call)**
 
-## Who writes what (CLAUDE.md)
-**User, in `js/shifts.js`,** as TODOs with hints and tests:
-1. `visibleShifts(shiftList, periods)`: the shifts employees may see.
-2. `shiftsFromTemplates(period, templates)`: the list of shift details to add, one item per template
-   per matching date.
-3. `canWork(person, shift, shiftList)`: role, availability and overlaps.
-4. `pickForSpot(shift, people, shiftList, period)`: who Auto-fill picks, or `null`.
+## Who writes what
+At the user's request, Claude writes the click handlers and every rule except one.
 
-`claimShift` also gets a one-line hint: the spec refuses overlapping claims, but the code doesn't check
-that yet. This matters more once approval can be off, because nobody reviews the claim.
+**User:** `canWork(person, shift, shiftList)` in `js/shifts.js`, as a TODO with hints and tests. It returns
+true if the person has the role, isn't unavailable then, and has no overlapping shift. Until it's
+written, Auto-fill says so and changes nothing. Everything else works without it.
 
-**User, click handlers in `js/app.js`:** `handleStartPeriodClick`, `handleAutoFillClick`,
-`handlePublishClick`, `handleApprovalSettingChange`, and the approval-off step in `handleClaimClick`.
-
-**Claude:** everything else, including copying, the auto-fill loop, hours, checklist, reminder,
-role and template rules, pages, styles and sample data.
-
-Until a TODO is written, its button says what's missing. `visibleShifts` starts by returning no shifts,
-so drafts can't leak; employees see an empty schedule until it's written, so write it first.
+**Claude:** everything else, including `visibleShifts`, `shiftsFromTemplates`, `pickForSpot`,
+`hasOverlap`, `declineClaim` and all click handlers. `claimShift` also starts refusing overlapping
+claims: the spec requires it, but the code didn't check. It uses `hasOverlap`, not `canWork`, so
+claiming never depends on the TODO.
 
 ## Stages (one branch, `phase-4-builder`)
 1. Periods, templates, the three ways to start, and employee visibility.
 2. Builder grid, person list and Auto-fill.
-3. Checklist, publishing, reminder, role names and approval setting.
+3. Checklist, publishing, reminder, role names, approval setting and Decline.
 
 The app works and is tested at the end of each stage.
 
