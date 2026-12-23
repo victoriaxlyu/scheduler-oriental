@@ -40,10 +40,10 @@ function nextPeriod(periods, settings) {
   };
 }
 
-// The period employees mark availability for: the first one that starts after today. If the
-// manager hasn't started it yet, it's the one that would come next.
+// The period employees mark availability for: the first one after today whose schedule isn't
+// out yet. If the manager hasn't started it, it's the one that would come next.
 function findUpcomingPeriod(periods, settings, todayText) {
-  return periods.find((period) => period.start > todayText) || nextPeriod(periods, settings);
+  return periods.find((period) => period.start > todayText && period.status === "draft") || nextPeriod(periods, settings);
 }
 
 // The period a date is in, or null.

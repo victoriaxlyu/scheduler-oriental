@@ -110,7 +110,28 @@ function changeText(change, dayText) {
   return text;
 }
 
+// [1, 2, 3, 4, 5] → "Mon–Fri", [1, 3] → "Mon, Wed". Days are numbers like getDay() gives.
+function weekdaysText(weekdays) {
+  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  // Our weeks start on Monday, but getDay() says Sunday is 0. (day + 6) % 7 makes Monday 0.
+  const days = weekdays.map((day) => (day + 6) % 7).sort((a, b) => a - b);
+  if (days.length === 7) {
+    return "Every day";
+  }
+  const parts = [];
+  let i = 0;
+  while (i < days.length) {
+    let last = i; // the end of a run of days in a row
+    while (days[last + 1] === days[last] + 1) {
+      last++;
+    }
+    parts.push(last === i ? names[days[i]] : `${names[days[i]]}–${names[days[last]]}`);
+    i = last + 1;
+  }
+  return parts.join(", ");
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText };
 }

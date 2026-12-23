@@ -1,5 +1,5 @@
 // Tests for the text helpers. Run in the terminal with:  node tests/labels.test.js
-const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText } = require("../js/labels.js");
+const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText } = require("../js/labels.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -129,6 +129,14 @@ test("changeText: lists up to 5 days, then counts them", () => {
   const days = (count) => Array.from({ length: count }, (_, i) => `2027-01-${10 + i}`);
   assert.strictEqual(changeText(change("preferred", [], [time(null, null)], days(3)), jan), "Preferred all day is added on Jan 10; Jan 11; Jan 12.");
   assert.strictEqual(changeText(change("preferred", [], [time(null, null)], days(6)), jan), "Preferred all day is added on 6 days from Jan 10 to Jan 15.");
+});
+
+test("weekdaysText joins days in a row, Monday first", () => {
+  assert.strictEqual(weekdaysText([1, 2, 3, 4, 5]), "Mon–Fri");
+  assert.strictEqual(weekdaysText([6, 0]), "Sat–Sun");
+  assert.strictEqual(weekdaysText([1, 3]), "Mon, Wed");
+  assert.strictEqual(weekdaysText([0, 5, 1, 2]), "Mon–Tue, Fri, Sun");
+  assert.strictEqual(weekdaysText([0, 1, 2, 3, 4, 5, 6]), "Every day");
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

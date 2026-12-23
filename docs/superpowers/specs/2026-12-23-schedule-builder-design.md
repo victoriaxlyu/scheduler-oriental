@@ -44,8 +44,8 @@ an empty period to a filled, checked and published schedule without texting anyo
 - `templates`: `[{ id, weekdays: [1,2,3,4,5], start, end, role, usualPeople: ["Amy", null] }]`.
   One role per template, as in the spec. The length of `usualPeople` is the number of people needed.
 - `scheduleSettings`: `{ periodDays: 14, releaseDaysBefore: 5, claimsNeedApproval: true }`.
-- `upcomingPeriod` stops being fixed data. It becomes the first period starting after today, or, if
-  none exists yet, the one that would come next. Due dates and confirmations keep working. **(call)**
+- `upcomingPeriod` stops being fixed data. It becomes the first unpublished period starting after
+  today, or, if there is none, the one that would come next. Due dates and confirmations keep working. **(call)**
 
 ## Periods
 - Length is 1 to 8 whole weeks. A new length applies to periods started afterwards. **(call)**

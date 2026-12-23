@@ -72,9 +72,10 @@ test("nextPeriod gets past the clock change", () => {
   assert.strictEqual(nextPeriod([march], makeSettings()).start, "2027-03-22");
 });
 
-test("findUpcomingPeriod is the first period after today, published or not", () => {
-  assert.strictEqual(findUpcomingPeriod(makePeriods(), makeSettings(), "2026-12-23").start, "2026-12-28");
-  assert.strictEqual(findUpcomingPeriod(makePeriods(), makeSettings(), "2026-12-28").start, MONDAY);
+test("findUpcomingPeriod is the first period after today that isn't published yet", () => {
+  assert.strictEqual(findUpcomingPeriod(makePeriods(), makeSettings(), "2026-12-23").start, MONDAY);
+  const published = makePeriods().map((p) => ({ ...p, status: "published" }));
+  assert.strictEqual(findUpcomingPeriod(published, makeSettings(), "2026-12-23").start, "2027-01-25");
 });
 
 test("findUpcomingPeriod works out the next one when it isn't started yet", () => {

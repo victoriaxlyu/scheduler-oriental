@@ -93,7 +93,7 @@ function canWork(person, shift, shiftList) {
 
 **Produces:**
 - `nextPeriod(periods, settings) -> period`: the draft that would come next, `{ start, days, status: "draft", publishedOn: null }`. Not added to the list.
-- `findUpcomingPeriod(periods, settings, todayText) -> period`: the first with `start > todayText`, otherwise `nextPeriod`.
+- `findUpcomingPeriod(periods, settings, todayText) -> period`: the first draft with `start > todayText`, otherwise `nextPeriod`.
 - `periodForDate(periods, dateText) -> period | null`
 - `shiftsInPeriod(shiftList, period) -> shift[]`
 - `checkTemplate(template, employees, roles)`, `addTemplate(templates, template, employees, roles) -> template` (gives it an id), `updateTemplate(templates, id, template, employees, roles)`, `removeTemplate(templates, id)`
@@ -107,7 +107,7 @@ function canWork(person, shift, shiftList) {
 
 - [ ] **Step 1:** Write failing tests:
   - `nextPeriod`: after `{ start: "2026-12-28", days: 14 }` starts `2027-01-11`; uses `settings.periodDays`.
-  - `findUpcomingPeriod`: on Dec 23 gives Dec 28; on Jan 11 with nothing later gives a projected Jan 25.
+  - `findUpcomingPeriod`: on Dec 23 gives Jan 11 (Dec 28 is published); on Jan 11 with nothing later gives a projected Jan 25.
   - `shiftsFromTemplates`: Mon–Fri with `usualPeople: ["Amy", null]` over 14 days from Mon, Jan 11 gives 10 items, each `assignedTo: ["Amy", null]`, none at a weekend; weekend templates use their own times; a usual person who is off is kept; one without the role becomes `null` and is in `lostRole`.
   - `copyDetails`: Dec 28 (Mon) copies to Jan 11 (Mon); 14 → 28 days repeats the weeks; 14 → 7 keeps only the first; `offered` copies as assigned; `pending` copies the person assigned, not the claimer; an open spot stays open; someone off is kept; someone without the role becomes `null` and is in `lostRole`.
   - `copyDetails`: a shift whose role isn't in `roles` is left out and listed once in `missingRoles`.

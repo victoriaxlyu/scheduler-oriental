@@ -24,9 +24,10 @@
     <button type="button" class="tab" data-tab="available">
       Available Shifts <span id="available-count" class="count"></span>
     </button>
-    <!-- js/app.js shows My Availability to employees, and the last two to the manager. -->
+    <!-- js/app.js shows My Availability to employees, and the last three to the manager. -->
     <button type="button" class="tab" data-tab="my-availability">My Availability</button>
     <button type="button" class="tab" data-tab="team-availability">Team Availability</button>
+    <button type="button" class="tab" data-tab="builder">Builder</button>
     <button type="button" class="tab" data-tab="manage">Manage</button>
   </nav>
 
@@ -229,6 +230,46 @@
       </p>
     </section>
 
+    <!-- ===== Schedule Builder (manager): js/builder.js draws it ===== -->
+    <section id="builder-tab" hidden>
+      <h2 class="tab-title">Schedule Builder</h2>
+      <div class="builder-top">
+        <div class="field">
+          <label for="builder-period" class="field-label">Period</label>
+          <select id="builder-period"></select>
+        </div>
+        <p id="builder-status" class="builder-status"></p>
+      </div>
+      <div class="builder-actions">
+        <button type="button" id="builder-start-next">Start next period</button>
+        <button type="button" id="builder-start-over">Start over</button>
+      </div>
+
+      <!-- The three ways to start a period. -->
+      <form id="start-form" class="avail-box" novalidate hidden>
+        <h3 id="start-title"></h3>
+        <label class="checkbox-row"><input type="radio" name="start-how" value="copy" checked> Copy the last period</label>
+        <p id="start-copy-note" class="field-note"></p>
+        <label class="checkbox-row"><input type="radio" name="start-how" value="templates"> Fill from templates</label>
+        <p class="field-note">Your usual week, with each spot's usual person. Edit templates in Manage.</p>
+        <label class="checkbox-row"><input type="radio" name="start-how" value="empty"> Start empty</label>
+        <p class="field-note">No shifts. You add each one.</p>
+        <div class="avail-actions">
+          <button type="button" id="start-cancel">Cancel</button>
+          <button type="submit" class="btn-primary">Start period</button>
+        </div>
+      </form>
+
+      <p id="builder-message" class="builder-message" role="status" hidden></p>
+      <p id="builder-error" class="form-error" role="alert" hidden></p>
+
+      <div class="date-nav builder-nav">
+        <button type="button" id="builder-prev">‹ Prev</button>
+        <span id="builder-week"></span>
+        <button type="button" id="builder-next">Next ›</button>
+      </div>
+    </section>
+
     <!-- ===== Manage (manager): Staff, Requests and Settings in one tab ===== -->
     <section id="manage-tab" hidden>
       <h2 class="tab-title">Manage</h2>
@@ -244,6 +285,27 @@
       <div id="requests-list"></div>
 
       <h3 class="avail-heading">Settings</h3>
+      <form id="period-settings-form" class="avail-box" novalidate>
+        <h3>Schedule periods</h3>
+        <div class="field">
+          <label for="period-weeks" class="field-label">How many weeks is a period?</label>
+          <input type="number" id="period-weeks" min="1" max="8" step="1" inputmode="numeric">
+        </div>
+        <div class="field settings-field">
+          <label for="release-days" class="field-label">Publish how many days before the period starts?</label>
+          <input type="number" id="release-days" min="0" step="1" inputmode="numeric">
+        </div>
+        <p id="period-settings-note" class="field-note settings-note"></p>
+        <p id="period-settings-error" class="form-error" role="alert" hidden></p>
+      </form>
+
+      <div class="avail-box">
+        <h3>Shift templates</h3>
+        <p class="tab-help">Your usual week. Changing one doesn't change periods you've already started.</p>
+        <ul id="template-list" class="staff-list"></ul>
+        <button type="button" id="template-add">+ Add template</button>
+      </div>
+
       <form id="avail-settings-form" class="avail-box" novalidate>
         <h3>Availability settings</h3>
         <div class="field">
@@ -392,6 +454,61 @@
     </form>
   </dialog>
 
+  <!-- Start over confirmation (manager only): clears a draft period. -->
+  <dialog id="clear-dialog" class="sheet" aria-labelledby="clear-title">
+    <form id="clear-form" novalidate>
+      <h2 id="clear-title">Clear this draft?</h2>
+      <p id="clear-message"></p>
+      <div class="sheet-actions">
+        <button type="button" id="clear-keep">Keep draft</button>
+        <button type="button" id="clear-confirm" class="btn-danger">Clear draft</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit template panel (manager only). -->
+  <dialog id="template-dialog" class="sheet" aria-labelledby="template-title">
+    <form id="template-form" novalidate>
+      <h2 id="template-title">Add template</h2>
+      <fieldset class="weekday-picks" id="template-weekdays">
+        <legend class="field-label">Days</legend>
+        <div class="weekday-row">
+          <label><input type="checkbox" value="1"> Mon</label>
+          <label><input type="checkbox" value="2"> Tue</label>
+          <label><input type="checkbox" value="3"> Wed</label>
+          <label><input type="checkbox" value="4"> Thu</label>
+          <label><input type="checkbox" value="5"> Fri</label>
+          <label><input type="checkbox" value="6"> Sat</label>
+          <label><input type="checkbox" value="0"> Sun</label>
+        </div>
+      </fieldset>
+      <div class="field-grid">
+        <div class="field">
+          <label for="template-start" class="field-label">Start time</label>
+          <input type="time" id="template-start">
+        </div>
+        <div class="field">
+          <label for="template-end" class="field-label">End time</label>
+          <input type="time" id="template-end">
+        </div>
+        <div class="field">
+          <label for="template-role" class="field-label">Role</label>
+          <select id="template-role"></select>
+        </div>
+        <div class="field">
+          <label for="template-people" class="field-label">People needed</label>
+          <input type="number" id="template-people" min="1" max="20" step="1" inputmode="numeric">
+        </div>
+        <div class="field-wide person-picks" id="template-person-list"></div>
+      </div>
+      <p id="template-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="template-cancel">Cancel</button>
+        <button type="submit" id="template-submit" class="btn-primary">Add template</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Remove shift confirmation (manager only). Same look as the Drop panel. -->
   <dialog id="remove-dialog" class="sheet" aria-labelledby="remove-title">
     <form id="remove-form" novalidate>
@@ -469,6 +586,7 @@
   <script src="js/labels.js"></script>
   <script src="js/schedule.js"></script>
   <script src="js/sample-data.js"></script>
+  <script src="js/builder.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

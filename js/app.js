@@ -15,7 +15,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
 let currentUser = employees[0].name;
-let currentTab = "schedule"; // "schedule", "available", "my-availability", "team-availability" or "manage"
+let currentTab = "schedule"; // "schedule", "available", "my-availability", "team-availability", "builder" or "manage"
 
 // matchMedia checks a CSS media query from JavaScript.
 // .matches is true on screens at least 768px wide (laptops).
@@ -606,15 +606,17 @@ function render() {
     currentTab = "team-availability";
   } else if (!isManager() && currentTab === "team-availability") {
     currentTab = "my-availability";
-  } else if (!isManager() && currentTab === "manage") {
-    currentTab = "schedule"; // employees have no Manage tab
+  } else if (!isManager() && (currentTab === "manage" || currentTab === "builder")) {
+    currentTab = "schedule"; // employees don't have these tabs
   }
   for (const tab of document.querySelectorAll(".tab")) {
     tab.setAttribute("aria-selected", tab.dataset.tab === currentTab);
   }
   document.querySelector('[data-tab="my-availability"]').hidden = isManager();
   document.querySelector('[data-tab="team-availability"]').hidden = !isManager();
+  document.querySelector('[data-tab="builder"]').hidden = !isManager();
   document.querySelector('[data-tab="manage"]').hidden = !isManager();
+  document.getElementById("builder-tab").hidden = currentTab !== "builder";
   document.getElementById("manage-tab").hidden = currentTab !== "manage";
   document.getElementById("schedule-tab").hidden = currentTab !== "schedule";
   document.getElementById("available-tab").hidden = currentTab !== "available";
@@ -640,7 +642,9 @@ function render() {
   renderAvailable();
   if (isManager()) {
     renderTeamAvailability();
+    renderBuilder();
     renderManage();
+    renderScheduleSettings();
   } else {
     renderMyAvailability();
   }
@@ -2063,14 +2067,18 @@ function readShiftDates() {
 
 // ----- Opening, reading and closing the panel -----
 
-// Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
-function openAddShiftForm(dateText) {
-  // A removal still waiting for Undo becomes final now. Otherwise a new shift could get
-  // the removed shift's id (the highest id + 1), and Undo would then fail.
+// A removal still waiting for Undo becomes final now. Call this before adding shifts: a new shift
+// could get the removed shift's id (the highest id + 1), and Undo would then fail.
+function finishPendingRemoval() {
   if (undoShift) {
     finalizeRemoval(undoShift);
     hideUndoToast();
   }
+}
+
+// Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
+function openAddShiftForm(dateText) {
+  finishPendingRemoval();
   shiftFormMode = "add";
   shiftIdBeingEdited = null;
   document.getElementById("shift-form").reset();
@@ -2587,10 +2595,10 @@ function setUp() {
     openGroupKeys.clear();
     closedGroupKeys.clear();
     // Undo is a manager's tool: switching away makes the removal final.
-    if (!isManager() && undoShift) {
-      finalizeRemoval(undoShift);
-      hideUndoToast();
+    if (!isManager()) {
+      finishPendingRemoval();
     }
+    hideBuilderMessages();
     // Whatever is typed on My Availability belongs to the last person.
     resetAvailabilityForm();
     hideAvailError();
@@ -2691,6 +2699,7 @@ function setUp() {
   });
 
   setUpAvailability();
+  setUpBuilder();
 }
 
 setUp();
@@ -2905,5 +2914,75 @@ function handleAvailabilitySettingsChange() {
   availabilitySettings.dueDaysBefore = days;
   availabilitySettings.allowLateChanges = allowLate;
   hideAvailSettingsError();
+  render();
+}
+
+
+// =====================================================================
+// Schedule Builder click handlers (phase 4), written by Claude
+// Like yours above: read the page, call a rule, then render().
+// =====================================================================
+
+// Runs when "Start period" is pressed, with one of the three ways picked.
+function handleStartPeriodClick() {
+  const how = document.querySelector('input[name="start-how"]:checked').value; // "copy", "templates" or "empty"
+  finishPendingRemoval();
+  try {
+    const result = startPeriod(periods, shifts, how, { templates, employees, roles, settings: scheduleSettings });
+    showBuilderPeriod(result.period.start);
+    render();
+    showBuilderMessage(startedText(result));
+  } catch (error) {
+    showBuilderError(error.message); // e.g. "Add a template first, in Manage under Settings"
+  }
+}
+
+// Runs when "Clear draft" is pressed in the Start over panel. Then the three ways show again.
+function handleStartOverConfirm() {
+  finishPendingRemoval(); // or Undo could put a shift back into the cleared draft
+  try {
+    startOver(periods, shifts, builderPeriod());
+    closeClearPanel();
+    showBuilderPeriod(null);
+    openStartPanel(); // this also calls render()
+  } catch (error) {
+    closeClearPanel();
+    showBuilderError(error.message);
+  }
+}
+
+// Runs when the manager changes the period length or the release day in Settings.
+function handlePeriodSettingsChange() {
+  // An empty box would become 0 (Number("") is 0), so turn it into NaN, "not a number".
+  const readNumber = (id) => {
+    const text = document.getElementById(id).value;
+    return text === "" ? NaN : Number(text);
+  };
+  try {
+    setPeriodSettings(scheduleSettings, { weeks: readNumber("period-weeks"), releaseDaysBefore: readNumber("release-days") });
+    hidePeriodSettingsError();
+    render();
+  } catch (error) {
+    showPeriodSettingsError(error.message);
+  }
+}
+
+// Runs when the template panel's main button is pressed, to add or to save changes.
+function handleTemplateSubmit() {
+  try {
+    if (templateIdBeingEdited === null) {
+      addTemplate(templates, readTemplateForm(), employees, roles);
+    } else {
+      updateTemplate(templates, templateIdBeingEdited, readTemplateForm(), employees, roles);
+    }
+    closeTemplatePanel();
+    render();
+  } catch (error) {
+    showTemplateError(error.message);
+  }
+}
+
+function handleRemoveTemplateClick(id) {
+  removeTemplate(templates, id);
   render();
 }

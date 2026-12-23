@@ -1579,3 +1579,89 @@ span.team-spot {
     width: auto;
   }
 }
+
+/* ===== Schedule Builder ===== */
+/* The manager has five tabs, so on a phone their words are smaller. */
+@media (max-width: 767px) {
+  .tab {
+    padding: 0 4px;
+    font-size: 0.75rem;
+  }
+}
+
+.builder-top select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 16px; /* 16px or more stops iPhone from zooming in */
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.builder-status {
+  margin: 8px 0;
+}
+
+.builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.builder-actions button {
+  flex: 1 1 auto; /* share the row, and wrap when they don't fit */
+}
+
+.builder-message {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--preferred);
+  border-radius: 6px;
+  background: var(--card);
+  white-space: pre-line; /* each sentence from startedText on its own line */
+}
+
+.builder-nav {
+  margin-top: 16px;
+}
+
+.builder-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.template-people {
+  color: var(--muted);
+}
+
+.settings-field {
+  margin-top: 12px;
+}
+
+#template-weekdays,
+#template-list {
+  margin-bottom: 16px;
+}
+
+.settings-note {
+  margin: 8px 0 0;
+}
+
+@media (min-width: 768px) {
+  .builder-top {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .builder-top .field {
+    width: 280px;
+  }
+
+  .builder-actions button {
+    flex: none;
+  }
+}
