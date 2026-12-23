@@ -914,7 +914,7 @@ function restoreShift(shiftList, shift) {
   shiftList.push(shift);
 }
 
-// ===== YOUR TURN: addShift and removeShift =====
+// ===== addShift and removeShift =====
 // tests/shifts.test.js already has tests for these. Run `node tests/shifts.test.js` until they all PASS.
 
 // details is for ONE date: { date, start, end, role, assignedTo }.

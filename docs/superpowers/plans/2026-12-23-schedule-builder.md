@@ -178,7 +178,7 @@ assert.deepStrictEqual(roleCodes(["cook", "cook lead"]), { cook: "COOK", "cook l
 
   - `hoursInPeriod`: 10:30–15:30 twice is 10; 09:00–13:30 adds 4.5; shifts outside the period, open spots and other people don't count.
   - `shiftProblems`: off, overlapping and wrong role each give one text; a normal shift gives `[]`.
-- [ ] **Step 2:** Run them (FAIL), implement, run again (PASS). A code is the shortest start of the name, ignoring capitals, that no other role starts with; if there is none, the whole name.
+- [ ] **Step 2:** Run them (FAIL), implement, run again (PASS). A code is the shortest start of the name, ignoring capitals, that no other role starts with and that does not end in a space; if there is none, the whole name.
 - [ ] **Step 3:** Build the grid as a `<table>` with real row and column headers. Columns: name, then 7 days. Rows: Open, then all staff. Each cell is a button with an `aria-label` in words, e.g. "Amy, Tue, Jan 12: kitchen 10:30 AM–3:30 PM, prefers all day".
 - [ ] **Step 4:** Cell contents: one line per shift (code on phone, times and role on laptop) with `⚠` when `shiftProblems` finds something; then `✓`, `✕` or `◪`. Below each name, hours in the period; `?` after invited names.
 - [ ] **Step 5:** Pin the day headers and Open row with `position: sticky`. No parent may have `overflow` set, or sticky stops working. Use `table-layout: fixed` so the week fits at 375px; rows at least 44px tall.
