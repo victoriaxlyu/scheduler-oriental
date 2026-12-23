@@ -1851,3 +1851,22 @@ span.team-spot {
 .builder-cell.laptop-only + .builder-cell.laptop-only {
   border-top: 1px solid var(--open-line);
 }
+
+/* ----- The checklist before publishing ----- */
+.checklist-heading {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+}
+
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist .spot-choice {
+  width: 100%;
+}

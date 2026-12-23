@@ -95,7 +95,7 @@ function renderBuilder() {
   const tag = document.createElement("span");
   tag.className = isDraft ? "tag tag-draft" : "tag tag-active";
   tag.textContent = isDraft ? "Draft" : "Published";
-  const release = dayText(dateAfter(period.start, -scheduleSettings.releaseDaysBefore));
+  const release = dayText(releaseDate(period, scheduleSettings));
   status.replaceChildren(tag, isDraft ? ` Due out ${release}` : ` Employees have been able to see it since ${dayText(period.publishedOn)}`);
 
   const isLast = period === periods[periods.length - 1];
@@ -103,6 +103,7 @@ function renderBuilder() {
   document.getElementById("builder-start-next").hidden = isStartPanelOpen;
   // Auto-fill is for drafts only: in a published period, employees would see its picks at once.
   document.getElementById("builder-auto-fill").hidden = !isDraft || isStartPanelOpen;
+  document.getElementById("builder-publish").hidden = !isDraft || isStartPanelOpen;
   document.getElementById("builder-undo-fill").hidden =
     !isDraft || !shiftsInPeriod(shifts, period).some(isAutoFilled);
   renderStartPanel();
@@ -116,6 +117,109 @@ function renderBuilder() {
 
   renderGrid(period);
   renderBuilderLegend();
+  if (document.getElementById("publish-dialog").open) {
+    renderChecklist(); // a spot may have just been fixed on top of the checklist
+  }
+}
+
+// ===== Publishing =====
+
+// Shown on every manager tab, from the release date until the schedule is out.
+function renderPublishReminder() {
+  const reminder = isManager() ? publishReminder(periods, scheduleSettings, todayText()) : null;
+  document.getElementById("publish-reminder").hidden = reminder === null;
+  if (reminder === null) {
+    return;
+  }
+  const { period, daysLate, started } = reminder;
+  const when = daysLate === 0 ? "is due out today" : `was due out ${countText(daysLate, "day")} ago`;
+  document.getElementById("publish-reminder-text").textContent =
+    `The schedule for ${shortPeriodText(period)} ${when}.${started ? "" : " It hasn't been started yet."}`;
+}
+
+// The reminder's button: goes to the period that's due, or to the ways to start it.
+function openDuePeriod() {
+  const reminder = publishReminder(periods, scheduleSettings, todayText());
+  currentTab = "builder";
+  if (reminder.started) {
+    showBuilderPeriod(reminder.period.start);
+    render();
+  } else {
+    openStartPanel(); // this also calls render()
+  }
+  window.scrollTo(0, 0);
+}
+
+function openPublishPanel() {
+  document.getElementById("publish-error").hidden = true;
+  renderChecklist();
+  document.getElementById("publish-dialog").showModal();
+}
+
+function closePublishPanel() {
+  document.getElementById("publish-dialog").close();
+}
+
+function showPublishError(message) {
+  const error = document.getElementById("publish-error");
+  error.textContent = message;
+  error.hidden = false;
+}
+
+function renderChecklist() {
+  const period = builderPeriod();
+  const { openSpots, problems, unconfirmed } = publishChecklist(period, shifts, availabilityStaff());
+  document.getElementById("publish-title").textContent = `Publish ${shortPeriodText(period)}?`;
+  const box = document.getElementById("publish-checklist");
+  box.innerHTML = "";
+
+  if (openSpots.length > 0) {
+    const list = addChecklistGroup(box, countText(openSpots.length, "open spot"));
+    for (const group of groupShifts(openSpots)) {
+      const first = group.shifts[0];
+      const count = group.shifts.length > 1 ? ` (${group.shifts.length} spots)` : "";
+      addChecklistButton(list, `${dayText(first.date)}: ${spotText(first)}${count}`, () => openPersonList(first.id));
+    }
+  }
+  if (problems.length > 0) {
+    const list = addChecklistGroup(box, countText(problems.length, "warning"));
+    for (const { shift, text } of problems) {
+      addChecklistButton(list, `${MARKS.problem} ${dayText(shift.date)}, ${spotText(shift)}: ${friendlyWarning(text)}`,
+        () => openEditShiftForm(shift.id));
+    }
+  }
+  if (unconfirmed.length > 0) {
+    const list = addChecklistGroup(box, "Availability not confirmed");
+    const item = document.createElement("li");
+    item.textContent = unconfirmed.join(", ");
+    list.appendChild(item);
+  }
+
+  const isClean = openSpots.length + problems.length + unconfirmed.length === 0;
+  document.getElementById("publish-message").textContent =
+    `${isClean ? "Everything is filled and nothing looks wrong. " : ""}Employees will see this schedule right away. You can still edit it afterwards.`;
+  document.getElementById("publish-confirm").textContent = isClean ? "Publish" : "Publish anyway";
+}
+
+function addChecklistGroup(box, title) {
+  const heading = document.createElement("h3");
+  heading.className = "checklist-heading";
+  heading.textContent = title;
+  const list = document.createElement("ul");
+  list.className = "checklist";
+  box.append(heading, list);
+  return list;
+}
+
+function addChecklistButton(list, text, onClick) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "spot-choice";
+  button.textContent = text;
+  button.addEventListener("click", onClick);
+  item.appendChild(button);
+  list.appendChild(item);
 }
 
 // ===== The grid =====
@@ -612,6 +716,13 @@ function setUpBuilder() {
   spotDialog.addEventListener("close", () => {
     spotDate = null;
   });
+
+  // Publishing
+  document.getElementById("publish-reminder-btn").addEventListener("click", openDuePeriod);
+  document.getElementById("builder-publish").addEventListener("click", openPublishPanel);
+  document.getElementById("publish-back").addEventListener("click", closePublishPanel);
+  document.getElementById("publish-confirm").addEventListener("click", handlePublishClick);
+  closeOnBackdropClick(document.getElementById("publish-dialog"), closePublishPanel);
 
   // Starting a period, and starting over
   document.getElementById("builder-start-next").addEventListener("click", openStartPanel);

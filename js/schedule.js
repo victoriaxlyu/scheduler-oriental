@@ -304,6 +304,48 @@ function undoAutoFill(shiftList, filled) {
   }
 }
 
+// ===== Publishing =====
+
+// The day the schedule should come out: releaseDaysBefore days before the period starts.
+function releaseDate(period, settings) {
+  return dateAfter(period.start, -settings.releaseDaysBefore);
+}
+
+// Is a schedule due out? Returns null if not, or { period, dueOn, daysLate, started }.
+// It looks at the earliest period that isn't published, even if it hasn't been started yet.
+function publishReminder(periods, settings, todayText) {
+  const draft = periods.find((period) => period.status === "draft");
+  const period = draft || nextPeriod(periods, settings);
+  const dueOn = releaseDate(period, settings);
+  if (todayText < dueOn) {
+    return null;
+  }
+  // Subtracting dates gives milliseconds; 86400000 is one day. Math.round() is for the clock
+  // change, when a day is 23 or 25 hours long.
+  const daysLate = Math.round((dateFromText(todayText) - dateFromText(dueOn)) / 86400000);
+  return { period, dueOn, daysLate, started: draft !== undefined };
+}
+
+// What the manager should look at before publishing. Nothing here stops them.
+// openSpots: shifts with nobody. problems: [{ shift, text }]. unconfirmed: names.
+function publishChecklist(period, shiftList, staff) {
+  const inPeriod = shiftsInPeriod(shiftList, period)
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)); // a new list, so sorting is safe
+  return {
+    openSpots: inPeriod.filter((s) => s.assignedTo === null),
+    problems: inPeriod.flatMap((shift) => shiftProblems(shift, shiftList, staff).map((text) => ({ shift, text }))),
+    unconfirmed: staff.filter((person) => confirmationStatus(person, period) === "missing").map((person) => person.name),
+  };
+}
+
+function publishPeriod(period, todayText) {
+  if (period.status === "published") {
+    throw new Error("This period is already published");
+  }
+  period.status = "published";
+  period.publishedOn = todayText;
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
   module.exports = {
@@ -311,5 +353,6 @@ if (typeof module !== "undefined") {
     checkTemplate, addTemplate, updateTemplate, removeTemplate,
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
     hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
+    releaseDate, publishReminder, publishChecklist, publishPeriod,
   };
 }

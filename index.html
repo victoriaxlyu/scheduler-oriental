@@ -38,6 +38,12 @@
       <button type="button" id="confirm-reminder-btn">Review and confirm</button>
     </div>
 
+    <!-- The manager sees this on every tab once a schedule is due out. -->
+    <div id="publish-reminder" class="avail-banner confirm-reminder" role="status" hidden>
+      <span id="publish-reminder-text"></span>
+      <button type="button" id="publish-reminder-btn">Open Builder</button>
+    </div>
+
     <section id="schedule-tab">
       <div class="controls">
         <div class="view-toggle" role="group" aria-label="View">
@@ -243,6 +249,7 @@
       <div class="builder-actions">
         <button type="button" id="builder-auto-fill" class="btn-primary">Auto-fill open spots</button>
         <button type="button" id="builder-undo-fill">Undo auto-fill</button>
+        <button type="button" id="builder-publish">Publish…</button>
         <button type="button" id="builder-start-next">Start next period</button>
         <button type="button" id="builder-start-over">Start over</button>
       </div>
@@ -468,6 +475,20 @@
       <div class="sheet-actions">
         <button type="button" id="spot-back">Back</button>
         <button type="button" id="spot-close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Checklist before publishing (manager only). Tapping a line opens that shift on top. -->
+  <dialog id="publish-dialog" class="sheet" aria-labelledby="publish-title">
+    <form id="publish-form" novalidate>
+      <h2 id="publish-title"></h2>
+      <div id="publish-checklist"></div>
+      <p id="publish-message"></p>
+      <p id="publish-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="publish-back">Go back</button>
+        <button type="button" id="publish-confirm" class="btn-primary">Publish</button>
       </div>
     </form>
   </dialog>

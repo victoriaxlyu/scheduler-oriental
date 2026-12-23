@@ -650,6 +650,7 @@ function render() {
   }
 
   renderConfirmation();
+  renderPublishReminder();
   renderDayList();
 
   const coverCount = shiftsForViewer().filter(needsCover).length;
@@ -2256,6 +2257,7 @@ function handleShiftFormSubmit(event) {
   }
   try {
     editShift(findShift(shiftIdBeingEdited), readShiftForm(), employees, roles);
+    // TODO (phase 6): if the period is published, notify the affected people and label the shift "Changed".
     closeShiftForm();
     render();
   } catch (error) {
@@ -3032,4 +3034,20 @@ function handleUndoAutoFillClick() {
   autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
   render();
   showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
+}
+
+// Runs when "Publish" (or "Publish anyway") is pressed in the checklist.
+function handlePublishClick() {
+  const period = builderPeriod();
+  try {
+    publishPeriod(period, todayText());
+    // TODO (phase 6): send each person ONE notification for the period, not one per shift.
+    autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period)); // the review is over
+    closePublishPanel();
+    showBuilderPeriod(period.start); // stay on this period; the page would move to the next draft
+    render();
+    showBuilderMessage(`Published ${shortPeriodText(period)}. Employees can see it now.`);
+  } catch (error) {
+    showPublishError(error.message);
+  }
 }

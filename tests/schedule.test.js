@@ -4,8 +4,9 @@ const {
   checkTemplate, addTemplate, updateTemplate, removeTemplate,
   shiftsFromTemplates, copyDetails, startPeriod, startOver, setPeriodSettings,
   hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
+  releaseDate, publishReminder, publishChecklist, publishPeriod,
 } = require("../js/schedule.js");
-const { canWork, hasOverlap } = require("../js/shifts.js");
+const { canWork, hasOverlap, visibleShifts } = require("../js/shifts.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -476,6 +477,82 @@ test("YOUR TURN (canWork): Auto-fill with your rule only uses people who can wor
   const list = [makeShift(1, MONDAY, { assignedTo: "Ben" }), openSpot(2, MONDAY), openSpot(3, MONDAY)];
   fill(list, staff, canWork);
   assert.deepStrictEqual(list.map((s) => s.assignedTo), ["Ben", "Dev", null]);
+});
+
+// ===== Publishing =====
+
+test("releaseDate counts back from the period's start", () => {
+  assert.strictEqual(releaseDate(makePeriods()[1], makeSettings()), "2027-01-06");
+});
+
+test("publishReminder waits for the release date, then counts the days", () => {
+  assert.strictEqual(publishReminder(makePeriods(), makeSettings(), "2027-01-05"), null);
+  const due = publishReminder(makePeriods(), makeSettings(), "2027-01-06");
+  assert.strictEqual(due.period.start, MONDAY);
+  assert.strictEqual(due.dueOn, "2027-01-06");
+  assert.strictEqual(due.daysLate, 0);
+  assert.strictEqual(due.started, true);
+  assert.strictEqual(publishReminder(makePeriods(), makeSettings(), "2027-01-08").daysLate, 2);
+});
+
+test("publishReminder counts days across the clock change", () => {
+  const spring = [{ start: "2027-03-15", days: 14, status: "draft", publishedOn: null }]; // due Mar 10
+  assert.strictEqual(publishReminder(spring, makeSettings(), "2027-03-16").daysLate, 6);
+});
+
+test("publishReminder stops once the period is published", () => {
+  const periods = makePeriods();
+  periods[1].status = "published";
+  assert.strictEqual(publishReminder(periods, makeSettings(), "2027-01-08"), null);
+});
+
+test("publishReminder also covers a period that hasn't been started", () => {
+  const reminder = publishReminder([makePeriods()[0]], makeSettings(), "2027-01-06");
+  assert.strictEqual(reminder.period.start, MONDAY);
+  assert.strictEqual(reminder.started, false);
+});
+
+test("publishChecklist lists open spots, problems and who hasn't confirmed", () => {
+  const staff = [
+    person("Amy", ["kitchen"], { unavailable: [entry(MONDAY, null, null)], confirmations: [{ periodStart: MONDAY, confirmedOn: TODAY, late: false }] }),
+    person("Carla", ["cashier"]),
+  ];
+  const list = [
+    makeShift(1, MONDAY),                              // Amy is off
+    makeShift(2, TUESDAY),                             // fine
+    openSpot(3, TUESDAY),                              // open
+    makeShift(4, "2027-01-13", { assignedTo: "Carla" }), // wrong role
+    openSpot(5, "2027-01-25"),                         // another period
+  ];
+  const { openSpots, problems, unconfirmed } = publishChecklist(makePeriods()[1], list, staff);
+  assert.deepStrictEqual(openSpots.map((s) => s.id), [3]);
+  assert.deepStrictEqual(problems.map((p) => [p.shift.id, p.text]), [
+    [1, "Amy is unavailable on 2027-01-11"], [4, "Carla doesn't work kitchen"]]);
+  assert.deepStrictEqual(unconfirmed, ["Carla"]);
+});
+
+test("publishChecklist lists a double-booked person", () => {
+  const list = [makeShift(1, MONDAY), makeShift(2, MONDAY, { start: "15:00", end: "18:00" })];
+  assert.strictEqual(publishChecklist(makePeriods()[1], list, makeStaff()).problems.length, 2); // each shift says so
+});
+
+test("publishChecklist is empty for a period with nothing wrong", () => {
+  const amy = person("Amy", ["kitchen"], { confirmations: [{ periodStart: MONDAY, confirmedOn: TODAY, late: true }] });
+  assert.deepStrictEqual(publishChecklist(makePeriods()[1], [makeShift(1, MONDAY)], [amy]), { openSpots: [], problems: [], unconfirmed: [] });
+});
+
+test("publishPeriod lets employees see its shifts", () => {
+  const periods = makePeriods();
+  const list = [makeShift(1, MONDAY)];
+  assert.strictEqual(visibleShifts(list, periods).length, 0);
+  publishPeriod(periods[1], TODAY);
+  assert.strictEqual(periods[1].status, "published");
+  assert.strictEqual(periods[1].publishedOn, TODAY);
+  assert.strictEqual(visibleShifts(list, periods).length, 1);
+});
+
+test("publishPeriod refuses a period that's already out", () => {
+  assert.throws(() => publishPeriod(makePeriods()[0], TODAY), /This period is already published/);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.
