@@ -1,0 +1,326 @@
+// Tests for the schedule period rules. Run in the terminal with:  node tests/schedule.test.js
+const {
+  nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod,
+  checkTemplate, addTemplate, updateTemplate, removeTemplate,
+  shiftsFromTemplates, copyDetails, startPeriod, startOver, setPeriodSettings,
+} = require("../js/schedule.js");
+const assert = require("node:assert");
+
+// The same tiny test runner as tests/shifts.test.js.
+let failures = 0;
+function test(name, fn) {
+  try {
+    fn();
+    console.log("PASS", name);
+  } catch (error) {
+    failures++;
+    console.log("FAIL", name, "-", error.message);
+  }
+}
+
+// ===== Test data =====
+// Functions that build fresh data, so one test's changes can't leak into the next.
+
+const roles = ["kitchen", "cashier"];
+const MONDAY = "2027-01-11"; // the draft period's first day
+
+function makePeriods() {
+  return [
+    { start: "2026-12-28", days: 14, status: "published", publishedOn: "2026-12-20" }, // to Jan 10
+    { start: MONDAY, days: 14, status: "draft", publishedOn: null },                   // to Jan 24
+  ];
+}
+
+function person(name, personRoles, changes) {
+  return { name, roles: personRoles, status: "active", unavailable: [], preferred: [], confirmations: [], ...changes };
+}
+
+function makeStaff() {
+  return [person("Amy", ["kitchen"]), person("Ben", ["kitchen", "cashier"]), person("Carla", ["cashier"])];
+}
+
+function makeShift(id, date, changes) {
+  return { id, date, start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Amy", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null, ...changes };
+}
+
+// An availability entry for one day.
+function entry(date, start, end) {
+  return { date, start, end, late: false, repeatUntil: null, note: "", skipDates: [] };
+}
+
+function weekdayTemplate(changes) {
+  return { weekdays: [1, 2, 3, 4, 5], start: "10:30", end: "15:30", role: "kitchen", usualPeople: ["Amy", null], ...changes };
+}
+
+function makeSettings() {
+  return { periodDays: 14, releaseDaysBefore: 5, claimsNeedApproval: true };
+}
+
+// ===== Periods =====
+
+test("nextPeriod starts the day after the last one ends", () => {
+  const next = nextPeriod([makePeriods()[0]], makeSettings());
+  assert.deepStrictEqual(next, { start: MONDAY, days: 14, status: "draft", publishedOn: null });
+});
+
+test("nextPeriod uses the length in Settings", () => {
+  assert.strictEqual(nextPeriod(makePeriods(), { ...makeSettings(), periodDays: 7 }).days, 7);
+});
+
+test("nextPeriod gets past the clock change", () => {
+  const march = { start: "2027-03-08", days: 14, status: "draft", publishedOn: null };
+  assert.strictEqual(nextPeriod([march], makeSettings()).start, "2027-03-22");
+});
+
+test("findUpcomingPeriod is the first period after today, published or not", () => {
+  assert.strictEqual(findUpcomingPeriod(makePeriods(), makeSettings(), "2026-12-23").start, "2026-12-28");
+  assert.strictEqual(findUpcomingPeriod(makePeriods(), makeSettings(), "2026-12-28").start, MONDAY);
+});
+
+test("findUpcomingPeriod works out the next one when it isn't started yet", () => {
+  assert.strictEqual(findUpcomingPeriod(makePeriods(), makeSettings(), MONDAY).start, "2027-01-25");
+});
+
+test("periodForDate finds the period, or null", () => {
+  const periods = makePeriods();
+  assert.strictEqual(periodForDate(periods, "2027-01-24"), periods[1]);
+  assert.strictEqual(periodForDate(periods, "2027-01-25"), null);
+});
+
+test("shiftsInPeriod includes the first and last day only", () => {
+  const list = [makeShift(1, "2027-01-10"), makeShift(2, MONDAY), makeShift(3, "2027-01-24"), makeShift(4, "2027-01-25")];
+  assert.deepStrictEqual(shiftsInPeriod(list, makePeriods()[1]).map((s) => s.id), [2, 3]);
+});
+
+// ===== Templates =====
+
+test("checkTemplate accepts a normal template", () => {
+  checkTemplate(weekdayTemplate(), makeStaff(), roles);
+});
+
+test("checkTemplate refuses templates that don't make sense", () => {
+  const refuse = (changes, message) =>
+    assert.throws(() => checkTemplate(weekdayTemplate(changes), makeStaff(), roles), message);
+  refuse({ weekdays: [] }, /at least one day/);
+  refuse({ start: "" }, /start and end time/);
+  refuse({ start: "15:30", end: "10:30" }, /End time must be after start time/);
+  refuse({ role: "pilot" }, /Pick a role/);
+  refuse({ usualPeople: [] }, /at least one person/);
+  refuse({ usualPeople: ["Amy", "Amy"] }, /Amy is picked twice/);
+  refuse({ usualPeople: ["Carla"] }, /Carla doesn't work kitchen/);
+});
+
+test("addTemplate gives each template its own id", () => {
+  const templates = [];
+  addTemplate(templates, weekdayTemplate(), makeStaff(), roles);
+  const second = addTemplate(templates, weekdayTemplate(), makeStaff(), roles);
+  assert.strictEqual(templates.length, 2);
+  assert.notStrictEqual(templates[0].id, second.id);
+});
+
+test("updateTemplate changes one template and keeps its id", () => {
+  const templates = [];
+  const { id } = addTemplate(templates, weekdayTemplate(), makeStaff(), roles);
+  updateTemplate(templates, id, weekdayTemplate({ start: "11:00" }), makeStaff(), roles);
+  assert.strictEqual(templates.length, 1);
+  assert.strictEqual(templates[0].id, id);
+  assert.strictEqual(templates[0].start, "11:00");
+});
+
+test("a bad updateTemplate changes nothing", () => {
+  const templates = [];
+  const { id } = addTemplate(templates, weekdayTemplate(), makeStaff(), roles);
+  assert.throws(() => updateTemplate(templates, id, weekdayTemplate({ weekdays: [] }), makeStaff(), roles));
+  assert.deepStrictEqual(templates[0].weekdays, [1, 2, 3, 4, 5]);
+});
+
+test("removeTemplate takes one out", () => {
+  const templates = [];
+  const { id } = addTemplate(templates, weekdayTemplate(), makeStaff(), roles);
+  removeTemplate(templates, id);
+  assert.deepStrictEqual(templates, []);
+  assert.throws(() => removeTemplate(templates, id), /not found/);
+});
+
+test("shiftsFromTemplates makes one item per matching weekday", () => {
+  const { details, lostRole } = shiftsFromTemplates(makePeriods()[1], [weekdayTemplate()], makeStaff());
+  assert.strictEqual(details.length, 10);
+  assert.deepStrictEqual(details[0], { date: MONDAY, start: "10:30", end: "15:30", role: "kitchen", assignedTo: ["Amy", null] });
+  assert.ok(details.every((d) => !["2027-01-16", "2027-01-17", "2027-01-23", "2027-01-24"].includes(d.date)));
+  assert.deepStrictEqual(lostRole, []);
+});
+
+test("shiftsFromTemplates uses each template's own times", () => {
+  const weekend = weekdayTemplate({ weekdays: [0, 6], start: "09:00", end: "14:00", usualPeople: [null] });
+  const { details } = shiftsFromTemplates(makePeriods()[1], [weekdayTemplate(), weekend], makeStaff());
+  const saturday = details.filter((d) => d.date === "2027-01-16");
+  assert.deepStrictEqual(saturday, [{ date: "2027-01-16", start: "09:00", end: "14:00", role: "kitchen", assignedTo: [null] }]);
+});
+
+test("shiftsFromTemplates keeps a usual person who is off", () => {
+  const staff = [person("Amy", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] })];
+  const { details } = shiftsFromTemplates(makePeriods()[1], [weekdayTemplate()], staff);
+  assert.deepStrictEqual(details[0].assignedTo, ["Amy", null]);
+});
+
+test("shiftsFromTemplates opens the spot of someone who lost the role", () => {
+  const { details, lostRole } = shiftsFromTemplates(makePeriods()[1], [weekdayTemplate({ weekdays: [1] })], [person("Amy", ["cashier"])]);
+  assert.deepStrictEqual(details[0].assignedTo, [null, null]);
+  assert.deepStrictEqual(lostRole, [
+    { name: "Amy", role: "kitchen", date: MONDAY }, { name: "Amy", role: "kitchen", date: "2027-01-18" }]);
+});
+
+// ===== Copying =====
+
+function copyTo(days, shiftList, staff = makeStaff(), allRoles = roles) {
+  const [from, to] = makePeriods();
+  return copyDetails(from, { ...to, days }, shiftList, staff, allRoles);
+}
+
+test("copyDetails keeps the week and the weekday", () => {
+  const { details } = copyTo(14, [makeShift(1, "2026-12-28"), makeShift(2, "2027-01-06")]);
+  assert.deepStrictEqual(details.map((d) => d.date), [MONDAY, "2027-01-20"]); // a Monday, and a second Wednesday
+  assert.deepStrictEqual(details[0], { date: MONDAY, start: "10:30", end: "15:30", role: "kitchen", assignedTo: ["Amy"] });
+});
+
+test("copyDetails repeats the weeks for a longer period", () => {
+  const { details } = copyTo(28, [makeShift(1, "2026-12-28")]);
+  assert.deepStrictEqual(details.map((d) => d.date), [MONDAY, "2027-01-25"]);
+});
+
+test("copyDetails leaves out extra weeks for a shorter period", () => {
+  const { details } = copyTo(7, [makeShift(1, "2026-12-28"), makeShift(2, "2027-01-04")]);
+  assert.deepStrictEqual(details.map((d) => d.date), [MONDAY]);
+});
+
+test("copyDetails copies whoever is assigned, not the claimer", () => {
+  const { details } = copyTo(14, [
+    makeShift(1, "2026-12-28", { status: "offered", dropReason: "Trip", droppedBy: "Amy" }),
+    makeShift(2, "2026-12-29", { status: "pending", droppedBy: "Amy", claimedBy: "Ben" }),
+    makeShift(3, "2026-12-30", { status: "open", assignedTo: null }),
+  ]);
+  assert.deepStrictEqual(details.map((d) => d.assignedTo), [["Amy"], ["Amy"], [null]]);
+});
+
+test("copyDetails keeps someone who is off on the new date", () => {
+  const staff = [person("Amy", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] })];
+  assert.deepStrictEqual(copyTo(14, [makeShift(1, "2026-12-28")], staff).details[0].assignedTo, ["Amy"]);
+});
+
+test("copyDetails opens the spot of someone who lost the role", () => {
+  const { details, lostRole } = copyTo(14, [makeShift(1, "2026-12-28")], [person("Amy", ["cashier"])]);
+  assert.deepStrictEqual(details[0].assignedTo, [null]);
+  assert.deepStrictEqual(lostRole, [{ name: "Amy", role: "kitchen", date: MONDAY }]);
+});
+
+test("copyDetails leaves out shifts whose role was removed, and says so once", () => {
+  const list = [makeShift(1, "2026-12-28", { role: "bar" }), makeShift(2, "2026-12-29", { role: "bar" }), makeShift(3, "2026-12-30")];
+  const { details, missingRoles } = copyTo(14, list);
+  assert.strictEqual(details.length, 1);
+  assert.deepStrictEqual(missingRoles, ["bar"]);
+});
+
+test("copying across the clock change gives every date once", () => {
+  const from = { start: "2027-02-22", days: 14, status: "published", publishedOn: null };
+  const to = { start: "2027-03-08", days: 14, status: "draft", publishedOn: null };
+  const everyDay = ["22", "23", "24", "25", "26", "27", "28"].map((d, i) => makeShift(i, `2027-02-${d}`))
+    .concat(["01", "02", "03", "04", "05", "06", "07"].map((d, i) => makeShift(10 + i, `2027-03-${d}`)));
+  const dates = copyDetails(from, to, everyDay, makeStaff(), roles).details.map((d) => d.date);
+  const expected = [];
+  for (let day = 8; day <= 21; day++) expected.push(`2027-03-${String(day).padStart(2, "0")}`);
+  assert.deepStrictEqual(dates, expected);
+});
+
+test("templates cross the year end without missing a day", () => {
+  const daily = weekdayTemplate({ weekdays: [0, 1, 2, 3, 4, 5, 6] });
+  const dates = shiftsFromTemplates(makePeriods()[0], [daily], makeStaff()).details.map((d) => d.date);
+  assert.strictEqual(new Set(dates).size, 14);
+  assert.strictEqual(dates.filter((d) => d === "2027-01-01").length, 1);
+});
+
+// ===== Starting a period, and starting over =====
+
+function startData(changes) {
+  return { templates: [{ id: 1, ...weekdayTemplate() }], employees: makeStaff(), roles, settings: makeSettings(), ...changes };
+}
+
+test("startPeriod by copying adds a draft with clean shifts", () => {
+  const periods = [makePeriods()[0]];
+  const list = [
+    makeShift(1, "2026-12-28", { status: "offered", dropReason: "Trip", droppedBy: "Amy" }),
+    makeShift(2, "2026-12-29", { status: "open", assignedTo: null, droppedBy: "Ben", dropWasEmergency: true }),
+  ];
+  const { period } = startPeriod(periods, list, "copy", startData());
+  assert.strictEqual(periods.length, 2);
+  assert.strictEqual(periods[1], period);
+  assert.strictEqual(period.status, "draft");
+  assert.deepStrictEqual(shiftsInPeriod(list, period), [
+    makeShift(3, MONDAY),
+    makeShift(4, "2027-01-12", { status: "open", assignedTo: null }),
+  ]);
+});
+
+test("startPeriod from templates adds one shift per person", () => {
+  const periods = [makePeriods()[0]];
+  const list = [];
+  const { period } = startPeriod(periods, list, "templates", startData());
+  assert.strictEqual(shiftsInPeriod(list, period).length, 20); // 10 days, 2 people
+});
+
+test("startPeriod keeps shifts already on those dates", () => {
+  const list = [makeShift(7, MONDAY)];
+  startPeriod([makePeriods()[0]], list, "empty", startData());
+  assert.deepStrictEqual(list.map((s) => s.id), [7]);
+});
+
+test("startPeriod from templates needs a template, and changes nothing without one", () => {
+  const periods = [makePeriods()[0]];
+  const list = [];
+  assert.throws(() => startPeriod(periods, list, "templates", startData({ templates: [] })), /Add a template first/);
+  assert.strictEqual(periods.length, 1);
+  assert.strictEqual(list.length, 0);
+});
+
+test("startPeriod passes on who lost a role and which roles are gone", () => {
+  const list = [makeShift(1, "2026-12-28"), makeShift(2, "2026-12-29", { role: "bar" })];
+  const result = startPeriod([makePeriods()[0]], list, "copy", startData({ employees: [person("Amy", ["cashier"])] }));
+  assert.strictEqual(result.lostRole.length, 1);
+  assert.deepStrictEqual(result.missingRoles, ["bar"]);
+});
+
+test("startOver removes only that period and its shifts", () => {
+  const periods = makePeriods();
+  const list = [makeShift(1, "2027-01-10"), makeShift(2, MONDAY), makeShift(3, "2027-01-24")];
+  startOver(periods, list, periods[1]);
+  assert.strictEqual(periods.length, 1);
+  assert.deepStrictEqual(list.map((s) => s.id), [1]);
+});
+
+test("startOver refuses a published period, or one that isn't last", () => {
+  const published = [makePeriods()[0]];
+  assert.throws(() => startOver(published, [], published[0]), /published/);
+  const drafts = [{ ...makePeriods()[0], status: "draft" }, makePeriods()[1]];
+  assert.throws(() => startOver(drafts, [], drafts[0]), /last period/);
+  assert.strictEqual(drafts.length, 2);
+});
+
+test("setPeriodSettings saves whole weeks and days", () => {
+  const settings = makeSettings();
+  setPeriodSettings(settings, { weeks: 3, releaseDaysBefore: 0 });
+  assert.strictEqual(settings.periodDays, 21);
+  assert.strictEqual(settings.releaseDaysBefore, 0);
+});
+
+test("setPeriodSettings refuses lengths and days that don't make sense", () => {
+  const settings = makeSettings();
+  for (const weeks of [0, 9, 1.5, NaN]) {
+    assert.throws(() => setPeriodSettings(settings, { weeks, releaseDaysBefore: 5 }), /1 to 8/);
+  }
+  for (const releaseDaysBefore of [-1, 1.5, NaN]) {
+    assert.throws(() => setPeriodSettings(settings, { weeks: 2, releaseDaysBefore }), /whole number of days/);
+  }
+  assert.deepStrictEqual(settings, makeSettings());
+});
+
+// Exit code 1 tells the terminal (and tools) that something failed.
+process.exitCode = failures > 0 ? 1 : 0;

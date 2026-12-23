@@ -1020,6 +1020,6 @@ if (typeof module !== "undefined") {
     entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
     subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList,
     planAvailability, applyPlan, availabilityChanges,
-    visibleShifts, hasOverlap, declineClaim, canWork };
+    visibleShifts, hasOverlap, declineClaim, canWork, dateFromText, textFromDate };
 }
 
