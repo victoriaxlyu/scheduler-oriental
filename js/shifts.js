@@ -17,7 +17,9 @@ function dropShift(shift, reason, isEmergency) {
   }
 }
 
-function claimShift(shift, employee, employees) {
+// shiftList is every shift, to check they aren't already working then. (= [] means "an empty
+// list if nobody passes one".)
+function claimShift(shift, employee, employees, shiftList = []) {
   const person = employees.find((e) => e.name === employee);
   if (!person || !person.roles.includes(shift.role)) {
     throw new Error(`${employee} doesn't work ${shift.role}`);
@@ -30,6 +32,9 @@ function claimShift(shift, employee, employees) {
   }
   if (isUnavailableFor(person, shift)) {
     throw new Error("You marked this time unavailable");
+  }
+  if (hasOverlap(employee, shift, shiftList)) {
+    throw new Error("You already work at that time");
   }
   shift.claimedBy = employee;
   shift.status = "pending";
@@ -45,6 +50,16 @@ function approveClaim(shift) {
     shift.dropReason = null;
     shift.droppedBy = null;
     shift.dropWasEmergency = false;
+}
+
+// The manager says no to a claim (written by Claude). The shift needs cover again, and keeps
+// who dropped it and why.
+function declineClaim(shift) {
+  if (shift.status !== "pending") {
+    throw new Error("No claim to decline");
+  }
+  shift.claimedBy = null;
+  shift.status = shift.assignedTo ? "offered" : "open";
 }
 
 function cancelDrop(shift){
@@ -904,6 +919,41 @@ function filledCount(group) {
   return group.shifts.filter((s) => s.assignedTo !== null).length;
 }
 
+// ===== The Schedule Builder's basic rules =====
+// periods is a list like [{ start: "2027-01-11", days: 14, status: "draft", publishedOn: null }].
+// The bigger Builder rules (starting a period, auto-fill, publishing) are in js/schedule.js.
+
+// The shifts employees may see: only those in a published period (written by Claude).
+// .some() is true if at least one period passes the test.
+function visibleShifts(shiftList, periods) {
+  return shiftList.filter((shift) =>
+    periods.some((period) => period.status === "published" && isInPeriod(shift.date, period)));
+}
+
+// Does this person already work another shift at an overlapping time? (written by Claude)
+// Times that only touch (one ends at 15:30, the next starts at 15:30) don't overlap.
+function hasOverlap(name, shift, shiftList) {
+  return shiftList.some((other) =>
+    other.id !== shift.id &&
+    other.assignedTo === name &&
+    other.date === shift.date &&
+    other.start < shift.end && shift.start < other.end);
+}
+
+// ----- YOUR TURN: canWork -----
+// tests/shifts.test.js already has tests for it. Run `node tests/shifts.test.js` until they all PASS.
+
+// Could this person take this spot? Returns true or false. Auto-fill asks this for every person.
+// canWork(ben, openSpot, shifts) → true
+// Hints:
+//   1. The role: person.roles is a list. Which list method tells you if it holds shift.role?
+//   2. Availability: isUnavailableFor(person, shift) is yours already. You want the opposite.
+//   3. Overlaps: hasOverlap(person.name, shift, shiftList) is true if they're already busy.
+//   All three must be OK. You can return false early, or join them with &&.
+function canWork(person, shift, shiftList) {
+  throw new Error("Write canWork in js/shifts.js to use Auto-fill");
+}
+
 // ===== Undo after Remove (written by Claude) =====
 
 // Puts back a shift that removeShift took out. The shift keeps its old id.
@@ -969,6 +1019,7 @@ if (typeof module !== "undefined") {
     partOfEntry, lastMarkableDate, confirmAvailability,
     entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
     subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList,
-    planAvailability, applyPlan, availabilityChanges };
+    planAvailability, applyPlan, availabilityChanges,
+    visibleShifts, hasOverlap, declineClaim, canWork };
 }
 
