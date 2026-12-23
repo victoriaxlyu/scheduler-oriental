@@ -220,13 +220,17 @@ Manager only:
 ## Notifications (phone and email)
 | Event | Who is told |
 |---|---|
-| Schedule published or changed | Affected employees |
+| Schedule published | Each employee, one notification each (not one per shift) |
+| Published period edited | The affected employees |
 | Shift dropped, offered or open | Manager and eligible employees |
 | Sick or emergency call-off | Manager, immediately |
 | Sick or emergency drop cancelled | Manager (assumed) |
 | Claim or swap requested, approved or declined | Manager and the employees involved |
 | Shift removed by the manager (after the Undo window) | The employee who was assigned |
 | Invite (phase 5) | The new employee, by email |
+
+Phase 6 also adds a **Changed** label on a shift that was edited after its period was published, shown
+to the affected people. (To decide in phase 6: when the label goes away.)
 
 ## Design
 - Never rely on color alone: preferred has a ✓, unavailable a ✕, and every calendar has a legend.
