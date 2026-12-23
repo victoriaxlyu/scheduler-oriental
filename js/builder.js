@@ -179,7 +179,7 @@ function renderChecklist() {
     for (const group of groupShifts(openSpots)) {
       const first = group.shifts[0];
       const count = group.shifts.length > 1 ? ` (${group.shifts.length} spots)` : "";
-      addChecklistButton(list, `${dayText(first.date)}: ${spotText(first)}${count}`, () => openPersonList(first.id));
+      addChecklistButton(list, `${dayText(first.date)}: ${spotText(first)}${count}`, () => openPersonList(spotToFill(group).id));
     }
   }
   if (problems.length > 0) {
@@ -274,7 +274,7 @@ function renderGrid(period) {
     const name = headerCell(person.name + (person.status === "invited" ? " ?" : ""), "row");
     const hours = document.createElement("span");
     hours.className = "builder-hours";
-    hours.textContent = `${hoursInPeriod(person.name, shifts, period)}h`;
+    hours.textContent = hoursText(hoursInPeriod(person.name, shifts, period));
     name.appendChild(hours);
     row.appendChild(name);
     for (const date of dates) {
@@ -318,8 +318,21 @@ function isAutoFilled(shift) {
   return autoFilled.some((item) => isStillAutoFilled(shift, item));
 }
 
+// Spots nobody has claimed come first, so they're the ones offered first.
 function openSpotsOn(date) {
-  return shiftsOn(date).filter((s) => s.assignedTo === null);
+  const open = shiftsOn(date).filter((s) => s.assignedTo === null);
+  return [...open.filter((s) => !s.claimedBy), ...open.filter((s) => s.claimedBy)];
+}
+
+// " · claimed by Amy", or "" if nobody has claimed any of these spots.
+function claimedText(spots) {
+  const names = spots.filter((s) => s.claimedBy).map((s) => s.claimedBy);
+  return names.length === 0 ? "" : ` · claimed by ${names.join(", ")}`;
+}
+
+// The first spot in a group to fill: one nobody has claimed, if there is one.
+function spotToFill(group) {
+  return group.shifts.find((s) => !s.claimedBy) || group.shifts[0];
 }
 
 // The Open row: "2!" when two spots are open that day.
@@ -334,7 +347,7 @@ function openCell(date) {
   }
   // Phone: one count for the day. It lists the day's open spots, or goes straight to the people
   // when they're all the same shift.
-  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(count, "open spot")}`, () => openSpotPanel(date));
+  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(count, "open spot")}${claimedText(openSpotsOn(date))}`, () => openSpotPanel(date));
   button.classList.add("has-open", "phone-only");
   addLine(button, "builder-count", `${count}!`);
   // Laptop: a button for each shift with open spots, e.g. "10:30 AM–3:30 PM Kitchen 2!".
@@ -342,11 +355,11 @@ function openCell(date) {
     const spot = document.createElement("button");
     spot.type = "button";
     spot.className = "builder-cell has-open laptop-only";
-    spot.setAttribute("aria-label", `${dayText(date)}: ${countText(group.shifts.length, "open spot")}, ${spotText(group.shifts[0])}`);
-    spot.addEventListener("click", () => openPersonList(group.shifts[0].id));
+    spot.setAttribute("aria-label", `${dayText(date)}: ${countText(group.shifts.length, "open spot")}, ${spotText(group.shifts[0])}${claimedText(group.shifts)}`);
+    spot.addEventListener("click", () => openPersonList(spotToFill(group).id));
     addLine(spot, "builder-spot-time", timeRangeText(group.shifts[0].start, group.shifts[0].end));
     addLine(spot, "role", group.shifts[0].role);
-    addLine(spot, "builder-count", `${group.shifts.length}!`);
+    addLine(spot, "builder-count", `${group.shifts.length}!${claimedText(group.shifts)}`);
     cell.appendChild(spot);
   }
   return cell;
@@ -425,7 +438,7 @@ function openSpotPanel(date) {
   const groups = groupShifts(openSpotsOn(date));
   spotDate = date; // so picking someone moves on to the day's next open spot
   if (groups.length === 1) {
-    openPersonList(groups[0].shifts[0].id);
+    openPersonList(spotToFill(groups[0]).id);
     return;
   }
   showSpotPanel(`Open spots on ${dayText(date)}`, false);
@@ -435,8 +448,8 @@ function openSpotPanel(date) {
     button.type = "button";
     button.className = "spot-choice";
     addLine(button, "spot-name role", group.shifts[0].role);
-    addLine(button, "spot-detail", `${timeRangeText(group.shifts[0].start, group.shifts[0].end)} · ${group.shifts.length} open`);
-    button.addEventListener("click", () => openPersonList(group.shifts[0].id));
+    addLine(button, "spot-detail", `${timeRangeText(group.shifts[0].start, group.shifts[0].end)} · ${group.shifts.length} open${claimedText(group.shifts)}`);
+    button.addEventListener("click", () => openPersonList(spotToFill(group).id));
     choices.appendChild(button);
   }
 }
@@ -448,6 +461,14 @@ function openPersonList(shiftId) {
   fillShiftPreview(document.getElementById("spot-preview"), shift);
   const period = periodForDate(periods, shift.date);
   const choices = document.getElementById("spot-choices");
+  // Someone may already be waiting for an answer. Say so before the manager picks anyone else.
+  if (shift.claimedBy) {
+    const note = document.createElement("p");
+    note.className = "form-warning";
+    note.textContent = `${shift.claimedBy} has claimed this and is waiting for your answer. Picking someone else cancels the claim.`;
+    choices.appendChild(note);
+    addButton(choices, `Approve ${shift.claimedBy}`, () => handleApproveInBuilderClick(shift.id), true);
+  }
   const people = employees.filter((e) => e.roles.includes(shift.role));
   if (people.length === 0) {
     choices.insertAdjacentHTML("beforeend", `<p class="empty">Nobody has this role yet.</p>`);
@@ -461,7 +482,7 @@ function openPersonList(shiftId) {
     addLine(button, "spot-name", mark + personLabel(row, entriesOn(person, shift.date), 1));
     const details = [];
     if (period) {
-      details.push(`${hoursInPeriod(person.name, shifts, period)}h this period`);
+      details.push(`${hoursText(hoursInPeriod(person.name, shifts, period))} this period`);
     }
     if (person.status === "invited") {
       details.push("invite pending");

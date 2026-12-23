@@ -131,6 +131,11 @@ function weekdaysText(weekdays) {
   return parts.join(", ");
 }
 
+// 14.5 → "14.5h", 10.1666... → "10.2h", 10 → "10h"
+function hoursText(hours) {
+  return `${Math.round(hours * 10) / 10}h`;
+}
+
 // A short code for each role, for the Builder's small cells: { kitchen: "K", cashier: "C" }.
 // Each code is the shortest start of the name that no other role starts with.
 function roleCodes(roles) {
@@ -152,5 +157,5 @@ function roleCodes(roles) {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes, hoursText };
 }

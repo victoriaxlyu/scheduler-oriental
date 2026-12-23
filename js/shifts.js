@@ -40,9 +40,13 @@ function claimShift(shift, employee, employees, shiftList = []) {
   shift.status = "pending";
 }
 
-function approveClaim(shift) {
+// shiftList is every shift, to check the claimer wasn't given another one since they claimed.
+function approveClaim(shift, shiftList = []) {
     if (shift.status !== "pending") {
         throw new Error("No claim to approve");
+    }
+    if (hasOverlap(shift.claimedBy, shift, shiftList)) {
+        throw new Error(`${shift.claimedBy} already works at that time`);
     }
     shift.assignedTo = shift.claimedBy;
     shift.status = "scheduled";
@@ -272,9 +276,12 @@ function isPastDue(period, settings, todayText) {
   return todayText > availabilityDueDate(period, settings);
 }
 
-// A change to this date now would be late: it's in the period and the due date has passed.
+// A change to this date now would be late: it's in a period whose due date has passed.
+// period can be one period or a list of them. The page passes every period, so that dates in a
+// schedule that's already out still count as late (or closed).
 function isLateChange(dateText, period, settings, todayText) {
-  return isInPeriod(dateText, period) && isPastDue(period, settings, todayText);
+  const list = Array.isArray(period) ? period : [period];
+  return list.some((p) => isInPeriod(dateText, p) && isPastDue(p, settings, todayText));
 }
 
 // Changes to this date are refused: they'd be late, and the manager closed late changes.

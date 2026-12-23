@@ -146,14 +146,15 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - **Preview:** adding or editing first shows every change, e.g. "Your Unavailable 1:00–5:00 PM on Tue,
   Jan 12 becomes 2:00–5:00 PM.", and any dates skipped because they're closed. Nothing changes until
   the employee confirms. Remove has no preview.
-- **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
-  (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
+- **Period and due date:** employees confirm availability for `upcomingPeriod`, the first unpublished
+  period starting after today (or the next one due, if it isn't started). The manager sets `dueDaysBefore`; the due date is the period start minus
   that many days. Employees and the manager see the due date in a banner.
 - **After the due date** the manager chooses, with a toggle (`allowLateChanges`):
   - On: changes are still saved, and new entries are marked **Late** for the manager.
   - Off: dates inside the period are closed and don't change (see above).
-  - Changes on the due date itself are on time. Dates outside the upcoming period are never late
-    or closed. Past dates can't be marked.
+  - Changes on the due date itself are on time. The same rule covers every period whose due date has
+    passed, including published ones, so publishing doesn't reopen closed dates. Dates in no period
+    are never late or closed. Past dates can't be marked.
 - The manager sees a warning when placing someone who is unavailable, and an unavailable employee
   can't claim the shift (see Shift rules).
 - Marking a date unavailable does not remove a shift already assigned. The employee must drop it

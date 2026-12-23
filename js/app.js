@@ -686,6 +686,12 @@ function moveFocus(step) {
 // This part draws the two tabs: My Availability (employees) and Team Availability (manager).
 
 // The calendars start on the month the upcoming period starts.
+// Every period, for deciding which dates are late or closed: the started ones, plus the upcoming
+// one, which might not be started yet.
+function availabilityPeriods() {
+  return [...periods, upcomingPeriod];
+}
+
 // The period employees mark availability for. render() works it out again on every redraw,
 // because the manager can start new periods.
 let upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
@@ -849,7 +855,7 @@ function startAvailabilityEdit(entry, kind) {
   resetAvailabilityForm();
   availabilityEdit = { entry, kind };
   // Only dates that can still change, so a repeat that has started continues from its next date.
-  const { open } = splitDates(entry, upcomingPeriod, availabilitySettings, todayText());
+  const { open } = splitDates(entry, availabilityPeriods(), availabilitySettings, todayText());
   document.getElementById(kind === "preferred" ? "avail-kind-preferred" : "avail-kind-off").checked = true;
   document.getElementById("avail-from").value = open[0];
   if (entry.start !== null) {
@@ -870,7 +876,7 @@ function startAvailabilityEdit(entry, kind) {
 function handleEditAvailabilitySubmit() {
   try {
     openPreview(planAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
-      availabilityEdit, upcomingPeriod, availabilitySettings, todayText()));
+      availabilityEdit, availabilityPeriods(), availabilitySettings, todayText()));
   } catch (error) {
     showAvailError(friendlyWarning(error.message));
   }
@@ -1286,7 +1292,7 @@ function myAvailabilityItem(entry, kind) {
   }
   item.appendChild(text);
 
-  if (splitDates(entry, upcomingPeriod, availabilitySettings, todayText()).open.length === 0) {
+  if (splitDates(entry, availabilityPeriods(), availabilitySettings, todayText()).open.length === 0) {
     const closed = document.createElement("span");
     closed.className = "tag tag-regular";
     closed.textContent = "Closed";
@@ -1314,7 +1320,7 @@ function noteLine(note) {
 // Like your handleRemoveUnavailableClick, for a preferred time.
 function handleRemovePreferredClick(entry) {
   try {
-    const skipped = removePreferred(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    const skipped = removePreferred(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
     document.getElementById("avail-list-error").hidden = true;
     resetAvailabilityForm(); // in case this entry was being edited
     render();
@@ -1516,8 +1522,10 @@ function renderDayList() {
   if (dayListDate === null) {
     return;
   }
+  // The filters belong to Team Availability. The Builder always shows everyone.
+  const people = currentTab === "builder" ? availabilityStaff() : visiblePeople();
   document.getElementById("day-title").textContent = dayText(dayListDate);
-  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, visiblePeople(), true));
+  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, people, true));
 }
 
 // Tapping a day on Team Availability. A phone's Month view only has room for counts, so it
@@ -2748,7 +2756,7 @@ function handleClaimClick(shiftId) {
     claimShift(shift, currentUser, employees, shifts);
     // Approval is off in Settings: confirm the claim straight away.
     if (!scheduleSettings.claimsNeedApproval) {
-      approveClaim(shift);
+      approveClaim(shift, shifts);
       // TODO (phase 6): tell the manager.
     }
     render();
@@ -2760,7 +2768,7 @@ function handleClaimClick(shiftId) {
 function handleApproveClick(shiftId) {
   const shift = findShift(shiftId);
   try {
-    approveClaim(shift);
+    approveClaim(shift, shifts);
     render();
   } catch (error) {
     alert(error.message);
@@ -2853,7 +2861,7 @@ function handleUndoRemove(shift) {
 function handleMarkAvailabilitySubmit() {
   try {
     openPreview(planAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
-      null, upcomingPeriod, availabilitySettings, todayText())); // null: nothing is being edited
+      null, availabilityPeriods(), availabilitySettings, todayText())); // null: nothing is being edited
   } catch (error) {
     showAvailError(friendlyWarning(error.message));
   }
@@ -2880,7 +2888,7 @@ function handleConfirmPreviewClick() {
 // entry is that item from currentEmployee().unavailable.
 function handleRemoveUnavailableClick(entry) {
   try {
-    const skipped = removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    const skipped = removeUnavailable(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
     document.getElementById("avail-list-error").hidden = true;
     resetAvailabilityForm();      // in case this entry was being edited
     render();
@@ -2949,7 +2957,10 @@ function handleStartPeriodClick() {
 function handleStartOverConfirm() {
   finishPendingRemoval(); // or Undo could put a shift back into the cleared draft
   try {
-    startOver(periods, shifts, builderPeriod());
+    const period = builderPeriod();
+    startOver(periods, shifts, period);
+    // New shifts can reuse the cleared ones' ids, so forget which ones Auto-fill filled.
+    autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period));
     closeClearPanel();
     showBuilderPeriod(null);
     openStartPanel(); // this also calls render()
@@ -3006,8 +3017,23 @@ function handlePickPersonClick(shiftId, name) {
     showSpotError(error.message);
     return;
   }
+  goToNextSpot();
+}
+
+// Runs when "Approve Amy" is pressed in the spot panel, for a spot someone has claimed.
+function handleApproveInBuilderClick(shiftId) {
+  try {
+    approveClaim(findShift(shiftId), shifts);
+  } catch (error) {
+    showSpotError(error.message); // e.g. "Amy already works at that time"
+    return;
+  }
+  goToNextSpot();
+}
+
+// Redraws the page. If the spot came from a day with more open spots, goes on to the next one.
+function goToNextSpot() {
   render();
-  // Picked from a day's list with more spots left? Go back to it for the next one.
   if (spotDate !== null && openSpotsOn(spotDate).length > 0) {
     openSpotPanel(spotDate);
   } else {

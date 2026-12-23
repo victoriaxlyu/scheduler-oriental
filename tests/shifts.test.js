@@ -1442,6 +1442,27 @@ test("declineClaim refuses a shift nobody claimed", () => {
   assert.throws(() => declineClaim(bensShifts()[0]), /No claim to decline/);
 });
 
+test("closed and late dates are checked in every period on the list, not just the next one", () => {
+  // Jan 11 is out already, and its availability was due Jan 4. The next period is Jan 25.
+  const list = [{ start: "2027-01-11", days: 14, status: "published" }, { start: "2027-01-25", days: 14, status: "draft" }];
+  const today = "2027-01-06";
+  const off = { date: "2027-01-12", start: null, end: null };
+  const dev = { name: "Dev", roles: ["kitchen"], unavailable: [], preferred: [] };
+  assert.throws(() => addUnavailable(dev, off, list, { dueDaysBefore: 7, allowLateChanges: false }, today), /closed/);
+  assert.deepStrictEqual(dev.unavailable, []);
+  addUnavailable(dev, off, list, { dueDaysBefore: 7, allowLateChanges: true }, today);
+  assert.strictEqual(dev.unavailable[0].late, true);
+  addUnavailable(dev, { ...off, date: "2027-01-26" }, list, { dueDaysBefore: 7, allowLateChanges: false }, today);
+  assert.strictEqual(dev.unavailable.find((u) => u.date === "2027-01-26").late, false); // not due yet
+});
+
+test("approveClaim refuses to double-book the claimer", () => {
+  const s = spotAt("15:00", "18:00", { status: "pending", claimedBy: "Ben", droppedBy: "Amy" });
+  assert.throws(() => approveClaim(s, bensShifts()), /Ben already works at that time/);
+  assert.strictEqual(s.status, "pending");
+  assert.strictEqual(s.claimedBy, "Ben");
+});
+
 // ----- YOUR TURN: these FAIL until you write canWork in js/shifts.js -----
 
 const cook = (changes) => ({ name: "Ben", roles: ["kitchen"], unavailable: [], preferred: [], ...changes });

@@ -1,5 +1,5 @@
 // Tests for the text helpers. Run in the terminal with:  node tests/labels.test.js
-const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes } = require("../js/labels.js");
+const { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes, hoursText } = require("../js/labels.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -137,6 +137,12 @@ test("weekdaysText joins days in a row, Monday first", () => {
   assert.strictEqual(weekdaysText([1, 3]), "Mon, Wed");
   assert.strictEqual(weekdaysText([0, 5, 1, 2]), "Mon–Tue, Fri, Sun");
   assert.strictEqual(weekdaysText([0, 1, 2, 3, 4, 5, 6]), "Every day");
+});
+
+test("hoursText rounds to one decimal, and drops .0", () => {
+  assert.strictEqual(hoursText(10), "10h");
+  assert.strictEqual(hoursText(14.5), "14.5h");
+  assert.strictEqual(hoursText(10.166666666666666), "10.2h");
 });
 
 test("roleCodes uses the first letter when it's enough", () => {
