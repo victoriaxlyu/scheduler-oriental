@@ -428,7 +428,7 @@ function subtractTime(time, cut) {
 
   // Anything left after the cut?
   if (cut.end < time.end) {
-    pieces.push({ start: cut.end, end: time.end});
+    pieces.push({ start: cut.end, end: time.end });
   }
 
   return pieces;
