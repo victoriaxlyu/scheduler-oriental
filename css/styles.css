@@ -1478,6 +1478,64 @@ main {
 .bar-timeoff.is-pending { border: 1px dashed var(--timeoff); background: var(--timeoff-bg); } /* for time off */
 .bar-work      { background: var(--accent); }
 
+/* List view: one card per marked day. */
+.avail-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 12px 16px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.avail-card .date-block {
+  flex: none;
+  min-width: 36px;
+}
+
+.avail-card-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.avail-card-words .day-bar {
+  height: 6px;
+}
+
+.avail-card-warn {
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+#my-avail-list .section-label {
+  margin: 16px 0 8px;
+}
+
+.entry-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-chip);
+  font-weight: 700;
+}
+
+.entry-icon.is-off { background: var(--off-bg); color: var(--off); }
+.entry-icon.is-preferred { background: var(--prefer-bg); color: var(--prefer); }
+
+.entry-detail {
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
 .day-bar-box {
   margin: 12px 0;
 }

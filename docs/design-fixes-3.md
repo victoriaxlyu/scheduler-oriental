@@ -12,20 +12,20 @@ call them.
       and add the gold outline just outside it (outline-offset: 2px), so both show.
 
 ## 2. Availability List view (match the canvas, "Availability" artboard)
-- [ ] One card per day that has something marked, in date order, only from today on. No single
+- [x] One card per day that has something marked, in date order, only from today on. No single
       "All my times" box.
-- [ ] Each card: a left column with the short weekday ("Wed") over the big date number ("6");
+- [x] Each card: a left column with the short weekday ("Wed") over the big date number ("6");
       then a one-line summary ("✕ All day", "✓ 4 PM – 8:30 PM", joined
       with " · " when there are several); then that day's bar under the summary (same pieces as
       Month, including your green shift piece); a chevron on the right.
-- [ ] Tapping a card opens that day: the big bar with its start/middle/end times, each entry as a
+- [x] Tapping a card opens that day: the big bar with its start/middle/end times, each entry as a
       row (colored icon, "Can't work · All day", detail like "Every Tuesday · Class", a ⋯ menu),
       and the Add preference form. A "‹ All days" back button returns to the list.
-- [ ] Keep the "+ Add preference" button at the top of the list.
-- [ ] Keep the conflict warning ("You still work 10:30 AM–3:30 PM ... Use Drop shift"): show it
+- [x] Keep the "+ Add preference" button at the top of the list.
+- [x] Keep the conflict warning ("You still work 10:30 AM–3:30 PM ... Use Drop shift"): show it
       inside the day view, and as a short line on the day card ("⚠ You have a shift").
-- [ ] Add the same legend as Month under the list: Can't work, Prefer, You work. Plus the note about the bar.
-- [ ] Empty state: "Nothing marked. You're available every day." with the Add preference button.
+- [x] Add the same legend as Month under the list: Can't work, Prefer, You work. Plus the note about the bar.
+- [x] Empty state: "Nothing marked. You're available every day." with the Add preference button.
 
 ## 3. My schedule Month on phone (employee)
 - [ ] Day cells are too tall. Make them about 48px: the date number plus one row of dots, with

@@ -219,8 +219,12 @@ Employees:
    - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and your shift is
      a green piece on the same bar. A day with nothing has no bar. Tapping a day shows it under the calendar, with its
      large bar, its entries and the form.
-   - **List**: all upcoming times, each with a ⋯ menu for Edit and Remove (or a Closed label) and a
-     Late label if late.
+   - **List**: a card for each day from today on that has something marked, under its month: weekday,
+     date, what's marked, the day bar, and "You have a shift" or Late where they apply. Tapping a card
+     opens the day (large bar, entries, form) with a **‹ All days** button back. The legend and the
+     note about the bar are under the list.
+   - Each entry in an opened day has a ⋯ menu for Edit and Remove (or a Closed label), and shows
+     "Every [weekday] until [date]" or "Just this day", its note, and Late if late.
    - **Confirm**: a box with the Confirm button until they confirm, then a pill by the title.
    - **Form** (+ Add preference): **Can't work / Prefer**; a date and an optional To date; All day or a start
      and end time; repeat weekly until a date; a note. Errors appear inside the form.

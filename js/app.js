@@ -1179,9 +1179,17 @@ function dayBar(dateText, entries, isLarge) {
   // The big one says what its two ends are.
   const box = make("div", "day-bar-box");
   const ends = make("div", "day-bar-ends");
-  ends.append(make("span", "", formatTime(span.start)), make("span", "", formatTime(span.end)));
+  ends.append(make("span", "", formatTime(span.start)), make("span", "", formatTime(middleTime(span))),
+    make("span", "", formatTime(span.end)));
   box.append(bar, ends);
   return box;
+}
+
+// The time halfway between span.start and span.end, like "15:30".
+function middleTime(span) {
+  const minutes = Math.round((hoursFromTime(span.start) + hoursFromTime(span.end)) * 30);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
 }
 
 // Shifts as the { start, end } list that dayBarSegments draws as entries.work.
@@ -1189,13 +1197,14 @@ function workTimes(dayShifts) {
   return dayShifts.map(({ start, end }) => ({ start, end }));
 }
 
-// The block with the button and the form. In Month it sits under the calendar and shows the tapped
-// day first. In List it's just the button and the form, above all your times.
+// The opened day, then the button and the form. In Month they sit under the calendar. In List the
+// opened day takes the place of the day cards.
 function renderAvailabilityDay(person) {
   const isMonth = myAvailView === "month";
   document.getElementById("avail-panel").hidden = isMonth && availDay === null;
+  document.getElementById("my-avail-list-view").hidden = isMonth || availDay !== null;
   const card = document.getElementById("avail-day-card");
-  card.hidden = !isMonth || availDay === null;
+  card.hidden = availDay === null;
   // One form at a time, so the button that opens it hides while it's open.
   document.getElementById("avail-add").hidden = isAvailFormOpen;
   document.getElementById("avail-form").hidden = !isAvailFormOpen;
@@ -1207,12 +1216,20 @@ function renderAvailabilityDay(person) {
   const longDay = parseDate(availDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   const title = make("h2", "card-title", availDay === todayText() ? `Today · ${longDay}` : longDay);
   title.tabIndex = -1; // lets focusOn reach a heading, without adding it to the Tab order
-  head.appendChild(title);
-  addLinkButton(head, "Close", () => {
+  const leave = () => {
+    const left = availDay;
     availDay = null;
     resetAvailabilityForm();
     render();
-  });
+    focusOn(`${isMonth ? "#my-avail-calendar" : "#my-avail-list"} [data-avail-date="${left}"]`);
+  };
+  if (isMonth) {
+    head.appendChild(title);
+    addLinkButton(head, "Close", leave);
+  } else {
+    addLinkButton(head, "‹ All days", leave);
+    head.appendChild(title);
+  }
   card.replaceChildren(head);
 
   const bar = dayBar(availDay, { ...entries, work: workTimes(myShiftsOn(availDay)) }, true);
@@ -1233,6 +1250,16 @@ function renderAvailabilityDay(person) {
     list.appendChild(make("li", "empty", "Nothing marked. You're available."));
   }
   card.appendChild(list);
+  // Still on a shift at a time they can't work? Marking it doesn't drop the shift.
+  for (const shift of clashingShifts(availDay, entries.off)) {
+    card.appendChild(make("p", "note", `You still work ${timeRangeText(shift.start, shift.end)}. Use Drop shift on the Schedule tab if you can't make it.`));
+  }
+}
+
+// My shifts on a day that overlap any of these "can't work" entries.
+function clashingShifts(dateText, offEntries) {
+  return myShiftsOn(dateText).filter((shift) =>
+    offEntries.some((entry) => myShiftsDuring(dateText, entry).includes(shift)));
 }
 
 // The parts of the form that change with what's picked.
@@ -1354,6 +1381,7 @@ function myAvailDayCell(person, date, month) {
   if (entries.preferred.length > 0) label += `, prefer ${entries.preferred.map(entryTimeText).join(", ")}`;
   if (working.length > 0) label += `, you work ${working.map((s) => timeRangeText(s.start, s.end)).join(", ")}`;
   cell.setAttribute("aria-label", label);
+  cell.dataset.availDate = dateText;
 
   cell.addEventListener("click", () => handleAvailabilityDayClick(dateText));
   return cell;
@@ -1387,71 +1415,89 @@ function repeatText(entry) {
   return `Every ${weekday} ${entryTimeText(entry)}, until ${untilText(entry)}${except}`;
 }
 
-// List view: my unavailable and preferred times that aren't over yet, in date order,
-// each with Remove (unless the period is closed).
+// List view: a card for each day from today on that has something marked, under its month.
 function renderMyAvailabilityList(person) {
   const list = document.getElementById("my-avail-list");
-  list.innerHTML = "";
-  const rows = [
-    ...(person.unavailable || []).map((entry) => ({ entry, kind: "unavailable" })),
-    ...(person.preferred || []).map((entry) => ({ entry, kind: "preferred" })),
-  ]
-    .filter((row) => entryLastDate(row.entry) >= todayText())
-    .sort((a, b) => (a.entry.date + (a.entry.start || "")).localeCompare(b.entry.date + (b.entry.start || "")));
-  if (rows.length === 0) {
-    list.appendChild(make("li", "empty", "Nothing marked. You're available every day."));
+  list.replaceChildren();
+  const entries = [...(person.unavailable || []), ...(person.preferred || [])];
+  // entryDates gives every week of a repeat. new Set drops days that are in two entries.
+  const dates = [...new Set(entries.flatMap(entryDates))].filter((date) => date >= todayText()).sort();
+  if (dates.length === 0) {
+    list.appendChild(make("p", "empty", "Nothing marked. You're available every day."));
     return;
   }
-  for (const { entry, kind } of rows) {
-    list.appendChild(myAvailabilityItem(entry, kind));
+  let month = "";
+  for (const date of dates) {
+    const thisMonth = parseDate(date).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    if (thisMonth !== month) {
+      month = thisMonth;
+      list.appendChild(make("h2", "section-label", month));
+    }
+    list.appendChild(availDayCard(person, date));
   }
 }
 
+// "All day", or "9 AM – 12 PM".
+function shortTimesText(entry) {
+  if (entry.start === null) {
+    return "All day";
+  }
+  const short = (time) => formatTime(time).replace(":00", "");
+  return `${short(entry.start)} – ${short(entry.end)}`;
+}
+
+// One day in the list: weekday and date, what's marked, the day bar. Tapping it opens the day.
+function availDayCard(person, dateText) {
+  const entries = entriesOn(person, dateText);
+  const card = make("button", "card avail-card");
+  card.type = "button";
+  card.dataset.availDate = dateText;
+
+  const summary = [
+    ...uniqueTimes(entries.off).map((e) => `✕ ${shortTimesText(e)}`),
+    ...uniqueTimes(entries.preferred).map((e) => `✓ ${shortTimesText(e)}`),
+  ].map((part) => part.replaceAll(" ", "\u00a0")).join(" · "); // \u00a0 keeps a time range on one line
+  const words = make("span", "avail-card-words");
+  words.appendChild(make("strong", "", summary));
+  const bar = dayBar(dateText, { ...entries, work: workTimes(myShiftsOn(dateText)) }, false);
+  if (bar) {
+    words.appendChild(bar);
+  }
+  if (clashingShifts(dateText, entries.off).length > 0) {
+    words.appendChild(make("span", "avail-card-warn", "⚠ You have a shift"));
+  }
+  if ([...entries.off, ...entries.preferred].some((entry) => entry.late)) {
+    words.appendChild(lateTag());
+  }
+  card.append(dateBlock(dateText), words, make("span", "chevron", "›")); // dateBlock: js/my-pages.js
+  card.addEventListener("click", () => handleAvailabilityDayClick(dateText));
+  return card;
+}
+
+// One entry in the opened day: icon, "Can't work · All day", where it comes from, and a ⋯ menu.
 function myAvailabilityItem(entry, kind) {
-  const item = document.createElement("li");
-  const text = document.createElement("div");
-  text.className = "avail-entry";
-  const tag = document.createElement("span");
-  tag.className = kind === "preferred" ? "tag tag-preferred" : "tag tag-off";
-  tag.textContent = kind === "preferred" ? "✓ Prefer" : "✕ Can't work";
-  const when = document.createElement("strong");
-  when.textContent = entry.repeatUntil ? repeatText(entry) : headingDay(entry.date);
-  text.append(tag, " ", when);
-  if (!entry.repeatUntil) {
-    text.append(` · ${capitalize(entryTimeText(entry))}`);
-  }
+  const isPreferred = kind === "preferred";
+  const item = make("li", "");
+  const icon = make("span", isPreferred ? "entry-icon is-preferred" : "entry-icon is-off", isPreferred ? "✓" : "✕");
+  icon.setAttribute("aria-hidden", "true"); // the words next to it say the same
+  const text = make("div", "avail-entry");
+  const title = `${isPreferred ? "Prefer" : "Can't work"} · ${shortTimesText(entry)}`;
+  const weekday = parseDate(entry.date).toLocaleDateString("en-US", { weekday: "long" });
+  const from = entry.repeatUntil ? `Every ${weekday} until ${untilText(entry)}` : "Just this day";
+  text.append(make("strong", "", title), make("div", "entry-detail", entry.note ? `${from} · ${entry.note}` : from));
   if (entry.late) {
-    text.append(" ", lateTag());
+    text.appendChild(lateTag());
   }
-  if (entry.note) {
-    text.appendChild(noteLine(entry.note));
-  }
-  // Still on a shift then? Remind them it isn't dropped.
-  if (kind === "unavailable") {
-    const working = entryDates(entry)
-      .filter((date) => date >= todayText())
-      .flatMap((date) => myShiftsDuring(date, entry));
-    if (working.length > 0) {
-      const more = working.length > 1 ? ` (and ${working.length - 1} more)` : "";
-      const warn = document.createElement("div");
-      warn.className = "avail-entry-note";
-      warn.textContent = `You still work ${timeRangeText(working[0].start, working[0].end)} on ${dayText(working[0].date)}${more}. Use Drop shift on the Schedule tab if you can't make it.`;
-      text.appendChild(warn);
-    }
-  }
-  item.appendChild(text);
+  item.append(icon, text);
 
   if (splitDates(entry, availabilityPeriods(), availabilitySettings, todayText()).open.length === 0) {
-    const closed = document.createElement("span");
-    closed.className = "tag tag-regular";
-    closed.textContent = "Closed";
-    item.appendChild(closed);
+    item.appendChild(make("span", "tag tag-regular", "Closed"));
     return item;
   }
-  item.appendChild(menuButton(`Change ${tag.textContent} ${when.textContent}`, [
+  item.appendChild(menuButton(`Change ${title}, ${from}`, [
     { text: "Edit", onClick: () => startAvailabilityEdit(entry, kind) },
     // handleRemoveUnavailableClick is yours (bottom of file).
-    { text: "Remove", onClick: () => (kind === "preferred" ? handleRemovePreferredClick(entry) : handleRemoveUnavailableClick(entry)) },
+    { text: "Remove", onClick: () => (isPreferred ? handleRemovePreferredClick(entry) : handleRemoveUnavailableClick(entry)) },
   ]));
   return item;
 }
