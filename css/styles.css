@@ -1,23 +1,71 @@
-/* Phone styles come first. The @media block at the bottom changes things for laptops. */
+/* Phone styles come first. The @media (min-width: 768px) blocks change things for laptops.
+   The colors, sizes and corners come from docs/DESIGN.md. They're all named here, and the rest of
+   the file only uses the names, so changing one line changes it everywhere. */
 
 :root {
-  /* Custom properties: named colors reused below with var(--name). */
-  --bg: #f7f5f2;
-  --card: #ffffff;
-  --text: #222222;
-  --muted: #666666;
-  --border: #dddddd;
-  --accent: #a83c25;
+  /* Base colors */
+  --accent: #3F6212;
+  --page: #FBF8F0;
+  --card: #FFFFFF;
+  --border: #EAE3D2;
+  --border-strong: #DDD3BD;
+  --tint: #F1EBDC;
+  --text: #2B211B;
+  --text-muted: #6E6259;
+  --today-bg: #FFFBEF;
+  --today-ring: #E6CF8F;
 
-  --offered: #8a5a00;      /* amber: needs cover */
-  --offered-bg: #fff4d6;
-  --offered-line: #e0a100;
-  --open: #b42318;         /* red: open, nobody assigned */
-  --open-bg: #fde2e1;
-  --open-line: #d92d20;
-  --pending: #1d4ed8;      /* blue: waiting for approval */
-  --pending-bg: #e0ecff;
-  --pending-line: #3b82f6;
+  /* Colors with a meaning. Never use one just to decorate. */
+  --need: #B5443A;           /* needs someone: open spots, needs cover, sick calls, badges */
+  --need-text: #9A3B2E;
+  --need-bg: #FDF3F1;
+  --off: #6B625A;            /* can't work */
+  --off-bg: #EFEBE4;
+  --prefer: #2F6FA3;         /* prefers to work */
+  --prefer-bg: #EEF4FA;
+  --timeoff: #6D4AA8;        /* time off: not used yet */
+  --timeoff-bg: #F3EFFA;
+  --draft: #7A5C14;          /* gold: Draft and Late */
+  --draft-bg: #F7EEDB;
+  --draft-border: #8A6D1F;
+  --note-text: #5C4410;      /* "what happens next" boxes and warnings */
+  --note-bg: #FBF0DA;
+
+  /* Roles, in the order they're listed in Settings (see roleClass in js/app.js) */
+  --role-1: #3F6212;         /* kitchen */
+  --role-1-bg: #EEF3E6;
+  --role-1-border: #3F6212;
+  --role-2: #7A5C14;         /* cashier */
+  --role-2-bg: #F7EEDB;
+  --role-2-border: #8A6D1F;
+  --role-3: #1F5F5B;         /* others: teal, rose and slate */
+  --role-3-bg: #E3F1F0;
+  --role-4: #8C2F5C;
+  --role-4-bg: #FBEAF1;
+  --role-5: #3E5166;
+  --role-5-bg: #E9EDF2;
+
+  --backdrop: rgba(43, 33, 27, 0.4);
+  --shadow-small: 0 1px 3px rgba(43, 33, 27, 0.16);
+  --shadow-large: 0 8px 40px rgba(43, 33, 27, 0.18);
+
+  /* Text sizes */
+  --size-title: 26px;
+  --size-heading: 22px;
+  --size-card-title: 16px;
+  --size-body: 15px;
+  --size-small: 14px;
+  --size-label: 13px;
+  --size-tiny: 12px;
+  --size-tab: 11px;
+
+  /* Corners */
+  --radius-card: 16px;
+  --radius-row: 12px;
+  --radius-chip: 8px;
+  --radius-pill: 999px;
+
+  --top-bar-height: 64px;    /* laptop only */
 }
 
 * {
@@ -31,61 +79,435 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
-  background: var(--bg);
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: var(--size-body);
+  line-height: 1.4;
+  background: var(--page);
   color: var(--text);
 }
 
+h1, h2, h3, h4, p {
+  margin: 0;
+}
+
+/* Shown on one kind of screen only. */
+@media (max-width: 767px) {
+  .laptop-only {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .phone-only,
+  .phone-only-block {
+    display: none !important;
+  }
+}
+
+/* ===== Buttons ===== */
 button {
   font: inherit;
+  font-weight: 600;
   color: inherit;
   min-height: 44px;        /* Apple's minimum comfortable tap size */
   padding: 0 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
   background: var(--card);
   cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A clear ring for people who use the keyboard. */
+:focus-visible {
+  outline: 3px solid var(--prefer);
+  outline-offset: 2px;
 }
 
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--card);
+}
+
+.btn-danger {
+  background: var(--need-text);
+  border-color: var(--need-text);
+  color: var(--card);
+}
+
+.btn-outline {
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+}
+
+.btn-remove {
+  color: var(--need-text);
+}
+
+.btn-wide {
+  width: 100%;
+}
+
+.link-btn {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--accent);
+}
+
+.link-text {
+  color: var(--accent);
   font-weight: 600;
 }
 
-/* ===== Header ===== */
-.top-bar {
-  display: flex;
-  justify-content: space-between;
+.icon-btn {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.round-btn {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+
+/* ===== Small pieces used everywhere ===== */
+.icon-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor; /* the same color as the text around it */
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  padding-top: calc(12px + env(safe-area-inset-top)); /* room for the iPhone notch */
-  background: var(--accent);
-  color: #ffffff;
 }
 
-.top-bar h1 {
+.card-title {
+  font-size: var(--size-card-title);
+  font-weight: 700;
+}
+
+.card-date {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: var(--size-small);
+}
+
+.card-time {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.card-actions button {
+  flex: 1;
+}
+
+.section-label {
+  margin: 24px 0 8px;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.card .section-label {
   margin: 0;
-  font-size: 1.15rem;
 }
 
-.user-picker {
-  font-size: 0.9rem;
+.muted {
+  color: var(--text-muted);
+  font-size: var(--size-small);
 }
 
-.user-picker select {
-  font-size: 16px;          /* 16px or more stops iPhone from zooming in */
-  min-height: 44px;
-  margin-left: 6px;
-  padding: 0 8px;
-  border-radius: 8px;
+.empty {
+  color: var(--text-muted);
+  font-size: var(--size-small);
+}
+
+.chevron {
+  color: var(--text-muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.role,
+.role-picks label {
+  text-transform: capitalize; /* "kitchen" shows as "Kitchen" */
+}
+
+/* A role's three colors. The chips and shift blocks below use whichever is set. */
+.role-color-1 { --role: var(--role-1); --role-bg: var(--role-1-bg); --role-border: var(--role-1-border); }
+.role-color-2 { --role: var(--role-2); --role-bg: var(--role-2-bg); --role-border: var(--role-2-border); }
+.role-color-3 { --role: var(--role-3); --role-bg: var(--role-3-bg); --role-border: var(--role-3); }
+.role-color-4 { --role: var(--role-4); --role-bg: var(--role-4-bg); --role-border: var(--role-4); }
+.role-color-5 { --role: var(--role-5); --role-bg: var(--role-5-bg); --role-border: var(--role-5); }
+
+.role-chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--role-bg);
+  color: var(--role);
+  font-size: var(--size-tiny);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip-line,
+.tag-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-chip);
+  background: var(--tint);
+  color: var(--text);
+  font-size: var(--size-tiny);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Needs cover and sick calls are filled in; an open spot has an outline. */
+.tag-need,
+.tag-offered,
+.tag-emergency { background: var(--need-bg); color: var(--need-text); border-color: var(--need-bg); }
+.tag-open,
+.tag-unfilled  { background: var(--card); color: var(--need-text); border-color: var(--need); }
+.tag-off       { background: var(--off-bg); color: var(--text); }
+.tag-preferred { background: var(--prefer-bg); color: var(--prefer); }
+.tag-draft     { background: var(--card); color: var(--draft); border: 1px dashed var(--draft-border); }
+.tag-late      { background: var(--draft-bg); color: var(--draft); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: var(--size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pill-done  { background: var(--role-1-bg); color: var(--accent); }
+.pill-due   { background: var(--card); color: var(--text); border-color: var(--border-strong); }
+.pill-draft { background: var(--card); color: var(--draft); border: 1.5px dashed var(--draft-border); }
+
+.avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--tint);
+  font-size: var(--size-tiny);
+  font-weight: 700;
+}
+
+.work-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--draft-border);
+}
+
+/* List / Month and Week / Month: a tinted track, with the picked one in white. */
+.segmented {
+  display: flex;
+  padding: 4px;
+  border-radius: var(--radius-row);
+  background: var(--tint);
+}
+
+.segmented button {
+  flex: 1;
+  padding: 0 12px;
   border: none;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--size-small);
+  white-space: nowrap;
 }
 
-/* ===== Tabs (bottom bar on phone) ===== */
+.segmented button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-small);
+}
+
+.segmented-wide {
+  margin-bottom: 12px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 12px 0 8px;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+
+.swatch-off       { background: var(--off-bg); border-color: var(--off); }
+.swatch-preferred { background: var(--prefer-bg); border-color: var(--prefer); }
+.swatch-unfilled  { background: var(--need-bg); border-color: var(--need); }
+.swatch-period    { background: var(--card); box-shadow: inset 0 3px 0 var(--accent); }
+
+/* Boxes with something to read: gold for "good to know", red for errors. */
+.note,
+.form-warning {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: var(--radius-row);
+  background: var(--note-bg);
+  color: var(--note-text);
+  font-size: var(--size-small);
+}
+
+.form-warning {
+  white-space: pre-line; /* each warning on its own line */
+}
+
+.note-text {
+  color: var(--note-text);
+  font-size: var(--size-small);
+}
+
+.form-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--need);
+  border-radius: var(--radius-row);
+  background: var(--need-bg);
+  color: var(--need-text);
+  font-size: var(--size-small);
+  font-weight: 600;
+}
+
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.reminder span {
+  flex: 1 1 220px;
+}
+
+/* ===== The ⋯ menu ===== */
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  min-height: 44px;
+  border-radius: var(--radius-row);
+  cursor: pointer;
+  list-style: none; /* hide the default triangle */
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  box-shadow: var(--shadow-large);
+}
+
+.menu-list button {
+  border: none;
+  text-align: left;
+}
+
+/* ===== Top bar and tabs ===== */
+.top-bar {
+  padding: 16px 20px 0;
+  padding-top: calc(16px + env(safe-area-inset-top)); /* room for the iPhone notch */
+}
+
+.brand {
+  color: var(--accent);
+  font-size: var(--size-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Phone: a bar fixed to the bottom. */
 .tabs {
   position: fixed;
   left: 0;
@@ -93,238 +515,653 @@ button {
   bottom: 0;
   z-index: 10;
   display: flex;
-  background: var(--card);
   border-top: 1px solid var(--border);
+  background: var(--card);
   padding-bottom: env(safe-area-inset-bottom); /* room for the iPhone home bar */
 }
 
 .tab {
-  flex: 1;
-  min-height: 56px;
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 60px;
+  padding: 0 2px;
   border: none;
   border-radius: 0;
   background: none;
-  color: var(--muted);
-  font-weight: 600;
+  color: var(--text-muted);
+  font-size: var(--size-tab);
 }
 
-.tab[aria-selected="true"] {
+.tab[aria-current="page"] {
   color: var(--accent);
-  box-shadow: inset 0 3px 0 var(--accent);
 }
 
 .count:not(:empty) {
-  display: inline-block;
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--open);
-  color: #ffffff;
-  font-size: 0.8rem;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--need);
+  color: var(--card);
+  font-size: var(--size-tab);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }
 
-/* ===== Main area ===== */
-main {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 16px;
-  padding-bottom: calc(80px + env(safe-area-inset-bottom)); /* space above the bottom tabs */
-}
-
-.tab-title {
-  margin: 16px 0 4px;
-  font-size: 1.2rem;
-}
-
-.tab-help {
-  margin: 0 0 12px;
-  color: var(--muted);
-}
-
-.empty {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-/* The view toggle and date arrows stay at the top while you scroll. */
-.controls {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--bg);
-  padding: 12px 0;
-}
-
-.view-toggle {
+.user-picker {
   display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.view-toggle button {
+.user-picker-label {
   flex: 1;
-  border-radius: 0;
-  margin-left: -1px;
+  font-weight: 600;
 }
 
-.view-toggle button:first-child {
-  border-radius: 10px 0 0 10px;
-  margin-left: 0;
+.user-picker select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;          /* 16px or more stops iPhone from zooming in */
 }
 
-.view-toggle button:last-child {
-  border-radius: 0 10px 10px 0;
+@media (max-width: 767px) {
+  .tab .count {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 4px);
+  }
+
+  /* The page order puts Staff before Requests, for laptops. Phones want it after. */
+  .tab-staff { order: 1; }
+  .tab-last  { order: 2; }
 }
 
-.view-toggle button[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
+/* ===== Page layout ===== */
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 20px;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom)); /* space above the bottom tabs */
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.page-title {
+  font-size: var(--size-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.page-help {
+  margin: 4px 0 12px;
+  color: var(--text-muted);
+  font-size: var(--size-small);
+}
+
+.range-label {
   font-weight: 600;
 }
 
 .date-nav {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
 }
 
-.date-nav button {
+.date-nav .range-label {
+  flex: 1;
+  text-align: center;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 768px) {
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    height: var(--top-bar-height);
+    padding: 0 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+  }
+
+  .brand {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .tabs {
+    position: static;
+    flex: 1;
+    gap: 4px;
+    border: none;
+    padding: 0;
+  }
+
+  .tab {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-row);
+    font-size: var(--size-body);
+  }
+
+  .tab .icon {
+    display: none;
+  }
+
+  .tab[aria-current="page"] {
+    background: var(--tint);
+    color: var(--text);
+  }
+
+  .user-picker-label {
+    font-size: var(--size-label);
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  main {
+    padding: 28px 28px 40px;
+  }
+
+  .page-title {
+    font-size: var(--size-heading);
+  }
+
+  .narrow-page {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .controls {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .controls .date-nav {
+    flex: 1;
+  }
+
+  .segmented button {
+    padding: 0 16px;
+  }
+}
+
+/* ===== My schedule ===== */
+.week-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.week-head .range-label {
+  order: -1; /* phone: the dates come first, then both arrows */
   flex: 1;
 }
 
-#range-label {
-  order: -1;          /* on phone the label sits on its own line above the buttons */
-  flex-basis: 100%;
-  text-align: center;
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 8px 0 16px;
+}
+
+.strip-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 0 14px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+}
+
+.strip-weekday {
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  font-weight: 500;
+}
+
+.strip-number {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.strip-day.is-today .strip-number {
+  color: var(--accent);
+}
+
+.strip-day .work-dot {
+  position: absolute;
+  bottom: 8px;
+}
+
+.strip-day[aria-pressed="true"] {
+  background: var(--accent);
+}
+
+.strip-day[aria-pressed="true"] span {
+  color: var(--card);
+}
+
+.strip-day[aria-pressed="true"] .work-dot {
+  background: var(--card);
+}
+
+.big-time {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.week-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.week-item {
+  padding: 12px 16px;
+}
+
+.week-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.week-row::-webkit-details-marker {
+  display: none;
+}
+
+.week-item[open] .chevron {
+  transform: rotate(90deg);
+}
+
+.week-item > .muted {
+  margin-top: 12px;
+}
+
+.week-row-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-time {
+  display: block;
+  margin-bottom: 4px;
   font-weight: 600;
 }
 
-/* ===== Shift cards ===== */
-.shift-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-left: 6px solid var(--border);
+.date-block {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 40px;
+  line-height: 1.2;
+}
+
+.date-block-weekday {
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  font-weight: 500;
+}
+
+.date-block-number {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.open-link,
+.more-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+  text-align: left;
+}
+
+.open-link-words,
+.more-link span:not(.chevron) {
+  flex: 1;
+  min-width: 0;
+}
+
+.open-link-words strong,
+.open-link-words .muted {
+  display: block;
+}
+
+.open-link .muted {
+  font-weight: 400;
+}
+
+.count-badge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--need-bg);
+  color: var(--need-text);
+  font-weight: 700;
+}
+
+.count-badge.is-zero {
+  background: var(--tint);
+  color: var(--text-muted);
+}
+
+.side-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.side-row-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.card > .side-row {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.round-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--note-bg);
+  color: var(--note-text);
+  font-weight: 700;
+}
+
+.round-mark.is-done {
+  background: var(--role-1-bg);
+  color: var(--accent);
+}
+
+/* A shift in a week: the time over the role, in the role's color. */
+.shift-block,
+.cell-block {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid transparent;
   border-radius: 10px;
-  padding: 10px 12px;
+  background: var(--role-bg);
+  color: var(--role);
+  text-align: left;
+}
+
+.shift-block summary {
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.shift-block summary::-webkit-details-marker {
+  display: none;
+}
+
+.shift-block .card-actions button {
+  padding: 0 4px;
+  color: var(--text);
+  font-size: var(--size-label);
+}
+
+.shift-block-time,
+.shift-block-role,
+.shift-block-note {
+  display: block;
+  font-size: var(--size-label);
+}
+
+.shift-block-time {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.shift-block-role {
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  #my-schedule {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .week-head {
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
+
+  .week-head .range-label {
+    order: 0;
+    flex: none;
+    min-width: 120px;
+    text-align: center;
+  }
+
+  .my-week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .my-day {
+    min-height: 320px;
+    padding: 12px 8px;
+  }
+
+  .my-day.is-today {
+    border: 2px solid var(--today-ring);
+    background: var(--today-bg);
+  }
+
+  .my-day.is-today .date-block-number {
+    color: var(--accent);
+  }
+
+  .my-day .shift-block {
+    margin-top: 12px;
+    padding: 8px 6px;
+  }
+
+  .my-day .tag {
+    padding: 2px 5px;
+    white-space: normal;
+  }
+
+  .my-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  #my-schedule {
+    grid-template-columns: minmax(0, 1fr); /* not enough room for a sidebar, so it goes below */
+  }
+}
+
+/* ===== Everyone: list, week and month ===== */
+.day-group {
+  scroll-margin-top: 16px;
+}
+
+.day-group h2 {
+  margin: 20px 0 8px;
+  font-size: var(--size-card-title);
+}
+
+.shift-card,
+.shift-group {
   margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--card);
 }
 
-.shift-card.status-offered {
-  background: var(--offered-bg);
-  border-left-color: var(--offered-line);
-}
-
-.shift-card.status-open {
-  background: var(--open-bg);
-  border-left-color: var(--open-line);
-}
-
-.shift-card.status-pending {
-  background: var(--pending-bg);
-  border-left-color: var(--pending-line);
+.shift-card.status-offered,
+.shift-card.status-open,
+.shift-group.has-cover {
+  border-color: var(--need);
 }
 
 .shift-top {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
 }
 
 .shift-time {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .shift-meta {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 0.95rem;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--size-small);
 }
 
-.role {
-  text-transform: capitalize; /* "kitchen" shows as "Kitchen" */
+.shift-group > summary {
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none; /* hide the default triangle; we draw our own below */
 }
 
-.badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  background: var(--card);
+.shift-group > summary::-webkit-details-marker {
+  display: none;
 }
 
-.badge-offered { color: var(--offered); border: 1px solid var(--offered-line); }
-.badge-open    { color: var(--open);    border: 1px solid var(--open-line); }
-.badge-pending { color: var(--pending); border: 1px solid var(--pending-line); }
-
-.card-actions {
-  display: flex;
-  flex-wrap: wrap; /* a claim has four buttons, too many for one row on a phone */
-  gap: 8px;
-  margin-top: 10px;
+.shift-group > summary .shift-meta::after {
+  content: " ▸";
 }
 
-.card-actions button {
-  flex: 1;
+.shift-group[open] > summary .shift-meta::after {
+  content: " ▾";
 }
 
-/* ===== List view (and Available Shifts) ===== */
-.day-group {
-  scroll-margin-top: 80px; /* when jumped to, don't hide under the sticky controls */
+.group-spots {
+  margin-top: 8px;
 }
 
-.day-group h2 {
-  margin: 16px 0 8px;
-  font-size: 1rem;
-}
-
-.day-group:first-child h2 {
-  margin-top: 4px;
-}
-
-/* ===== Week view: days stacked on phone ===== */
 .week-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 16px;
 }
 
 .week-day h3 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+  margin-bottom: 8px;
+  font-size: var(--size-small);
 }
 
 .week-day.is-today h3 {
   color: var(--accent);
 }
 
-/* ===== Month view ===== */
+@media (min-width: 768px) {
+  .week-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .week-grid .shift-card,
+  .week-grid .shift-group {
+    padding: 10px;
+    font-size: var(--size-label);
+  }
+
+  .list-view {
+    max-width: 640px;
+  }
+}
+
+/* ----- Month calendars ----- */
 .month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr)); /* 7 equal columns */
-  gap: 3px;
+  gap: 4px;
+}
+
+.month-grid.card {
+  padding: 10px 8px;
 }
 
 .month-weekday {
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--muted);
   padding: 4px 0;
+  color: var(--text-muted);
+  font-size: var(--size-tiny);
+  font-weight: 600;
+  text-align: center;
 }
 
 .month-day {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-start;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
   min-height: 64px;
   padding: 4px;
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background: var(--card);
+  font-weight: 400;
   text-align: left;
 }
 
@@ -332,16 +1169,19 @@ main {
   opacity: 0.45;
 }
 
+.month-day.is-today {
+  background: var(--today-bg);
+  border: 2px solid var(--today-ring);
+}
+
 .day-number {
+  font-size: var(--size-small);
   font-weight: 600;
-  font-size: 0.9rem;
 }
 
 .month-day.is-today .day-number {
-  color: #ffffff;
-  background: var(--accent);
-  border-radius: 999px;
-  padding: 0 6px;
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .dots {
@@ -354,17 +1194,23 @@ main {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #9aa3ad;
+  background: var(--role-border);
 }
 
-.dot.status-offered { background: var(--offered-line); }
-.dot.status-open    { background: var(--open-line); }
-.dot.status-pending { background: var(--pending-line); }
+.dot.status-offered,
+.dot.status-open {
+  background: var(--need);
+}
 
 .cover-flag {
-  font-size: 0.65rem;
+  color: var(--need-text);
+  font-size: var(--size-tab);
   font-weight: 700;
-  color: var(--open);
+}
+
+.month-day .tag-draft {
+  padding: 0 3px;
+  font-size: var(--size-tab);
 }
 
 .chips {
@@ -374,85 +1220,36 @@ main {
 .chip {
   display: block;
   width: 100%;
-  padding: 1px 4px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  background: #eef0f2;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--role-bg, var(--tint));
+  color: var(--role, var(--text));
+  font-size: var(--size-tiny);
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis; /* "..." when text doesn't fit */
 }
 
-.chip.status-offered { background: var(--offered-bg); color: var(--offered); font-weight: 600; }
-.chip.status-open    { background: var(--open-bg);    color: var(--open);    font-weight: 600; }
-.chip.status-pending { background: var(--pending-bg); color: var(--pending); font-weight: 600; }
+.chip.status-offered,
+.chip.status-open {
+  border-color: var(--need);
+  background: var(--need-bg);
+  color: var(--need-text);
+}
 
-/* ===== Laptop: screens 768px wide or more ===== */
+.chip-off       { background: var(--off-bg); color: var(--text); }
+.chip-preferred { background: var(--prefer-bg); color: var(--prefer); }
+
 @media (min-width: 768px) {
-  .tabs {
-    position: static;           /* tabs go back to the top, under the header */
-    justify-content: flex-start;
-    padding: 0 16px;
-    border-top: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .tab {
-    flex: none;
-    min-height: 48px;
-    padding: 0 20px;
-  }
-
-  .tab[aria-selected="true"] {
-    box-shadow: inset 0 -3px 0 var(--accent);
-  }
-
-  main {
-    padding-bottom: 32px;
-  }
-
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .view-toggle {
-    width: 320px;
-  }
-
-  .date-nav {
-    flex: 1;
-    flex-wrap: nowrap;
-    margin-top: 0;
-  }
-
-  .date-nav button {
-    flex: none;
-  }
-
-  #range-label {
-    order: 0;
-    flex-basis: auto;
-    flex: 1;
-  }
-
-  .week-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .week-grid .shift-card {
-    font-size: 0.85rem;
-    padding: 8px;
-  }
-
-  .week-grid .card-actions {
-    flex-direction: column;
-  }
-
   .month-day {
     min-height: 110px;
+    padding: 6px;
+  }
+
+  .month-grid.card {
+    padding: 12px;
   }
 
   .dots,
@@ -463,35 +1260,427 @@ main {
   .chips {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     width: 100%;
   }
 }
 
-/* ===== Drop panel: bottom sheet on phone, centered dialog on laptop ===== */
-.btn-warning {
-  background: var(--offered-bg);
-  border-color: var(--offered-line);
-  color: var(--offered);
+/* ===== Open shifts ===== */
+.open-card {
+  margin-bottom: 12px;
+}
+
+#open-shifts-list .side-row {
+  margin-bottom: 8px;
+}
+
+.cant-claim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-row);
+  background: var(--off-bg);
+  color: var(--text-muted);
+  font-size: var(--size-small);
   font-weight: 600;
 }
 
-.btn-danger {
-  background: var(--open);
-  border-color: var(--open);
-  color: #ffffff;
+/* ===== Availability ===== */
+.avail-banner {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: var(--radius-row);
+  background: var(--tint);
+  font-size: var(--size-small);
+}
+
+.avail-banner.banner-late,
+.avail-banner.banner-closed {
+  background: var(--note-bg);
+  color: var(--note-text);
+}
+
+.confirm-box {
+  margin-bottom: 12px;
+  font-size: var(--size-small);
+}
+
+.confirm-box button {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.month-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.month-head .card-title {
+  flex: 1;
+}
+
+.month-hint {
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
+.month-head .icon-btn {
+  border-color: transparent;
+}
+
+.month-card {
+  padding: 8px 10px 12px;
+}
+
+.bar-month .month-day {
+  align-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 6px 5px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: none;
+}
+
+.bar-month .other-month {
+  visibility: hidden;
+}
+
+.bar-month .is-past {
+  opacity: 0.45;
+}
+
+.bar-month .is-today {
+  border-color: var(--today-ring);
+}
+
+.bar-month .is-off {
+  border-color: var(--off);
+  background: repeating-linear-gradient(135deg, var(--off-bg) 0 5px, var(--card) 5px 10px); /* stripes */
+}
+
+.bar-month .is-preferred {
+  border-color: var(--prefer);
+  background: var(--prefer-bg);
+}
+
+.day-marks {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  font-size: var(--size-tiny);
+  font-weight: 700;
+}
+
+.off-mark { color: var(--off); font-weight: 700; }
+.preferred-mark { color: var(--prefer); font-weight: 700; }
+
+/* The track is the whole day. Each piece is placed inside it by js/app.js, in percent. */
+.day-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: auto;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.day-bar.is-large {
+  height: 14px;
+}
+
+.bar-piece {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.bar-off       { background: var(--off); }
+.bar-preferred { background: var(--prefer); }
+
+.day-bar-box {
+  margin: 12px 0;
+}
+
+.day-bar-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
+.legend-bar {
+  display: inline-block;
+  width: 18px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  vertical-align: 3px;
+}
+
+.work-line {
+  font-size: var(--size-small);
+}
+
+#avail-day-card,
+.avail-form {
+  margin-bottom: 12px;
+}
+
+.avail-form {
+  margin-top: 12px;
+}
+
+.avail-editing {
+  margin-bottom: 12px;
   font-weight: 600;
 }
 
+/* Rows with a line between them, inside a card. */
+.row-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-list.card {
+  padding: 4px 16px;
+}
+
+.row-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.row-list li:last-child {
+  border-bottom: none;
+}
+
+.avail-entry {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--size-small);
+}
+
+.avail-entry-note {
+  margin-top: 4px;
+  color: var(--note-text);
+  font-size: var(--size-label);
+}
+
+.entry-note-text {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  overflow-wrap: anywhere; /* a long word wraps instead of widening the card */
+}
+
+.kind-row {
+  display: flex;
+  gap: 8px;
+}
+
+.choice-chip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* :has() styles the label by what's inside it: here, a picked radio button. */
+.choice-off:has(:checked)       { border-color: var(--off); background: var(--off-bg); }
+.choice-preferred:has(:checked) { border-color: var(--prefer); background: var(--prefer-bg); color: var(--prefer); }
+
+/* ===== Forms ===== */
+.plain-fieldset,
+.filter-group,
+.weekday-picks,
+.role-picks {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.required {
+  font-weight: 400;
+}
+
+.field-grid {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.two-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.field {
+  min-width: 0;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="date"],
+input[type="time"],
+input[type="number"],
+textarea,
+.field select,
+.person-picks select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px or more stops iPhone from zooming in */
+}
+
+textarea {
+  resize: vertical;
+}
+
+select {
+  text-transform: capitalize;
+}
+
+input[type="number"] {
+  max-width: 120px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkbox-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  cursor: pointer;
+}
+
+.checkbox-card-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
+.field-note {
+  margin: 4px 0 8px;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
+.weekday-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weekday-row label,
+.filter-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--size-small);
+  cursor: pointer;
+}
+
+.person-picks {
+  display: grid;
+  gap: 8px;
+}
+
+.copy-row {
+  display: flex;
+  gap: 8px;
+}
+
+.copy-row input {
+  flex: 1;
+}
+
+.next-step {
+  display: flex;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.next-step.emergency {
+  background: var(--need-bg);
+  color: var(--need-text);
+}
+
+/* ===== Panels: a bottom sheet on phone, a centered box or side panel on laptop ===== */
 .sheet {
-  /* Phone: stick to the bottom edge, full width, rounded top corners. */
   width: 100%;
   max-width: 100%;
-  max-height: 90vh;
+  max-height: 92vh;
   margin: auto 0 0;
   padding: 0; /* the padding goes on the form inside, see .sheet > form */
   border: none;
-  border-radius: 16px 16px 0 0;
+  border-radius: 22px 22px 0 0;
   background: var(--card);
   color: var(--text);
   overflow-y: auto;
@@ -500,28 +1689,69 @@ main {
 /* Padding lives on the form, not the dialog, so that a tap on the dialog itself
    can only mean a tap on the dimmed area outside the panel (which closes it). */
 .sheet > form {
-  padding: 20px 16px;
+  padding: 12px 20px 20px;
   padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+/* The little grab handle at the top of a bottom sheet. */
+.sheet > form::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 16px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
 }
 
 /* ::backdrop is the dimmed layer behind an open dialog. */
 .sheet::backdrop {
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--backdrop);
 }
 
 .sheet h2 {
-  margin: 0 0 12px;
-  font-size: 1.2rem;
+  margin-bottom: 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet-head h2 {
+  margin-bottom: 0;
+}
+
+.sheet-subtitle {
+  color: var(--text-muted);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.sheet-actions button {
+  flex: 1;
+  min-height: 48px;
 }
 
 .drop-preview {
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-bottom: 16px;
-  border-radius: 10px;
-  background: var(--bg);
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--page);
 }
 
-/* The lines of the availability preview: a mark (✕ or ✓), then what changes. */
 .preview-list {
   margin: 0 0 16px;
   padding: 0;
@@ -536,826 +1766,612 @@ main {
   overflow-wrap: anywhere; /* a long note wraps instead of widening the panel */
 }
 
-.preview-list .off-mark {
-  color: var(--off);
-  font-weight: 700;
-}
-
-.preview-list .preferred-mark {
-  color: var(--preferred);
-  font-weight: 700;
-}
-
-.drop-preview .preview-date {
-  font-weight: 700;
-}
-
-.field-label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.required {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.sheet textarea {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  font: inherit;
-  font-size: 16px; /* 16px or more stops iPhone from zooming in */
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  resize: vertical;
-}
-
-.checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-top: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.checkbox-row input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.field-note {
-  margin: 0 0 0 32px;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.next-step {
-  margin: 16px 0 0;
-  padding: 10px 12px;
-  border-left: 4px solid var(--offered-line);
-  border-radius: 6px;
-  background: var(--offered-bg);
-  font-size: 0.95rem;
-}
-
-.next-step.emergency {
-  border-left-color: var(--open-line);
-  background: var(--open-bg);
-}
-
-.form-error {
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--open-line);
-  border-radius: 6px;
-  background: var(--open-bg);
-  color: var(--open);
-  font-weight: 600;
-}
-
-.sheet-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.sheet-actions button {
-  flex: 1;
-}
-
 @media (min-width: 768px) {
   .sheet {
-    width: 440px;
+    width: 480px;
+    max-width: 600px;
     margin: auto; /* centered */
-    border-radius: 14px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-large);
   }
 
   .sheet > form {
     padding: 24px;
   }
 
+  .sheet > form::before {
+    display: none;
+  }
+
+  #publish-dialog {
+    width: 600px;
+  }
+
+  .sheet.side-panel {
+    width: 380px;
+    height: calc(100vh - var(--top-bar-height));
+    max-height: none;
+    margin: var(--top-bar-height) 0 0 auto; /* against the right edge, under the top bar */
+    border-radius: 0;
+  }
+
+  .side-panel::backdrop {
+    background: none; /* the schedule stays readable next to it */
+  }
+
+  /* The form fills the panel's height, so its buttons can sit at the bottom. */
+  .side-panel > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  .side-panel > form > .sheet-actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 16px 0;
+    background: var(--card);
+  }
+
+  .side-panel > form:has(> .sheet-actions) {
+    padding-bottom: 0;
+  }
 }
 
-/* ===== Drop details (manager only) ===== */
+/* ----- Who's working: one row per person ----- */
+.person-field {
+  margin-top: 16px;
+}
+
+.person-rows,
+.spot-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-row:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--role-1-bg);
+}
+
+.person-row:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.person-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.person-words strong,
+.person-detail {
+  display: block;
+}
+
+.person-detail,
+.person-hours {
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  font-weight: 500;
+}
+
+.match-current { color: var(--accent); font-weight: 600; }
+.match-preferred { color: var(--prefer); font-weight: 600; }
+.match-busy { color: var(--draft); font-weight: 600; }
+.match-off { color: var(--text-muted); font-weight: 600; }
+
+.shift-day {
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--page);
+}
+
+.shift-day > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shift-day > summary::after {
+  content: "▸";
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.shift-day[open] > summary::after {
+  content: "▾";
+}
+
+.shift-day[open] {
+  padding-bottom: 12px;
+}
+
+/* Manager only: who dropped a shift, and why */
 .drop-info {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.7);
-  font-size: 0.9rem;
-}
-
-.tag {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.tag-emergency {
-  background: var(--open);
-  color: #ffffff;
-}
-
-.tag-regular {
-  background: #eef0f2;
-  color: var(--text);
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-row);
+  background: var(--page);
+  font-size: var(--size-small);
 }
 
 .drop-reason {
   margin-top: 4px;
-  overflow-wrap: anywhere; /* long words wrap instead of stretching the card */
+  overflow-wrap: anywhere;
 }
 
-/* ===== Add / Edit shift form ===== */
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr; /* stacked on phone; two columns on laptop (see the @media block) */
-  gap: 12px;
-}
-
-.sheet input[type="text"],
-.sheet input[type="email"],
-.sheet input[type="date"],
-.sheet input[type="time"],
-.sheet input[type="number"],
-.sheet select {
+.spot-choice {
   display: block;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  font: inherit;
-  font-size: 16px; /* 16px or more stops iPhone from zooming in */
-  color: var(--text);
-  background: var(--card);
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.spot-detail {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--size-small);
+  font-weight: 500;
+}
+
+/* ===== The manager's Schedule ===== */
+.schedule-toolbar,
+.builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.range-title {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.toolbar-note {
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
+.builder-message {
+  margin-bottom: 12px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-row);
+  background: var(--role-1-bg);
+  font-size: var(--size-small);
+  white-space: pre-line; /* each sentence from startedText on its own line */
 }
 
-/* Manager's "+ Add" under each day in Week view */
-.add-day-btn {
+.start-form {
+  max-width: 640px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 767px) {
+  #builder-nav,
+  .schedule-toolbar .segmented {
+    flex: 1 1 100%;
+  }
+
+  .schedule-toolbar > button,
+  .builder-actions button {
+    flex: 1 1 auto;
+    padding: 0 12px;
+    font-size: var(--size-small);
+  }
+
+  .toolbar-space {
+    display: none;
+  }
+
+  /* A little wider than the rest of the page, so cells are easier to tap. */
+  #builder-grid {
+    margin: 0 -12px;
+  }
+}
+
+/* The grid scrolls inside this box, never the whole page. */
+#builder-grid {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  overflow: auto;
+}
+
+.builder-table {
   width: 100%;
-  margin-bottom: 8px;
-  border-style: dashed;
-  color: var(--muted);
-  background: transparent;
+  table-layout: fixed; /* seven equal columns, whatever is inside them */
+  border-collapse: separate; /* sticky cells lose collapsed borders */
+  border-spacing: 0;
 }
 
-#add-shift-btn {
-  width: 100%;
-  margin-top: 10px;
+.builder-table th,
+.builder-table td {
+  height: 52px;
+  padding: 3px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  text-align: center;
+  vertical-align: middle;
 }
 
-@media (min-width: 768px) {
-  #add-shift-btn {
-    width: auto;
-    margin-top: 0;
-  }
-
-  /* Shift form: two columns, with date and employee across both. */
-  .field-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .field-wide {
-    grid-column: 1 / -1;
-  }
+.builder-table tr > :last-child {
+  border-right: none;
 }
 
-/* ===== Warnings inside forms (amber: worth knowing, never blocks saving) ===== */
-.form-warning {
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--offered-line);
-  border-radius: 6px;
-  background: var(--offered-bg);
-  color: var(--offered);
-  font-weight: 600;
-  white-space: pre-line; /* each warning on its own line */
+.builder-table tfoot th,
+.builder-table tfoot td {
+  border-bottom: none;
+  background: var(--page);
 }
 
-/* ===== Staff panel ===== */
-.staff-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.builder-table .is-today {
+  background: var(--today-bg);
 }
 
-.staff-list li {
+/* The names stay put when the grid scrolls sideways. */
+.builder-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 68px;
+  padding: 4px 4px 4px 10px;
+  text-align: left;
+}
+
+.builder-weekday {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--size-tiny);
+  font-weight: 500;
+}
+
+.builder-date {
+  display: block;
+  font-size: var(--size-body);
+  font-weight: 700;
+}
+
+.builder-days .is-today .builder-date {
+  color: var(--accent);
+}
+
+.builder-person {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
 }
 
-.staff-person {
-  flex: 1;
+.builder-person-words {
   min-width: 0;
+  overflow-wrap: anywhere; /* a long name wraps instead of widening the column */
 }
 
-.staff-roles {
-  color: var(--muted);
-  font-size: 0.9rem;
-  text-transform: capitalize;
+.builder-name {
+  display: block;
+  font-size: var(--size-label);
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.tag-active {
-  background: #e3f4e8;
-  color: #1e6b34;
+.builder-sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--size-tiny);
+  font-weight: 400;
 }
 
-.tag-invited {
-  background: var(--pending-bg);
-  color: var(--pending);
+.builder-open .avatar {
+  background: var(--need-bg);
+  color: var(--need-text);
 }
 
-/* A day employees can't see yet. The dashed border says "not final" without relying on color. */
-.tag-draft {
-  background: var(--card);
-  color: var(--text);
-  border: 1px dashed var(--muted);
-}
-
-/* Month cells are narrow on a phone, so the label shrinks to fit. */
-.month-day .tag-draft {
-  align-self: flex-start;
-  padding: 0 4px;
-  font-size: 0.65rem;
-}
-
-.role-picks {
-  margin: 12px 0 0;
-  padding: 0;
-  border: none;
-}
-
-.role-picks .checkbox-row {
-  margin-top: 4px;
-  text-transform: capitalize;
-}
-
-.copy-row {
+.builder-cell {
+  position: relative;
   display: flex;
-  gap: 8px;
-}
-
-.copy-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-#staff-invite-view .field-note {
-  margin-left: 0;
-}
-
-#staff-new-fields .field + .field {
-  margin-top: 12px;
-}
-
-/* ===== Add shift: several days and one dropdown per person ===== */
-.weekday-picks {
-  margin: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 46px;
   padding: 0;
   border: none;
+  border-radius: var(--radius-chip);
+  background: none;
 }
 
-.weekday-row {
+.cell-block {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 2px;
+  min-width: 0;
+  padding: 2px;
+  border-color: var(--role-border);
+  border-radius: var(--radius-chip);
+  font-size: var(--size-label);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.is-draft .cell-block {
+  border-style: dashed;
+}
+
+.cell-block.block-open {
+  border: 1.5px solid var(--need);
+  background: var(--need-bg);
+  color: var(--need-text);
+}
+
+.cell-block.block-off {
+  border: none;
+  background: repeating-linear-gradient(135deg, var(--off-bg) 0 6px, var(--card) 6px 12px);
+  color: var(--off);
+}
+
+.cell-block.block-preferred {
+  border: 1.5px solid var(--prefer);
+  background: var(--card);
+  color: var(--prefer);
+}
+
+.cell-block.is-small {
+  flex: none;
+  font-size: var(--size-tiny);
+}
+
+/* A problem gets a solid dark border as well as its ⚠. */
+.cell-block.has-problem {
+  border: 2px solid var(--text);
+}
+
+.builder-flag {
+  color: var(--text);
+  font-size: var(--size-label);
+}
+
+.empty-word {
+  color: var(--text-muted);
+  font-size: var(--size-label);
+  font-weight: 400;
+}
+
+.add-word {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--radius-chip);
+  background: var(--card);
+  color: var(--accent);
+  font-size: var(--size-label);
+  opacity: 0; /* invisible until you point at the cell */
+}
+
+.builder-cell:hover .add-word,
+.builder-cell:focus-visible .add-word {
+  opacity: 1;
+}
+
+.builder-total {
+  display: block;
+  font-size: var(--size-tiny);
+  font-weight: 600;
+}
+
+th .builder-total,
+.builder-total:last-child:not(.has-open) {
+  color: var(--text-muted);
+}
+
+.builder-total.has-open {
+  color: var(--need-text);
+}
+
+.legend-code {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 5px;
+  border: 1px solid var(--role-border, var(--border-strong));
+  border-radius: 6px;
+  background: var(--role-bg, var(--card));
+  color: var(--role, var(--text));
+  font-weight: 700;
+  text-align: center;
+}
+
+.legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need-text); }
+.legend-code.block-preferred { border-color: var(--prefer); color: var(--prefer); }
+.legend-code.block-off       { border-color: var(--off); background: var(--off-bg); color: var(--text); }
+
+@media (min-width: 768px) {
+  .range-title {
+    flex: none;
+    margin-left: 4px;
+    font-size: var(--size-heading);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .toolbar-space {
+    flex: 1;
+  }
+
+  #builder-grid {
+    max-height: calc(100vh - var(--top-bar-height) - 24px); /* so its header rows can stay in view */
+  }
+
+  .builder-table {
+    min-width: 900px;
+  }
+
+  .builder-table th,
+  .builder-table td {
+    height: 64px;
+    padding: 5px;
+  }
+
+  .builder-table th:first-child {
+    width: 172px;
+    padding: 8px 8px 8px 16px;
+  }
+
+  .builder-days th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: 56px;
+  }
+
+  .builder-days th:first-child {
+    z-index: 5; /* the corner stays above both the names and the days */
+    color: var(--text-muted);
+    font-size: var(--size-label);
+  }
+
+  .builder-open th,
+  .builder-open td {
+    position: sticky;
+    top: 56px; /* just under the day headers, which are 56px tall */
+    z-index: 3;
+  }
+
+  .builder-open th:first-child {
+    z-index: 4;
+  }
+
+  .builder-name {
+    font-size: var(--size-small);
+  }
+
+  .builder-cell {
+    min-height: 54px;
+  }
+
+  .cell-block {
+    display: block;
+    padding: 6px 10px;
+    font-weight: 600;
+  }
+
+  .cell-block.block-off,
+  .cell-block.block-preferred {
+    display: flex;
+    font-size: var(--size-tiny);
+    text-align: center;
+  }
+
+  .shift-block-note {
+    color: var(--need-text);
+    font-weight: 600;
+  }
+
+  .builder-total {
+    font-size: var(--size-label);
+  }
+}
+
+/* ===== Team Availability ===== */
+#manager-availability-view .card {
+  margin-bottom: 12px;
+}
+
+#team-confirmed h3 {
+  margin-bottom: 6px;
+  font-size: var(--size-card-title);
+}
+
+.confirm-line {
+  margin-top: 4px;
+  font-size: var(--size-small);
+}
+
+.avail-filters > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.avail-filters {
+  padding: 4px 16px;
+}
+
+.avail-filters[open] {
+  padding-bottom: 16px;
+}
+
+.filter-count {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.filter-group {
+  margin-top: 8px;
+}
+
+.filter-row,
+.filter-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.weekday-row label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.weekday-row input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.person-picks {
-  display: grid;
-  gap: 8px;
-}
-
-.dates-summary {
-  margin: 12px 0 0;
-}
-
-/* ===== Grouped shift cards (several people, same shift) ===== */
-.shift-group {
-  margin-bottom: 8px;
-  border: 1px solid var(--border);
-  border-left: 6px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-}
-
-.shift-group.has-cover {
-  border-left-color: var(--open-line);
-}
-
-.shift-group > summary {
-  min-height: 44px;
-  padding: 10px 12px;
-  cursor: pointer;
-  list-style: none; /* hide the default triangle; we draw our own below */
-}
-
-.shift-group > summary::-webkit-details-marker {
-  display: none;
-}
-
-.shift-group > summary .shift-meta::after {
-  content: " ▸";
-  color: var(--muted);
-}
-
-.shift-group[open] > summary .shift-meta::after {
-  content: " ▾";
-}
-
-.group-spots {
-  padding: 0 8px 8px;
-}
-
-.group-spots .shift-card:last-child {
-  margin-bottom: 0;
-}
-
-.shift-meta .tag {
-  font-size: 0.8rem;
-}
-
-/* ===== Undo message after Remove ===== */
-.toast {
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  /* above the bottom tab bar on phones */
-  bottom: calc(72px + env(safe-area-inset-bottom));
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 16px;
-  border-radius: 10px;
-  background: #222;
-  color: #fff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-}
-
-.toast[hidden] {
-  display: none;
-}
-
-#undo-message {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-#undo-btn {
-  min-height: 44px;
-  padding: 0 16px;
-  border: none;
-  background: transparent;
-  color: #ffb4a2;
-  font-weight: 700;
-}
-
-@media (min-width: 768px) {
-  .toast {
-    left: 50%;
-    right: auto;
-    bottom: 24px;
-    transform: translateX(-50%); /* centered */
-    min-width: 360px;
-  }
-}
-
-/* ===== Availability (phase 4) ===== */
-:root {
-  --off: #b42318;          /* red: can't work */
-  --preferred: #1e6b34;    /* green: would like to work */
-  --picked: #334155;       /* dark slate: a selected day */
-  --period-line: #0f766e;  /* teal: the upcoming period */
-}
-
-/* Banner: on time (teal), late changes allowed (amber), closed (red). */
-.avail-banner {
-  margin: 0 0 8px;
-  padding: 10px 12px;
-  border-left: 4px solid var(--period-line);
-  border-radius: 6px;
-  background: #e6f4f1;
-  font-weight: 600;
-}
-
-.avail-banner.banner-late {
-  border-left-color: var(--offered-line);
-  background: var(--offered-bg);
-  color: var(--offered);
-}
-
-.avail-banner.banner-closed {
-  border-left-color: var(--open-line);
-  background: var(--open-bg);
-  color: var(--open);
-}
-
-.month-label {
-  order: -1;
-  flex-basis: 100%;
-  text-align: center;
-  font-weight: 600;
-  margin-top: 8px;
-}
-
-.month-nav {
-  margin-bottom: 8px;
-}
-
-/* Calendar days on both availability tabs */
-.avail-day.in-period {
-  box-shadow: inset 0 3px 0 var(--period-line); /* teal line on top of period days */
-}
-
-.avail-day.is-off       { border: 2px solid var(--off); }
-.avail-day.is-preferred { border: 2px solid var(--preferred); }
-
-/* Selected (tapped) days: filled in, plus the word "Selected". */
-.avail-day[aria-pressed="true"] {
-  background: var(--picked);
-  color: #ffffff;
-}
-
-.avail-day[aria-pressed="true"] .off-label,
-.avail-day[aria-pressed="true"] .preferred-label {
-  color: #ffffff;
-}
-
-.selected-label {
-  font-size: 0.65rem;
-  font-weight: 700;
-}
-
-.avail-day:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.off-label,
-.preferred-label {
-  max-width: 100%;
-  font-size: 0.7rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.off-label       { color: var(--off); }
-.preferred-label { color: var(--preferred); }
-
-.tag-off       { background: var(--card); color: var(--off); border: 1px solid var(--off); }
-.tag-preferred { background: var(--card); color: var(--preferred); border: 1px solid var(--preferred); }
-
-.entry-note-text {
-  margin-top: 2px;
-  font-size: 0.9rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.shift-mark {
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: var(--card);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-}
-
-.late-flag {
-  font-size: 0.65rem;
-  font-weight: 700;
-  color: var(--offered);
-}
-
-.chip.chip-off       { background: var(--card); color: var(--off); border: 1px solid var(--off); }
-.chip.chip-preferred { background: var(--card); color: var(--preferred); border: 1px solid var(--preferred); }
-
-.avail-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: 8px 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.legend-swatch {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  border: 1px solid var(--border);
-}
-
-.swatch-off    { border: 2px solid var(--off); }
-.swatch-period { background: var(--card); box-shadow: inset 0 3px 0 var(--period-line); }
-.swatch-preferred { border: 2px solid var(--preferred); }
-.swatch-selected  { background: var(--picked); }
-.swatch-unfilled  { background: var(--offered-bg); border: 1px dashed var(--offered-line); }
-.swatch-scheduled { background: #9aa3ad; }
-.swatch-offered   { background: var(--offered-line); }
-.swatch-open      { background: var(--open-line); }
-.swatch-pending   { background: var(--pending-line); }
-
-/* The Mark unavailable form and the settings / filter boxes */
-.avail-form,
-.avail-box {
-  margin-top: 16px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-}
-
-.avail-box h3 {
-  margin: 0 0 10px;
-  font-size: 1rem;
-}
-
-.avail-selected {
-  margin: 0 0 8px;
-  font-weight: 600;
-}
-
-.avail-when {
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.avail-when .checkbox-row {
-  margin-top: 0;
-}
-
-.avail-times {
-  margin-top: 8px;
-}
-
-.kind-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.avail-times-of-day {
-  margin-top: 16px;
-}
-
-.avail-note-field {
+.filter-actions {
   margin-top: 12px;
-}
-
-.avail-note-field .field-note {
-  margin: 4px 0 0;
-}
-
-.avail-form input[type="date"],
-.avail-form input[type="text"],
-.avail-form input[type="time"],
-.avail-box input[type="number"] {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  font: inherit;
-  font-size: 16px; /* 16px or more stops iPhone from zooming in */
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.avail-box input[type="number"] {
-  max-width: 120px;
-}
-
-#avail-shift-note {
-  white-space: pre-line; /* each shift on its own line */
-}
-
-#avail-settings-note {
-  margin: 4px 0 0;
-}
-
-.avail-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.avail-actions button {
-  flex: 1;
 }
 
 .avail-heading {
   margin: 24px 0 8px;
-  font-size: 1.05rem;
+  font-size: var(--size-card-title);
 }
 
-.avail-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.avail-day.in-period {
+  box-shadow: inset 0 3px 0 var(--accent); /* a green line on top of the upcoming period's days */
 }
 
-.avail-list li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.avail-entry {
-  flex: 1;
-  min-width: 0;
-}
-
-.avail-entry-note {
-  margin-top: 4px;
-  font-size: 0.85rem;
-  color: var(--offered);
-}
-
-.tag-late {
-  background: var(--offered-bg);
-  color: var(--offered);
-  border: 1px solid var(--offered-line);
-}
-
-/* Filters: tappable chips with a checkbox inside */
-.avail-filters > summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.filter-count {
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.filter-group {
-  margin: 8px 0 0;
-  padding: 0;
-  border: none;
-}
-
-.filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.filter-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.filter-chip input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.filter-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-/* Available Shifts: shown instead of Claim when you marked that time unavailable */
-.unavailable-note {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--off);
-}
-
-@media (min-width: 768px) {
-  .month-label {
-    order: 0;
-    flex: 1;
-    flex-basis: auto;
-    margin-top: 0;
-  }
-
-  .month-nav,
-  #team-month-nav {
-    flex-wrap: nowrap;
-  }
-
-  .month-nav button,
-  #team-month-nav button {
-    flex: none;
-  }
-
-  #team-view-toggle,
-  .avail-view-toggle {
-    width: 220px;
-  }
-
-  .avail-form,
-  .avail-box {
-    max-width: 640px;
-  }
-
-  .avail-actions button {
-    flex: none;
-  }
-}
-
-/* Phone: a day is only about 45px wide, so its words get smaller text and less padding. */
-@media (max-width: 767px) {
-  .avail-grid .month-day {
-    padding: 3px 1px 3px 3px;
-  }
-
-  .avail-grid .off-label,
-  .avail-grid .preferred-label,
-  .avail-grid .selected-label {
-    font-size: 0.6rem;
-    letter-spacing: -0.02em;
-  }
-}
-
-.controls .month-nav {
-  margin-bottom: 0;
-}
-
-/* Phone: four tabs have to fit across the bottom. */
-@media (max-width: 767px) {
-  .tab {
-    padding: 0 4px;
-    font-size: 0.85rem;
-  }
-}
-
-/* ===== Team Availability: shifts and people together ===== */
-.has-unfilled {
-  background: var(--offered-bg); /* amber, always with the word "unfilled" */
-}
-
-.tag-unfilled {
-  background: var(--card);
-  color: var(--offered);
-  border: 1px solid var(--offered-line);
-}
-
-/* Month: each day is a <div> that looks like the day buttons on the other calendars. */
 .team-day {
-  border: 1px solid var(--border);
-  background: var(--card);
   cursor: pointer;
 }
 
 .team-day.has-unfilled {
-  background: var(--offered-bg);
+  border-color: var(--need);
+  background: var(--need-bg);
 }
 
 .day-number-btn {
@@ -1368,58 +2384,48 @@ main {
 .team-counts {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   max-width: 100%;
-  font-size: 0.6rem;
+  font-size: var(--size-tab);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.count-unfilled { color: var(--need-text); }
+.off-label { color: var(--off); }
+.preferred-label { color: var(--prefer); }
+
+.late-flag {
+  color: var(--draft);
+  font-size: var(--size-tab);
   font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.count-unfilled {
-  color: var(--offered);
-}
-
-@media (min-width: 768px) {
-  .team-counts {
-    display: none; /* laptops show the shifts and names instead */
-  }
-}
-
-/* pointer: coarse means a finger, e.g. on an iPad: make the shifts easier to tap. */
-@media (pointer: coarse) {
-  .team-chip-shift {
-    min-height: 44px;
-  }
 }
 
 .team-chip-shift {
   width: 100%;
-  min-height: 28px;
+  min-height: 44px;
   padding: 2px 6px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: var(--size-tiny);
   text-align: left;
 }
 
 .team-chip-shift.is-unfilled,
 .team-spot.is-unfilled {
-  border: 1px dashed var(--offered-line);
-  color: var(--offered);
-  font-weight: 700;
+  border-color: var(--need);
+  color: var(--need-text);
 }
 
-/* A day's shifts and people: List view, the day list and the Add shift panel */
 .team-day-group {
   margin-bottom: 12px;
-  padding: 4px 12px 12px;
+  padding: 4px 16px 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--card);
 }
 
 .team-day-group.has-unfilled {
-  border-left: 6px solid var(--offered-line);
-  background: var(--offered-bg);
+  border-color: var(--need);
 }
 
 .day-group.team-day-group h2 {
@@ -1428,33 +2434,33 @@ main {
 
 .team-day-heading {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   width: 100%;
   padding: 0;
   border: none;
   background: none;
-  font-weight: 700;
   text-align: left;
 }
 
 .team-day-add {
   flex: none;
   color: var(--accent);
-  font-size: 0.9rem;
+  font-size: var(--size-small);
 }
 
 .team-shift {
   margin-bottom: 8px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-row);
   background: var(--card);
 }
 
 .team-shift-title {
   margin-bottom: 6px;
+  font-size: var(--size-small);
   font-weight: 600;
 }
 
@@ -1464,429 +2470,257 @@ main {
   gap: 6px;
 }
 
-.team-spot {
-  padding: 0 12px;
+/* In the Add shift panel the spots are plain text, not buttons. */
+span.team-spot {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  font-size: var(--size-small);
 }
 
 .people-heading {
-  margin: 12px 0 0;
-  font-size: 0.9rem;
+  margin-top: 12px;
+  font-size: var(--size-label);
 }
 
-.people-preferred { color: var(--preferred); }
+.people-preferred { color: var(--prefer); }
 .people-off       { color: var(--off); }
 
-.day-summary .avail-list li {
-  padding: 6px 0;
+.people-names {
+  margin-top: 4px;
+  font-size: var(--size-small);
 }
 
-.day-summary .avail-list li:last-child {
-  border-bottom: none;
+.avail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avail-list li {
+  padding: 4px 0;
 }
 
 @media (min-width: 768px) {
+  .team-counts {
+    display: none; /* laptops show the shifts and names instead */
+  }
+
+  #manager-availability-view .controls .segmented {
+    width: 220px;
+  }
+
   .team-day-group {
     max-width: 760px;
   }
 }
 
-.people-names {
-  margin: 4px 0 0;
-}
-
-/* The day's shifts and people at the top of the Add shift panel */
-.shift-day {
-  margin-bottom: 16px;
-  padding: 0 12px 8px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-}
-
-.shift-day > summary {
+/* ===== Staff, Requests and Settings ===== */
+.staff-cards {
   display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.shift-day > summary::after {
-  content: "▸";
-  margin-left: auto;
-  color: var(--muted);
-}
-
-.shift-day[open] > summary::after {
-  content: "▾";
-}
-
-/* In the Add shift panel the spots are plain text, not buttons. */
-span.team-spot {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-/* ===== Confirming availability ===== */
-.confirm-reminder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
-}
-
-.confirm-reminder span {
-  flex: 1 1 220px;
-}
-
-.confirm-box {
-  margin: 8px 0 12px;
-  padding: 12px;
-  border: 2px solid var(--offered-line); /* amber until it's done */
-  border-radius: 10px;
-  background: var(--card);
-}
-
-.confirm-box.is-confirmed {
-  border: 1px solid var(--preferred);
-}
-
-.confirm-box p {
+  flex-direction: column;
+  gap: 10px;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.confirm-box button {
-  width: 100%;
-  margin-top: 10px;
-  padding: 8px 16px;
-}
-
-.confirm-line {
-  margin: 4px 0 0;
-}
-
-.laptop-only {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .laptop-only {
-    display: inline-block;
-  }
-
-  .confirm-box button {
-    width: auto;
-  }
-}
-
-/* ===== Schedule Builder ===== */
-/* The manager has five tabs, so on a phone their words are smaller. */
-@media (max-width: 767px) {
-  .tab {
-    padding: 0 4px;
-    font-size: 0.75rem;
-  }
-}
-
-.builder-top select {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  font: inherit;
-  font-size: 16px; /* 16px or more stops iPhone from zooming in */
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.builder-status {
-  margin: 8px 0;
-}
-
-.builder-actions {
+.staff-card {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.staff-card .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: var(--size-small);
+}
+
+.staff-card .chip-line {
+  margin-top: 4px;
+}
+
+.staff-person {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-active {
+  background: var(--role-1-bg);
+  color: var(--accent);
+}
+
+.request-card {
+  margin-bottom: 12px;
+}
+
+.request-card .card-time {
+  margin-top: 8px;
+  font-size: 17px;
+}
+
+.claim-box {
   margin-top: 12px;
-  flex-wrap: wrap;
-  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-row);
+  background: var(--role-1-bg);
 }
 
-.builder-actions button {
-  flex: 1 1 auto; /* share the row, and wrap when they don't fit */
+#settings-tab .page-title {
+  margin-bottom: 12px;
 }
 
-.builder-message {
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border-left: 4px solid var(--preferred);
-  border-radius: 6px;
-  background: var(--card);
-  white-space: pre-line; /* each sentence from startedText on its own line */
+#settings-tab .card {
+  margin-bottom: 12px;
 }
 
-.builder-nav {
-  margin-top: 16px;
-}
-
-.builder-nav button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.template-people {
-  color: var(--muted);
+#settings-tab .card-title {
+  margin-bottom: 8px;
 }
 
 .settings-field {
   margin-top: 12px;
 }
 
-#template-weekdays,
-#template-list {
-  margin-bottom: 16px;
-}
-
 .settings-note {
-  margin: 8px 0 0;
+  margin-top: 8px;
 }
 
-@media (min-width: 768px) {
-  .builder-top {
-    display: flex;
-    align-items: flex-end;
-    gap: 16px;
-  }
-
-  .builder-top .field {
-    width: 280px;
-  }
-
-  .builder-actions button {
-    flex: none;
-  }
+.role-form {
+  margin-top: 16px;
 }
 
-/* The Builder grid. The day headers and the Open row stay at the top while the page scrolls.
-   Sticky needs two things: no parent with overflow set, and borders that aren't collapsed. */
-.builder-table {
-  width: 100%;
-  margin-top: 12px;
-  table-layout: fixed; /* seven equal columns, whatever is inside them */
-  border-collapse: separate;
-  border-spacing: 0;
-  border-left: 1px solid var(--border);
+#role-rename {
+  flex: 1;
 }
 
-.builder-table th,
-.builder-table td {
-  height: 48px;
-  padding: 0;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  background: var(--card);
-  text-align: center;
-  vertical-align: middle;
+.template-people {
+  color: var(--text-muted);
+  font-size: var(--size-small);
 }
 
-.builder-table th:first-child {
-  width: 64px;
-  padding: 4px;
-  font-size: 0.85rem;
-  text-align: left;
-  overflow-wrap: anywhere; /* a long name wraps instead of widening the column */
+#template-list {
+  margin-bottom: 12px;
 }
 
-.builder-days th {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-  font-size: 0.8rem;
-}
-
-.builder-days .is-today {
+.saved-note {
+  flex: 1;
   color: var(--accent);
-}
-
-.builder-date {
-  display: block;
-  font-size: 1rem;
-}
-
-.builder-open th,
-.builder-open td {
-  position: sticky;
-  top: 48px; /* just under the day headers, which are 48px tall */
-  z-index: 4;
-  border-bottom: 2px solid var(--muted);
-}
-
-.builder-hours {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.builder-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  height: 100%;
-  min-height: 48px;
-  padding: 2px 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  font-weight: 700;
-}
-
-.builder-cell.has-open {
-  background: var(--open-bg);
-  color: var(--open);
-}
-
-.builder-shift {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  padding: 1px 4px;
-  border-radius: 6px;
-  background: #e8ebef;
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-.builder-shift.has-problem {
-  background: var(--offered-bg);
-  border: 2px solid var(--offered-line);
-}
-
-.builder-none {
-  color: var(--muted);
-}
-
-.builder-legend {
-  margin-bottom: 24px;
-}
-
-.legend-code {
-  display: inline-block;
-  min-width: 24px;
-  padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--card);
-  color: var(--text);
-  font-weight: 700;
-  text-align: center;
-}
-
-@media (max-width: 767px) {
-  .builder-table .laptop-only {
-    display: none;
-  }
-
-  #builder-grid {
-    margin: 0 -8px; /* a little wider than the rest of the page, so cells are easier to tap */
-  }
-}
-
-@media (min-width: 768px) {
-  .builder-table .phone-only {
-    display: none;
-  }
-
-  .builder-table th:first-child {
-    width: 110px;
-    padding: 6px 10px;
-    font-size: 1rem;
-  }
-
-  .builder-shift {
-    flex-direction: column;
-    font-size: 0.8rem;
-  }
-}
-
-/* ----- Filling a spot ----- */
-.spot-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.spot-choice {
-  padding: 10px 14px;
-  text-align: left;
-}
-
-.spot-name {
-  display: block;
-  font-weight: 700;
-}
-
-.spot-detail {
-  display: block;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.spot-busy {
-  color: var(--offered);
   font-weight: 600;
 }
 
-.builder-cell.laptop-only {
-  height: auto;
-  font-size: 0.8rem;
+.hours-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
 }
 
-.builder-cell.laptop-only + .builder-cell.laptop-only {
-  border-top: 1px solid var(--open-line);
+.hours-row:last-child {
+  border-bottom: none;
 }
 
-/* ----- The checklist before publishing ----- */
+.hours-day {
+  font-weight: 600;
+}
+
+.hours-closed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* Phone: the times go on their own line under the day. */
+.hours-times {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .hours-row {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+
+  .hours-times {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .hours-closed {
+    grid-column: 3;
+  }
+
+  #hours-dialog {
+    width: 560px;
+  }
+}
+
+/* ===== More (phones) ===== */
+#more-tab .page-title {
+  margin-bottom: 12px;
+}
+
+/* ===== The checklist before publishing ===== */
 .checklist-heading {
-  margin: 12px 0 6px;
-  font-size: 1rem;
+  margin: 16px 0 6px;
+  font-size: var(--size-small);
 }
 
 .checklist {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 0;
+  margin: 0 0 12px;
   padding: 0;
   list-style: none;
 }
 
-.checklist .spot-choice {
-  width: 100%;
+/* ===== Undo message after Remove ===== */
+.toast {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(72px + env(safe-area-inset-bottom)); /* above the bottom tabs */
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius-row);
+  background: var(--text);
+  color: var(--card);
+  box-shadow: var(--shadow-large);
 }
 
-/* ----- Role names in Settings ----- */
-.role-form {
-  margin-top: 16px;
-}
-
-#role-new,
-#role-rename {
+#undo-message {
   flex: 1;
-  min-width: 0; /* lets the box shrink so the buttons fit beside it */
-  min-height: 44px;
-  padding: 8px 10px;
-  font: inherit;
-  font-size: 16px; /* 16px or more stops iPhone from zooming in */
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#undo-btn {
+  border: none;
+  background: none;
+  color: var(--today-ring);
+}
+
+@media (min-width: 768px) {
+  .toast {
+    left: 50%;
+    right: auto;
+    bottom: 24px;
+    min-width: 360px;
+    transform: translateX(-50%); /* centered */
+  }
 }

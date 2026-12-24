@@ -170,7 +170,7 @@ function startPeriod(periods, shiftList, how, data) {
     filled = copyDetails(periods[periods.length - 1], period, shiftList, employees, roles);
   } else if (how === "templates") {
     if (templates.length === 0) {
-      throw new Error("Add a template first, in Manage under Settings");
+      throw new Error("Add a template first, in Settings");
     }
     filled = shiftsFromTemplates(period, templates, employees);
   }

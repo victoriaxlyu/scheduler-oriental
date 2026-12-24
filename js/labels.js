@@ -18,7 +18,18 @@ function timeRangeText(start, end) {
   return `${sameHalf ? from.slice(0, -3) : from}–${to}`;
 }
 
-// The shortest version, for dropdowns: "9–12", "9:30–3", "1–3 PM", "before 1 PM".
+// "10:30", "15:30" → "10:30 – 3:30". No AM or PM, for the small shift blocks in a week.
+function plainTimeRange(start, end) {
+  return `${formatTime(start).slice(0, -3)} – ${formatTime(end).slice(0, -3)}`;
+}
+
+// "Amy Chen" → "AC", "Amy" → "A". For the round badges next to names.
+function initials(name) {
+  // split(/\s+/) cuts the name wherever there are spaces, however many.
+  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0].toUpperCase()).join("");
+}
+
+// The shortest version, for small spaces: "9–12", "9:30–3", "1–3 PM", "before 1 PM".
 function shortTimeRange(start, end) {
   if (start === "00:00") {
     return `before ${formatTime(end).replace(":00", "")}`;
@@ -44,35 +55,6 @@ function entryTimeText(entry) {
     return `after ${formatTime(entry.start)}`;
   }
   return timeRangeText(entry.start, entry.end);
-}
-
-// A name for the shift form's dropdowns, saying how they feel about the shift:
-// "Amy (preferred)", "Ben (off 9–12)", or for several days "Ben (off 2 of 5 days)".
-// row is one item from sortedPeople. entries is { off: [...], preferred: [...] } for the day,
-// used when there's just one. dayCount is how many days the form covers.
-function personLabel(row, entries, dayCount) {
-  const words = [];
-  if (dayCount > 1) {
-    if (row.offDays > 0) {
-      words.push(`off ${row.offDays} of ${dayCount} days`);
-    }
-    if (row.preferredDays > 0) {
-      words.push(`preferred ${row.preferredDays} of ${dayCount} days`);
-    }
-  } else {
-    // new Set(...) drops repeats, so a time marked twice is said once.
-    const times = (list) => [...new Set(list.map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))))].join(", ");
-    if (row.preference === "preferred") {
-      words.push("preferred");
-    }
-    if (entries.off.length > 0) {
-      words.push(`off ${times(entries.off)}`);
-    }
-    if (row.preference === "none" && entries.preferred.length > 0) {
-      words.push(`prefers ${times(entries.preferred)}`); // but not at the shift's time
-    }
-  }
-  return words.length === 0 ? row.person.name : `${row.person.name} (${words.join(", ")})`;
 }
 
 // One line of the availability preview, from an item of availabilityChanges (js/shifts.js):
@@ -157,5 +139,5 @@ function roleCodes(roles) {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes, hoursText };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, changeText, weekdaysText, roleCodes, hoursText, plainTimeRange, initials };
 }
