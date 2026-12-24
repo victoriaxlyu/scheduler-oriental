@@ -133,6 +133,13 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* After a tap or click, the page moves focus to the redrawn button (focusOn, js/app.js), and the
+   browser would ring it. .using-pointer (set in setUp) turns that off until a key is pressed.
+   :where(:not(.is-today)) leaves today's gold outline alone. */
+.using-pointer :is(button, summary, [tabindex="-1"], input[type="radio"], input[type="checkbox"]):where(:not(.is-today)):focus-visible {
+  outline: none;
+}
+
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -816,18 +823,6 @@ main {
   bottom: 8px;
 }
 
-.strip-day[aria-pressed="true"] {
-  background: var(--accent);
-}
-
-.strip-day[aria-pressed="true"] span {
-  color: var(--card);
-}
-
-.strip-day[aria-pressed="true"] .work-dot {
-  background: var(--card);
-}
-
 .big-time {
   margin-top: 8px;
   font-size: var(--size-big-time);
@@ -1262,7 +1257,7 @@ main {
 }
 
 /* The keyboard ring still has to show on today. */
-.month-day.is-today:focus-visible {
+:root:not(.using-pointer) .month-day.is-today:focus-visible {
   outline: 3px solid var(--prefer);
 }
 

@@ -5,7 +5,7 @@
 // ===== State: what My schedule is showing =====
 
 let scheduleScope = "mine";  // "mine" is My schedule, "everyone" is the whole team's shifts
-let mySelectedDate = null;   // the day picked in the week strip, or null to pick for you
+let mySelectedDate = null;   // a day in the week or month being shown, or null to pick for you
 let myShiftsView = "week";   // phone only: "week" or "month"
 
 // The time now, like "14:05", in the same shape as shift times.
@@ -18,7 +18,7 @@ function myNextShift() {
   return nextShiftFor(currentUser, shiftsForViewer(), todayText(), nowTimeText());
 }
 
-// The day My schedule is on: the one they tapped, or their next shift if it's this week, or today.
+// The day My schedule is on: the one they moved to, or their next shift if it's this week, or today.
 function shownDate() {
   if (mySelectedDate !== null) {
     return mySelectedDate;
@@ -138,10 +138,7 @@ function myMonthCell(date, month, dayShifts) {
     dots.appendChild(make("span", `dot status-${shift.status} ${roleClass(shift.role)}`));
   }
   cell.append(make("span", "day-number", date.getDate()), dots);
-  cell.addEventListener("click", () => {
-    myShiftsView = "week";
-    handleStripDayClick(dateText);
-  });
+  cell.addEventListener("click", () => handleMonthDayClick(dateText));
   return cell;
 }
 
@@ -181,34 +178,33 @@ function periodHead(words, unit, move) {
   return head;
 }
 
-// M T W T F S S, with the picked day filled in and a dot under days you work.
+// M T W T F S S with a dot under days you work. Only for reading: every shift is listed below.
 function weekStrip(week) {
   const strip = make("div", "week-strip");
   for (const { date, shifts: dayShifts } of week) {
-    const button = make("button", "strip-day");
-    button.type = "button";
-    button.setAttribute("aria-pressed", date === shownDate());
-    button.setAttribute("aria-label", `${dayText(date)}${dayShifts.length > 0 ? ", you work" : ""}`);
+    const cell = make("div", "strip-day");
+    cell.setAttribute("role", "img"); // read as one thing, by its label
+    cell.setAttribute("aria-label", `${dayText(date)}${dayShifts.length > 0 ? ", you work" : ""}`);
     if (date === todayText()) {
-      button.classList.add("is-today");
+      cell.classList.add("is-today");
     }
     const day = parseDate(date);
-    button.append(make("span", "strip-weekday", day.toLocaleDateString("en-US", { weekday: "narrow" })),
+    cell.append(make("span", "strip-weekday", day.toLocaleDateString("en-US", { weekday: "narrow" })),
       make("span", "strip-number", day.getDate()));
     if (dayShifts.length > 0) {
-      button.appendChild(make("span", "work-dot"));
+      cell.appendChild(make("span", "work-dot"));
     }
-    button.addEventListener("click", () => handleStripDayClick(date));
-    strip.appendChild(button);
+    strip.appendChild(cell);
   }
   return strip;
 }
 
-// Picks a day, and brings its shift into view if there is one.
-function handleStripDayClick(date) {
+// From Month: shows that day's week, and brings its shift into view if there is one.
+function handleMonthDayClick(date) {
   mySelectedDate = date;
+  myShiftsView = "week";
   render();
-  focusOn('.strip-day[aria-pressed="true"]');
+  focusOn('#my-schedule .segmented [aria-pressed="true"]');
   const row = document.querySelector(`#my-schedule [data-date="${date}"]`);
   if (row) {
     row.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -286,7 +282,7 @@ function weekList(week) {
       }
       summary.append(block, words, make("span", "chevron", "›"));
       const row = make("details", "card week-item");
-      row.dataset.date = date; // so tapping the strip can find it
+      row.dataset.date = date; // so tapping a day in Month can find it
       row.appendChild(summary);
       if (!addMyShiftButtons(row, shift)) {
         row.appendChild(make("p", "muted", shift.date < todayText() ? "This shift is over." : "Nothing to change right now."));

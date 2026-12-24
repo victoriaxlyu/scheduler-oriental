@@ -2924,6 +2924,11 @@ function closeOnBackdropClick(dialog, closePanel) {
 // ===== Set up the controls once when the page loads =====
 
 function setUp() {
+  // Remember whether the last thing used was a pointer or the keyboard (see css/styles.css).
+  const root = document.documentElement;
+  document.addEventListener("pointerdown", () => root.classList.add("using-pointer"), true);
+  document.addEventListener("keydown", () => root.classList.remove("using-pointer"), true);
+
   const select = document.getElementById("user-select");
   // Only Active employees can be picked: Invited ones have no account yet.
   for (const person of employees.filter((e) => e.status === "active")) {

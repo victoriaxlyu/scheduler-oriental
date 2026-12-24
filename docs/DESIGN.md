@@ -9,12 +9,13 @@ Colors come from the cafe's website (orientalcafefairfax.com).
 - Never rely on color alone: pair it with an icon or word (✕, ✓, "Open", "Time off"). One exception: on the Availability calendar the colored
   day bars stand alone, with the legend and screen-reader labels to explain them.
 - Employees mostly use phones. Design phone-first, then widen for laptop.
+- Focus rings show for keyboard use only, not after a tap or click.
 - Touch targets at least 44px tall. Body text at least 13px. Text contrast at least 4.5:1.
 
 ## Tokens
 | Name | Value | Use |
 |---|---|---|
-| accent | #3F6212 | main buttons, selected day, active tab, today's number |
+| accent | #3F6212 | main buttons, active tab, today's number |
 | page | #FBF8F0 | page background (warm cream) |
 | card | #FFFFFF | cards, sheets, panels |
 | border | #EAE3D2 | card borders |
@@ -71,7 +72,7 @@ Every date view marks today the same way: the whole day cell (month and availabi
   draws one bar for everyone shown, with shifts only when one person is shown.
 
 ## Screens: employee
-1. **My schedule:** week strip (M–S, selected day filled with accent, gold dot under days you work),
+1. **My schedule:** week strip (M–S, for reading only: gold dot under days you work, today outlined gold),
    "Next shift" card (time, date, role chip, Drop shift, Add to calendar), "This week" list,
    card linking to open shifts with a red count.
    Laptop: 7 day columns on the left, sidebar with next shift, open shifts to claim, availability status.

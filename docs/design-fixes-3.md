@@ -32,10 +32,10 @@ call them.
       small padding. Same height for every row.
 
 ## 3b. My schedule Week on phone (employee)
-- [ ] The week strip (M-S) no longer selects a day. Remove the green filled "selected day"
+- [x] The week strip (M-S) no longer selects a day. Remove the green filled "selected day"
       style and the tap handler, since every shift in the week is listed below anyway. The strip
       just shows the dates, the "you work" dots, and today's gold outline.
-- [ ] The segmented controls show a blue focus ring after a tap (see Week). Show the focus ring
+- [x] The segmented controls show a blue focus ring after a tap (see Week). Show the focus ring
       only for keyboard use (:focus-visible), not after a tap or click.
 
 ## 3c. No time off feature
