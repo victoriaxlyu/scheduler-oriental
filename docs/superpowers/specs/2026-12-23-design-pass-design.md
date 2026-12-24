@@ -1,6 +1,6 @@
 # Design pass, round 1: design
 
-Status: waiting for Victoria's approval.
+Status: approved by Victoria on 2026-12-23, with the changes marked "Added at approval".
 
 "Decided" means Victoria said it. "Call" means Claude filled it in, and it can be changed.
 
@@ -32,14 +32,20 @@ checklist stays and gets the new colors, buttons and dialog shape only.
 - Call: the sample data has hours, so the panel never shows by default. A comment in
   `js/sample-data.js` says to set `openingHours` to `null` to see it.
 - Call: if hours aren't set, employees see availability as text with no bars.
-- Call: shifts outside opening hours are not flagged. (The sample weekend and holiday shifts start at
-  9:00 AM, before opening. They stay as they are.)
+- Added at approval: staff may work before opening or after closing, so shifts outside opening hours
+  never show a warning.
+- Added at approval, for later (SPEC.md only, not built now): special dates in Settings, closed or with
+  different hours for a single date, and a warning when adding a shift on a closed day.
 
 ## Day bar
-- One thin bar per day, as wide as that weekday's opening hours. Closed days have no bar.
+- One thin bar per day. Closed days have no bar, even if someone works then.
+- Added at approval: the bar runs from opening time or that day's earliest shift start, whichever is
+  earlier, to closing time or that day's latest shift end, whichever is later.
+- Call: it counts everyone's shifts that day, but only ones the viewer may see. An employee's bar never
+  changes because of a draft.
 - Gray for can't work and blue for prefers. Call: blue is included, because preferred times already
   exist in the app. Purple (time off) is not.
-- Time outside opening hours is cut off. An entry entirely outside them draws nothing on the bar, but
+- Time outside the bar's span is cut off. An entry entirely outside it draws nothing on the bar, but
   still shows as text in the day's list.
 - An all-day entry fills the bar and shades the whole cell, with ✕ or ✓ so it never relies on color.
 
@@ -57,10 +63,13 @@ Where the design disagrees with itself (calls):
 | | Phone, bottom tabs | Laptop, top nav |
 |---|---|---|
 | Employee | Schedule, Open shifts, Availability, More | My schedule, Open shifts, Availability |
-| Manager | Schedule, Requests, Staff, More | Schedule, Availability, Staff, Requests, Settings |
+| Manager | Schedule, Requests, Staff, More | Schedule, Staff, Requests, Settings |
 
-- **More** (phone) holds Viewing as and, for the manager, Availability and Settings. On laptop, Viewing
-  as sits at the right of the top nav.
+- **More** (phone) holds Viewing as and, for the manager, Settings. On laptop, Viewing as sits at the
+  right of the top nav.
+- Added at approval: Team Availability is inside the manager's Schedule tab, as a **Week / Month /
+  Availability** toggle. Claude chose this over Staff, because the manager needs it while filling
+  shifts. The laptop screenshot's separate Availability link is left out.
 - The manager's old Schedule and Builder tabs become one **Schedule** tab. Manage is split into
   Staff, Requests and Settings. The manager has no Open shifts tab: the grid's Open row covers it.
 - Red counts: open shifts the employee can claim, and claims waiting for the manager.
@@ -71,6 +80,10 @@ Where the design disagrees with itself (calls):
    availability status.
    Call: a **My shifts / Everyone** control keeps the current List / Week / Month of everyone's
    shifts, because SPEC.md says employees can see all shifts. It isn't in the screenshots.
+   Added at approval: employees never see a coworker's drop reason, sick note or (later) time-off reason.
+   Call: "Nobody assigned (dropped by Carla)" only happens after a sick or emergency drop, so coworkers
+   see just "Nobody assigned", here and in Open shifts. The manager still sees everything. Until phase 5
+   this only hides it on screen; the data is still in the page.
 2. **Open shifts.** One card per shift matching your roles, then Your drops with Cancel drop. Shifts
    you've claimed that are waiting for approval stay visible.
    Call: shifts for other roles no longer show here. They're still under Everyone.
@@ -96,13 +109,13 @@ Where the design disagrees with itself (calls):
 8. **Staff.** The list is a page. Adding and editing open a sheet or side panel.
 9. **Requests.** The existing claims in the new card style, with Decline and Approve [name].
 10. **Settings.** The existing cards, plus Opening hours.
-11. **Availability (manager).** Not in the request, but it shares these styles, so it gets the new colors
-    and components. Its layout stays.
+11. **Team Availability.** The Availability view of the manager's Schedule. It gets the new colors and
+    components, and its layout stays.
 
 ## Who writes what (decided)
 Claude writes everything except these two rules, left as TODOs with hints and tests:
-- **`dayBarSegments(entries, hours)`** turns a day's entries and opening hours into bar pieces with a left
-  edge and a width in percent. Why: it's the idea behind every calendar, turning times into numbers,
+- **`dayBarSegments(entries, span)`** turns a day's entries and the bar's span into bar pieces with a left
+  edge and a width in percent. (Claude writes `dayBarSpan`, which works out the span.) Why: it's the idea behind every calendar, turning times into numbers,
   clipping them to a window, then scaling. It reuses the overlap thinking from `entriesOverlap`.
 - **`rankForShift(people, shift, shiftList, period)`** orders people for a shift: on it now, prefers,
   available, already working, unavailable, then fewest hours. Why: it ties together `preferenceFor`,
