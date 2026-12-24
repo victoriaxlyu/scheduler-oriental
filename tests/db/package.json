@@ -1,0 +1,11 @@
+{
+  "name": "scheduler-db-tests",
+  "private": true,
+  "description": "Tests for the SQL in db/. The app itself needs no npm packages.",
+  "scripts": {
+    "test": "for f in *.test.js; do node \"$f\" || exit 1; done"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}
