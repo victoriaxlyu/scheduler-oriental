@@ -66,9 +66,9 @@ function shiftLegend(shown, options) {
   return legend;
 }
 
-// options.youWork: the gold dot of the week strip. options.dots: a month's dots, where a shift that
+// options.extra: more items, as [class, meaning, symbol]. options.youWork: the gold dot of the week strip. options.dots: a month's dots, where a shift that
 // needs someone shows orange instead of its role's color.
-function fillShiftLegend(legend, shown, { youWork = false, dots = false } = {}) {
+function fillShiftLegend(legend, shown, { youWork = false, dots = false, extra = [] } = {}) {
   const colored = dots ? shown.filter((s) => !needsCover(s)) : shown;
   const items = roles
     .filter((role) => colored.some((s) => s.role === role))
@@ -80,9 +80,9 @@ function fillShiftLegend(legend, shown, { youWork = false, dots = false } = {}) 
   if (youWork && shown.length > 0) {
     items.push(["work-dot", "You work"]);
   }
-  legend.replaceChildren(...items.map(([mark, words]) => {
+  legend.replaceChildren(...[...items, ...extra].map(([mark, words, symbol = ""]) => {
     const item = make("span", "legend-item");
-    item.append(make("span", mark), ` ${words}`);
+    item.append(make("span", mark, symbol), ` ${words}`);
     return item;
   }));
 }
@@ -426,6 +426,10 @@ function renderOpenShifts() {
   const rows = openShiftsFor(currentEmployee(), shiftsForViewer(), todayText());
   if (rows.length === 0) {
     page.appendChild(make("p", "empty", "No open shifts for you right now."));
+  } else {
+    const cantWork = rows.some((row) => row.reason === "unavailable");
+    page.appendChild(shiftLegend(rows.map((row) => row.shift),
+      { extra: cantWork ? [["legend-code block-off", "Can't work then", "✕"]] : [] }));
   }
   for (const { shift, reason } of rows) {
     page.appendChild(openShiftCard(shift, reason));

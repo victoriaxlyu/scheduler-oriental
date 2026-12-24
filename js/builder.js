@@ -519,7 +519,7 @@ function personCell(person, date) {
     }
   }
   words.push(...uniqueTimes(entries.preferred).map((e) => `prefers ${entryTimeText(e)}`));
-  words.push(...uniqueTimes(entries.off).map((e) => `off ${entryTimeText(e)}`));
+  words.push(...uniqueTimes(entries.off).map((e) => `can't work ${entryTimeText(e)}`));
   if (words.length === 0) {
     words.push("nothing marked");
   }

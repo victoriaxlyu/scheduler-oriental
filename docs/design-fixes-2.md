@@ -66,9 +66,9 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
       replaces.
 
 ## 6. Other tabs
-- [ ] Open shifts, Requests and Settings: anywhere a color or symbol carries meaning gets a short
+- [x] Open shifts, Requests and Settings: anywhere a color or symbol carries meaning gets a short
       legend, and today is marked on any dates.
-- [ ] Look for anything else that doesn't match DESIGN.md (spacing, colors, labels, tap targets
+- [x] Look for anything else that doesn't match DESIGN.md (spacing, colors, labels, tap targets
       under 44px on phone) and fix it. List what you changed in your summary.
 
 ## 7. Housekeeping

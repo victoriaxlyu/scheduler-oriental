@@ -419,6 +419,11 @@ button:disabled {
   background: var(--role-border);
 }
 
+#open-shifts-list > .legend,
+#requests-list > .legend {
+  margin: 0 0 12px;
+}
+
 .legend-dot.dot-need {
   background: var(--need);
 }
@@ -1269,13 +1274,13 @@ main {
 
 .cover-flag {
   color: var(--need);
-  font-size: var(--size-tab);
+  font-size: var(--size-tiny);
   font-weight: 700;
 }
 
 .month-day .tag-draft {
   padding: 0 3px;
-  font-size: var(--size-tab);
+  font-size: var(--size-tiny);
 }
 
 .chips {
@@ -2481,7 +2486,7 @@ th .builder-total,
   display: flex;
   flex-direction: column;
   max-width: 100%;
-  font-size: var(--size-tab);
+  font-size: var(--size-tiny);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.25;
@@ -2493,7 +2498,7 @@ th .builder-total,
 
 .late-flag {
   color: var(--draft);
-  font-size: var(--size-tab);
+  font-size: var(--size-tiny);
   font-weight: 700;
 }
 

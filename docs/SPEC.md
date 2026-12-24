@@ -241,7 +241,7 @@ Manager:
      - It also starts periods, runs Auto-fill and publishes (see Schedule periods).
    - **Month**: every shift on a calendar. Clicking a day opens Add with that date filled in.
    - **Availability** (Team Availability): each day's shifts next to its people, grouped as
-     **Working / Preferred / Off / No preference**.
+     **Working / Preferred / Can't work / No preference**.
      - **Confirmed** box: who hasn't confirmed yet, who confirmed late and who confirmed on time.
        It lists everyone, whatever the filters say.
      - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks

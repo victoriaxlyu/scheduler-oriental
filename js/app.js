@@ -1553,7 +1553,7 @@ function dayPersonItem(row) {
     text.append(` · ${timeRangeText(shift.start, shift.end)} `, role);
   }
   const lines = [
-    ...row.entries.off.map((entry) => ({ entry, className: "tag tag-off", words: "✕ Off" })),
+    ...row.entries.off.map((entry) => ({ entry, className: "tag tag-off", words: "✕ Can't work" })),
     ...row.entries.preferred.map((entry) => ({ entry, className: "tag tag-preferred", words: "✓ Prefers" })),
   ];
   const seen = new Set(); // times already shown, so a time marked twice is said once
@@ -1624,7 +1624,7 @@ function daySummary(dateText, people, canEdit) {
   }
 
   const byGroup = dayPeople(dateText, people);
-  const titles = [["working", "Working"], ["preferred", "✓ Preferred"], ["off", "✕ Off"], ["none", "No preference"]];
+  const titles = [["working", "Working"], ["preferred", "✓ Preferred"], ["off", "✕ Can't work"], ["none", "No preference"]];
   for (const [key, title] of titles) {
     if (byGroup[key].length === 0) {
       continue;
@@ -1720,7 +1720,10 @@ function renderRequests() {
   page.replaceChildren(...pending.map(requestCard));
   if (pending.length === 0) {
     page.appendChild(make("p", "empty", "No requests waiting."));
+    return;
   }
+  const sick = pending.some((s) => s.dropWasEmergency);
+  page.prepend(shiftLegend(pending, { extra: sick ? [["legend-dot dot-need", "Sick or emergency"]] : [] }));
 }
 
 function requestCard(shift) {
@@ -1908,7 +1911,7 @@ function teamDayCell(date, month) {
   dayButton.className = "day-number day-number-btn";
   dayButton.textContent = date.getDate();
   dayButton.setAttribute("aria-label",
-    `${formatDay(date)}: ${groups.length} shifts, ${unfilled} unfilled, ${preferred.length} preferred, ${off.length} off${hasLate ? ", some late" : ""}`);
+    `${formatDay(date)}: ${groups.length} shifts, ${unfilled} unfilled, ${preferred.length} preferred, ${off.length} can't work${hasLate ? ", some late" : ""}`);
   cell.appendChild(dayButton);
   // Shifts only go on the bar when one person is shown: several people's green would cover the
   // red and blue underneath.
@@ -1939,7 +1942,7 @@ function teamDayCell(date, month) {
   if (groups.length > 0) addCount("count-shifts", `${groups.length} ${groups.length === 1 ? "shift" : "shifts"}`);
   if (unfilled > 0) addCount("count-unfilled", `${unfilled} unfilled`);
   if (preferred.length > 0) addCount("preferred-label", `✓ ${preferred.length}`);
-  if (off.length > 0) addCount("off-label", `✕ ${off.length} off`);
+  if (off.length > 0) addCount("off-label", `✕ ${off.length}`);
   if (hasLate) addCount("late-flag", "Late");
   cell.appendChild(counts);
 
