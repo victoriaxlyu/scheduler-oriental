@@ -97,6 +97,9 @@ function renderBuilder() {
   const isWeek = managerView === "week";
   document.getElementById("builder-footer").hidden = managerView === "availability";
 
+  document.getElementById("builder-today").disabled =
+    managerView === "week" && periodForDate(periods, todayText()) === null;
+
   const status = document.getElementById("builder-status");
   status.hidden = managerView !== "week";
   status.className = isDraft ? "pill pill-draft" : "pill pill-done";
@@ -166,6 +169,19 @@ function handleBuilderStepClick(step) {
     focusDate = new Date(focusDate.getFullYear(), focusDate.getMonth() + step, 1);
   } else {
     stepBuilderWeek(step);
+    hideBuilderMessages();
+  }
+  render();
+}
+
+// Goes to this month, or to the week today is in. The button is off if no period has today.
+function handleBuilderTodayClick() {
+  if (managerView === "month") {
+    focusDate = new Date();
+  } else {
+    const period = periodForDate(periods, todayText());
+    showBuilderPeriod(period.start);
+    builderWeek = Math.floor(periodDates(period).indexOf(todayText()) / 7);
     hideBuilderMessages();
   }
   render();
@@ -976,6 +992,7 @@ function hideTemplateError() {
 function setUpBuilder() {
   document.getElementById("builder-prev").addEventListener("click", () => handleBuilderStepClick(-1));
   document.getElementById("builder-next").addEventListener("click", () => handleBuilderStepClick(1));
+  document.getElementById("builder-today").addEventListener("click", handleBuilderTodayClick);
   document.getElementById("add-shift-btn").addEventListener("click", handleToolbarAddClick);
   for (const button of document.querySelectorAll("[data-manager-view]")) {
     button.addEventListener("click", () => handleManagerViewClick(button.dataset.managerView));

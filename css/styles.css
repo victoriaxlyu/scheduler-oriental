@@ -772,8 +772,8 @@ main {
   align-items: center;
   gap: 2px;
   min-height: 64px;
-  padding: 10px 0 14px;
-  border: none;
+  padding: 8px 0 12px;
+  border: 2px solid transparent;
   border-radius: 14px;
   background: none;
 }
@@ -787,6 +787,11 @@ main {
 .strip-number {
   font-size: var(--size-medium);
   font-weight: 700;
+}
+
+.strip-day.is-today {
+  border-color: var(--today-ring);
+  background: var(--today-bg);
 }
 
 .strip-day.is-today .strip-number {
@@ -1228,19 +1233,20 @@ main {
   opacity: 0.45;
 }
 
-.month-day.is-today {
-  background: var(--today-bg);
-  border: 2px solid var(--today-ring);
-}
-
 .day-number {
   font-size: var(--size-small);
   font-weight: 600;
 }
 
-.month-day.is-today .day-number {
+/* Today's number: green, bold, in a gold ring. It's on the number, so a tinted day keeps it. */
+.month-day.is-today .day-number,
+.date-block.is-today .date-block-number {
+  min-width: 24px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--today-ring);
   color: var(--accent);
   font-weight: 700;
+  text-align: center;
 }
 
 .dots {
@@ -1414,10 +1420,6 @@ main {
 
 .bar-month .is-past {
   opacity: 0.45;
-}
-
-.bar-month .is-today {
-  border-color: var(--today-ring);
 }
 
 .bar-month .is-off {
@@ -2112,6 +2114,16 @@ input[type="radio"] {
 
 .builder-table .is-today {
   background: var(--today-bg);
+  box-shadow: inset 2px 0 0 var(--today-ring), inset -2px 0 0 var(--today-ring); /* the column's sides */
+}
+
+.builder-table thead tr:first-child .is-today {
+  box-shadow: inset 2px 0 0 var(--today-ring), inset -2px 0 0 var(--today-ring), inset 0 2px 0 var(--today-ring);
+}
+
+.builder-table tfoot .is-today {
+  background: var(--today-bg);
+  box-shadow: inset 2px 0 0 var(--today-ring), inset -2px 0 0 var(--today-ring), inset 0 -2px 0 var(--today-ring);
 }
 
 /* The names stay put when the grid scrolls sideways. */

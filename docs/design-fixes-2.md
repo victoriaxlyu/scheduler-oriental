@@ -49,7 +49,7 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
 - [x] Privacy check: in Everyone, employees never see drop reasons, sick notes or time-off reasons.
 
 ## 4. Today, everywhere
-- [ ] Every view with dates marks today, following "Today" in DESIGN.md:
+- [x] Every view with dates marks today, following "Today" in DESIGN.md:
   - Month views: today's number green and bold, with a gold (#E6CF8F) ring
   - Week views and the manager grid: today's column tinted #FFFBEF with a gold border, green date
   - List views and the phone day list: today's heading reads "Today · Thu, Dec 24"

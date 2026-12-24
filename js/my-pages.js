@@ -170,7 +170,14 @@ function periodHead(words, unit, move) {
     });
     return button;
   };
-  head.append(arrow("‹", `Previous ${unit}`, -1), make("span", "range-label", words), arrow("›", `Next ${unit}`, 1));
+  const today = make("button", "", "Today");
+  today.type = "button";
+  today.addEventListener("click", () => {
+    mySelectedDate = todayText();
+    render();
+    focusOn(".week-head button:last-child");
+  });
+  head.append(arrow("‹", `Previous ${unit}`, -1), make("span", "range-label", words), arrow("›", `Next ${unit}`, 1), today);
   return head;
 }
 
@@ -273,7 +280,11 @@ function weekList(week) {
       const words = make("span", "week-row-words");
       words.append(make("span", "row-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`), roleChip(shift.role));
       addShiftState(words, shift);
-      summary.append(dateBlock(date), words, make("span", "chevron", "›"));
+      const block = dateBlock(date);
+      if (date === todayText()) {
+        block.firstChild.textContent = "Today";
+      }
+      summary.append(block, words, make("span", "chevron", "›"));
       const row = make("details", "card week-item");
       row.dataset.date = date; // so tapping the strip can find it
       row.appendChild(summary);
@@ -293,6 +304,9 @@ function weekList(week) {
 function dateBlock(dateText) {
   const block = make("span", "date-block");
   const day = parseDate(dateText);
+  if (dateText === todayText()) {
+    block.classList.add("is-today");
+  }
   block.append(make("span", "date-block-weekday", day.toLocaleDateString("en-US", { weekday: "short" })),
     make("span", "date-block-number", day.getDate()));
   return block;
@@ -376,7 +390,7 @@ function openShiftsCard() {
     const role = make("span", "role", shift.role);
     const detail = make("div", "muted");
     detail.append(role, ` · ${openReasonText(shift)}`);
-    words.append(make("strong", "", `${dayText(shift.date)} · ${timeRangeText(shift.start, shift.end)}`), detail);
+    words.append(make("strong", "", `${headingDay(shift.date)} · ${timeRangeText(shift.start, shift.end)}`), detail);
     row.appendChild(words);
     addButton(row, "Claim", () => handleClaimClick(shift.id), true);
     card.appendChild(row);
@@ -432,7 +446,7 @@ function openShiftCard(shift, reason) {
   const card = make("section", "card open-card");
   const head = make("div", "card-head");
   const when = make("div", "");
-  when.append(make("div", "card-date", dayText(shift.date)), make("div", "card-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`));
+  when.append(make("div", "card-date", headingDay(shift.date)), make("div", "card-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`));
   head.append(when, roleChip(shift.role));
 
   const line = make("div", "tag-line");
@@ -468,7 +482,7 @@ function addMyRows(page, title, list, describe) {
   for (const shift of list) {
     const card = make("section", "card side-row");
     const words = make("div", "side-row-words");
-    words.append(make("strong", "", `${dayText(shift.date)} · ${timeRangeText(shift.start, shift.end)}`),
+    words.append(make("strong", "", `${headingDay(shift.date)} · ${timeRangeText(shift.start, shift.end)}`),
       make("div", "note-text", describe(shift)));
     card.appendChild(words);
     if (needsCover(shift)) {

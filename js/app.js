@@ -1204,7 +1204,8 @@ function renderAvailabilityDay(person) {
   }
   const entries = entriesOn(person, availDay);
   const head = make("div", "card-head");
-  const title = make("h2", "card-title", parseDate(availDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }));
+  const longDay = parseDate(availDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const title = make("h2", "card-title", availDay === todayText() ? `Today · ${longDay}` : longDay);
   title.tabIndex = -1; // lets focusOn reach a heading, without adding it to the Tab order
   head.appendChild(title);
   addLinkButton(head, "Close", () => {
@@ -1414,7 +1415,7 @@ function myAvailabilityItem(entry, kind) {
   tag.className = kind === "preferred" ? "tag tag-preferred" : "tag tag-off";
   tag.textContent = kind === "preferred" ? "✓ Prefer" : "✕ Can't work";
   const when = document.createElement("strong");
-  when.textContent = entry.repeatUntil ? repeatText(entry) : dayText(entry.date);
+  when.textContent = entry.repeatUntil ? repeatText(entry) : headingDay(entry.date);
   text.append(tag, " ", when);
   if (!entry.repeatUntil) {
     text.append(` · ${capitalize(entryTimeText(entry))}`);
@@ -1670,7 +1671,7 @@ function renderDayList() {
   }
   // The filters belong to Team Availability. The other views always show everyone.
   const people = managerView === "availability" ? visiblePeople() : availabilityStaff();
-  document.getElementById("day-title").textContent = dayText(dayListDate);
+  document.getElementById("day-title").textContent = headingDay(dayListDate);
   document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, people, true));
 }
 
@@ -1726,7 +1727,7 @@ function requestCard(shift) {
   const card = make("section", "card request-card");
   const head = make("div", "card-head");
   head.append(make("span", "tag tag-pending", "Claim"), roleChip(shift.role));
-  card.append(head, make("div", "card-time", `${dayText(shift.date)} · ${timeRangeText(shift.start, shift.end)}`));
+  card.append(head, make("div", "card-time", `${headingDay(shift.date)} · ${timeRangeText(shift.start, shift.end)}`));
   const details = dropDetails(shift);
   if (details) {
     card.appendChild(details);
@@ -1852,7 +1853,7 @@ function teamDayGroup(dateText) {
   button.type = "button";
   button.className = "team-day-heading";
   const words = document.createElement("span");
-  words.textContent = dayText(dateText);
+  words.textContent = headingDay(dateText);
   const unfilled = unfilledCount(dateText);
   if (unfilled > 0) {
     group.classList.add("has-unfilled");
@@ -1991,6 +1992,12 @@ function setUpAvailability() {
     resetAvailabilityForm();
     render();
   });
+  document.getElementById("my-avail-today").addEventListener("click", () => {
+    myAvailMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    availDay = null;
+    resetAvailabilityForm();
+    render();
+  });
   const form = document.getElementById("avail-form");
   for (const button of document.querySelectorAll("[data-my-view]")) {
     button.addEventListener("click", () => {
@@ -2069,6 +2076,10 @@ function setUpAvailability() {
   }
   document.getElementById("team-prev").addEventListener("click", () => {
     teamMonth = new Date(teamMonth.getFullYear(), teamMonth.getMonth() - 1, 1);
+    render();
+  });
+  document.getElementById("team-today").addEventListener("click", () => {
+    teamMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     render();
   });
   document.getElementById("team-next").addEventListener("click", () => {
@@ -2913,6 +2924,8 @@ function setUp() {
     focusDate = new Date();
     scrollListToFocus = true;
     render();
+    // The phone's week is a long list, so bring today into view.
+    document.querySelector(".day-list .is-today")?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
   // Drop panel
