@@ -12,24 +12,67 @@ Items marked (assumed) are defaults to confirm with the manager.
   app reads the list from there.
 
 ## Staff and invites
-- **Now (sample data):** a manager-only **Staff** page lists every employee with their roles and a
-  status, **Invited** or **Active**. Sample employees are Active.
-  - **Add employee**: name, email and roles. Saving creates the employee as Invited and shows a
-    placeholder invite link with a Copy button. Nothing is sent.
-  - **Edit**: changes roles. Name and email can't be changed, because shifts refer to people by
-    name. If a removed role still has shifts assigned, a warning lists them; saving is still allowed.
+- A manager-only **Staff** page lists every employee with their roles and a status: **Invited** (no
+  account yet), **Active**, or **Inactive** (left the cafe, listed last).
+  - **Add employee**: name, email and roles. Saving creates the employee as Invited and shows an invite
+    link with a Copy button. The manager sends it themselves, by text or email. The app doesn't email it.
+  - **Invite links** work once and expire after 7 days. **New link** replaces a lost or expired one (the old
+    link stops working) and can correct the email while the person is still Invited.
+  - Opening the link shows the person's name and email and asks for a password. That creates their account,
+    links it to their employee record and makes them Active. Nobody can sign up without a link.
+  - **Edit**: changes roles. The name can't be changed. If a removed role still has shifts assigned, a
+    warning lists them; saving is still allowed.
+  - **Deactivate** (asks first): the person can't see or do anything any more, even if still signed in. Their
+    roles are cleared, their upcoming shifts become open, their claims are cancelled and their template
+    spots become open. Past shifts keep their name. **Reactivate** asks for their roles again.
   - Invited employees can be assigned shifts. Their shifts show an **Invite pending** label.
-  - Invited employees don't appear in "Viewing as", because they have no account yet.
-- **Phase 5 (TODO):** the manager sends the invite link by email. The employee opens it, creates an
-  account and signs in. The account is linked to that employee record, so the manager controls
-  their roles and shifts. Invite links expire and work only once. The invite email and account
-  linking are left as TODOs in the code until then.
+  - Nobody can be named "Manager", because the app uses that word.
+- There is one manager account, the cafe owner. The manager isn't scheduled for shifts.
+
+## Accounts, privacy and saving
+- Supabase holds the data and logins, on its **Free** plan. Sign-in is email and password, with **Forgot
+  password** (the reset email is sent through the cafe's Gmail).
+- **Privacy is enforced in the database** (Row Level Security), not only on screen:
+
+  | | Not signed in | Employee | Manager |
+  |---|---|---|---|
+  | Names, roles, status | – | Read | Read, change |
+  | Emails | – | Own | Read, change |
+  | Settings | – | Read | Read, change |
+  | Periods | – | Published | Read, change |
+  | Shifts | – | In published periods | Read, change |
+  | Drop reason, who dropped, sick or not | – | Own drops only | Read |
+  | Availability, notes, confirmations | – | Own | Read |
+  | Templates | – | – | Read, change |
+
+  Employees also get a draft's start date and length, because they confirm availability for it, but
+  not its shifts.
+- Employees can't write to tables. Drop, cancel drop, claim, save availability and confirm are database
+  functions that check the rules again. The manager's changes are saved all or nothing.
+- **A save either succeeds or shows an error.** The form stays open with what was typed. If something changed
+  on another device since it was loaded, nothing is saved and the person is told.
+- Removed shifts are only marked as removed, so they can be recovered.
+- "Today" is the date in the cafe's time zone, taken from the manager's device on the first run.
+- **Demo:** "Try the demo" on the sign-in page loads sample data in the browser only. Nothing is saved or sent,
+  and "Viewing as" switches between the manager and employees. Real accounts don't have "Viewing as".
+- **Keys:** only the project URL and the publishable key may be in the code. Secret keys, the database password,
+  the Gmail app password and the backup passphrase never go in the repo.
+- The rule files (`js/shifts.js`, `js/schedule.js`, `js/hours.js`) make no database calls. Database code is in `js/db.js`.
+- Rules written by the user: `whatEmployeeSees` (`js/privacy.js`, what one employee may see) and
+  `changesBetween` (`js/changes.js`, what a save has to send).
+
+## Backups
+- The Free plan has no backups of its own and pauses a project after about a week with little activity.
+- A daily GitHub Action uses the database so it isn't paused. This makes a pause unlikely, not impossible.
+- A weekly GitHub Action saves an encrypted copy of all the data, kept 90 days. It can also be run by hand.
+  Its passwords are in GitHub Secrets. Losing the database could lose changes since the last backup.
 
 ## Opening hours
 - Set in Settings, per weekday, with a **Closed** option. Sample data: Monday to Saturday
   10:30 AM–8:30 PM, Sunday 11:30 AM–8:30 PM.
 - **First run:** while no hours are set, the manager must enter them before anything else. The panel
-  can't be closed until they're saved.
+  can't be closed until they're saved. It also asks when the first schedule period starts (next Monday
+  unless changed), because later periods follow on from it.
 - Stored as `cafeSettings.openingHours`: `null` until set, then one item per weekday (0 is Sunday):
   `{ open: "HH:MM", close: "HH:MM" }`, or `null` for closed.
 - Staff may work before opening or after closing. Shifts outside opening hours never show a warning.
@@ -191,6 +234,11 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 ## Screens
 The look (colors, sizes, components and copy) is in [DESIGN.md](DESIGN.md).
 
+Everyone:
+- **Sign in**: email, password, Forgot password and Try the demo. **Set your password** opens from an invite
+  link, and **New password** from a reset email. A used, expired or unknown link says so and what to do.
+- Signed in, the person's name and **Sign out** are in the top bar, or under More on a phone.
+
 Employees:
 1. **Schedule**: a switch between **My shifts** and **Everyone**.
    - **My shifts**: the week, a **Next shift** card with Drop shift, and the week's shifts. On laptop, a
@@ -204,7 +252,8 @@ Employees:
      waiting claim is tagged "Waiting for approval".
    - Every view has a short legend of the colors it uses. Shifts that need cover
      stand out with both a color and a label.
-   - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and Until logins exist, this only hides them on screen.
+   - **What coworkers can't see**: drop reasons, that a shift was a sick call, and who called in sick.
+     The database doesn't send these to them.
    - **Drop form**: Drop opens a panel on the page (a bottom sheet on iPhone, a centered dialog on
      laptop), never a browser pop-up. It shows the shift's date, time and role; a required reason
      box; an "I'm sick or it's an emergency" checkbox with a note that no medical details are needed;
@@ -285,7 +334,6 @@ Manager:
 | Sick or emergency drop cancelled | Manager (assumed) |
 | Claim or swap requested, approved or declined | Manager and the employees involved |
 | Shift removed by the manager (after the Undo window) | The employee who was assigned |
-| Invite (phase 5) | The new employee, by email |
 
 Phase 6 also adds a **Changed** label on a shift that was edited after its period was published, shown
 to the affected people. (To decide in phase 6: when the label goes away.)
@@ -297,8 +345,8 @@ to the affected people. (To decide in phase 6: when the label goes away.)
   only can't work and notification counts.
 - Each page keeps its last view (e.g. List or Month) while the app is open.
 - Clean, simple and easy to navigate, with large tap targets.
-- iPhone (under 768px): bottom tabs, at most 4, the last being **More**, which holds "Viewing as" and, for
-  the manager, Settings.
+- iPhone (under 768px): bottom tabs, at most 4, the last being **More**, which holds Sign out ("Viewing as" in the
+  demo) and, for the manager, Settings.
 - Laptop: the same pages in a top bar, without More.
 
 ## Build order
@@ -307,7 +355,7 @@ to the affected people. (To decide in phase 6: when the label goes away.)
 3. Working Drop, Claim and Approve buttons
 4. Availability and Schedule Builder
 5. Database and logins, with permissions enforced in the database as well as on screen; invite
-   emails and account linking
+   links, demo mode and backups
 6. Email, then phone notifications
 7. AI assistant: turns a message like "I'm out of town from 3/2 to 3/9" into an availability
    change, and shows the dates for the employee to confirm before saving
@@ -319,6 +367,5 @@ Only build the phase I ask for. Do not start later phases early.
 - Claude Code writes the code, including rules and click handlers, except for at most 1–2 rule functions
   per round that best teach how the app works. Those involve real logic, not boilerplate. Claude says
   why it picked them, leaves them as TODOs with hints, and briefly explains the main new code.
-- Mine from the last round, both done: `dayBarSegments` (`js/hours.js`), and `rankForShift` with
-  `groupFor` (`js/schedule.js`).
+- Mine this round: `whatEmployeeSees` (`js/privacy.js`) and `changesBetween` (`js/changes.js`).
 - Use plain HTML, CSS and JavaScript for phases 1-3. Keep it beginner-readable and explain new ideas.
