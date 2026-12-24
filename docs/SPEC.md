@@ -33,7 +33,8 @@ Items marked (assumed) are defaults to confirm with the manager.
 - Stored as `cafeSettings.openingHours`: `null` until set, then one item per weekday (0 is Sunday):
   `{ open: "HH:MM", close: "HH:MM" }`, or `null` for closed.
 - Staff may work before opening or after closing. Shifts outside opening hours never show a warning.
-- **Day bar:** a thin bar on each day of Availability, with a colored piece for each marked time. It runs
+- **Day bar:** one thin bar on each day of Availability that has something on it, with a colored piece
+  for each marked time and each shift. It runs
   from opening time or the earliest shift start, whichever is earlier, to closing time or the latest
   shift end, whichever is later. A closed day has no bar, even if someone works it. An employee's bar
   ignores draft shifts, so it can't hint at an unpublished schedule.
@@ -212,8 +213,8 @@ Employees:
 2. **Open shifts**: upcoming dropped or open shifts that match the employee's roles, each with Claim, or
    the reason they can't claim it. Their own claims waiting for approval are listed below.
 3. **Availability**: a **Month / List** toggle.
-   - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and a green
-     line under the date marks a day with a shift. Tapping a day shows it under the calendar, with its
+   - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and your shift is
+     a green piece on the same bar. A day with nothing has no bar. Tapping a day shows it under the calendar, with its
      large bar, its entries and the form.
    - **List**: all upcoming times, each with a ⋯ menu for Edit and Remove (or a Closed label) and a
      Late label if late.

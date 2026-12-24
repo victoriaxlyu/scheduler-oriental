@@ -65,9 +65,10 @@ Every date view marks today the same way: today's number in accent green, bold, 
 - **Bottom sheet (phone):** dims the page, white top sheet with 22px top corners and a grab handle.
 - **Side panel (laptop):** 380px from the right, with a shadow, for Add/Edit shift.
 - **Dialog (laptop):** centered, max 600px wide, for Review & publish.
-- **Day bar:** ONE thin cream bar per day showing that day's opening hours (longer if someone works earlier or later). Availability is drawn as colored segments ON this bar, placed by start and end time,
-  with a segment for each marked time, placed and sized by its start and end. An all-day entry fills
-  the whole bar and lightly tints the day cell.
+- **Day bar:** ONE thin cream bar per day showing that day's opening hours (longer if someone works earlier or later). Availability is drawn as colored segments ON this bar, a segment
+  for each marked time, placed and sized by its start and end. An all-day entry fills the whole bar
+  and lightly tints the day cell. A day with nothing on it has no bar. The manager's Availability month
+  draws one bar for everyone shown, with shifts only when one person is shown.
 
 ## Screens: employee
 1. **My schedule:** week strip (M–S, selected day filled with accent, gold dot under days you work),

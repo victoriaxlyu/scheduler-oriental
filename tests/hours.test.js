@@ -136,5 +136,11 @@ test("YOUR TURN (dayBarSegments): off pieces come first, then preferred", () => 
     [{ kind: "off", left: 0, width: 20 }, { kind: "preferred", left: 70, width: 30 }]);
 });
 
+test("dayBarSegments: work that overlaps a preferred time comes after it, so it draws on top", () => {
+  const entries = { off: [], preferred: [at("16:00", "20:30")], work: [at("12:00", "17:00")] };
+  const pieces = dayBarSegments(entries, at("10:30", "20:30"));
+  assert.deepStrictEqual(pieces.map((piece) => piece.kind), ["preferred", "work"]);
+});
+
 // Exit code 1 tells the terminal (and tools) that something failed.
 process.exitCode = failures > 0 ? 1 : 0;

@@ -19,19 +19,21 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
 - [ ] **One bar per day, and only when there's something on it.** The cream track is that day's
       hours (dayBarSpan). Pieces sit on it at their real times, from my dayBarSegments:
       red Can't work, blue Prefer, purple Time off (dashed outline while pending), green You work.
-- [ ] **A day with nothing (no entries, no shift) has no bar at all.** Don't draw an empty track.
-- [ ] **Shifts go on the bar.** Pass the employee's shifts that day as `entries.work`
+      *Done except time off: it isn't built yet (round 1, Part B), and `dayBarSegments` draws only off,
+      preferred and work. The purple and dashed styles are ready.*
+- [x] **A day with nothing (no entries, no shift) has no bar at all.** Don't draw an empty track.
+- [x] **Shifts go on the bar.** Pass the employee's shifts that day as `entries.work`
       (each `{ start, end }`). My function puts "work" last, so it draws on top of a preference.
       Add `.bar-work` in the accent green (#3F6212).
-- [ ] **Remove the separate green "You work" underline** under the date. That's what was making
+- [x] **Remove the separate green "You work" underline** under the date. That's what was making
       the cells too tall.
-- [ ] **Shorter cells:** size each cell to the date plus the bar (when there is one). No empty
+- [x] **Shorter cells:** size each cell to the date plus the bar (when there is one). No empty
       reserved space. Every row in a month should be the same height.
-- [ ] An all-day entry still fills the bar and tints the cell. A part-day entry only colors its piece.
-- [ ] Legend: Can't work (red), Prefer (blue), Time off (purple, dashed = waiting for approval),
+- [x] An all-day entry still fills the bar and tints the cell. A part-day entry only colors its piece.
+- [x] Legend: Can't work (red), Prefer (blue), Time off (purple, dashed = waiting for approval),
       You work (green). All four as short bar swatches. Keep the one-line note under it.
-- [ ] Add a test in tests/hours.test.js: a work piece that overlaps a preferred piece comes after it.
-- [ ] Check with real examples: can't work 9–12 colors only the start of the bar, prefer 4–8:30 PM
+- [x] Add a test in tests/hours.test.js: a work piece that overlaps a preferred piece comes after it.
+- [x] Check with real examples: can't work 9–12 colors only the start of the bar, prefer 4–8:30 PM
       only the end, and a 12–4 shift on a day with prefer 4–8:30 PM shows green then blue.
 
 ## 3. Employee My schedule

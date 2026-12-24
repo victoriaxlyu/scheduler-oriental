@@ -1113,17 +1113,22 @@ function renderMyAvailability() {
 
 // ----- The day bar -----
 
-// A thin bar for one day, with a colored piece for each marked time. Returns null for no bar: the
-// cafe is closed, or the manager hasn't set the hours yet.
+// A thin bar for one day, with a colored piece for each marked time and shift. entries is
+// { off, preferred, work }. Returns null for no bar: nothing is on the day, the cafe is closed, or
+// the manager hasn't set the hours yet.
 // shiftsOn leaves draft shifts out for employees, so a bar can't hint at an unpublished one.
 function dayBar(dateText, entries, isLarge) {
   const span = dayBarSpan(cafeSettings.openingHours, dateText, shiftsOn(dateText));
   if (span === null) {
     return null;
   }
+  const segments = dayBarSegments(entries, span); // yours (js/hours.js)
+  if (segments.length === 0) {
+    return null; // no empty tracks
+  }
   const bar = make("span", isLarge ? "day-bar is-large" : "day-bar");
   bar.setAttribute("aria-hidden", "true"); // the same thing is in words next to it
-  for (const { kind, left, width } of dayBarSegments(entries, span)) { // yours (js/hours.js)
+  for (const { kind, left, width } of segments) {
     const piece = make("span", `bar-piece bar-${kind}`);
     piece.style.left = `${left}%`;
     piece.style.width = `${width}%`;
@@ -1138,6 +1143,11 @@ function dayBar(dateText, entries, isLarge) {
   ends.append(make("span", "", formatTime(span.start)), make("span", "", formatTime(span.end)));
   box.append(bar, ends);
   return box;
+}
+
+// Shifts as the { start, end } list that dayBarSegments draws as entries.work.
+function workTimes(dayShifts) {
+  return dayShifts.map(({ start, end }) => ({ start, end }));
 }
 
 // The block with the button and the form. In Month it sits under the calendar and shows the tapped
@@ -1165,15 +1175,15 @@ function renderAvailabilityDay(person) {
   });
   card.replaceChildren(head);
 
-  const bar = dayBar(availDay, entries, true);
+  const bar = dayBar(availDay, { ...entries, work: workTimes(myShiftsOn(availDay)) }, true);
   if (bar) {
     card.appendChild(bar);
-  } else if (cafeSettings.openingHours !== null) {
+  } else if (cafeSettings.openingHours !== null && dayBarSpan(cafeSettings.openingHours, availDay, []) === null) {
     card.appendChild(make("p", "muted", "The cafe is closed this day."));
   }
   for (const shift of myShiftsOn(availDay)) {
     const line = make("p", "work-line");
-    line.append(make("span", "work-bar"), ` You work ${timeRangeText(shift.start, shift.end)}`);
+    line.append(make("span", "legend-bar bar-work"), ` You work ${timeRangeText(shift.start, shift.end)}`);
     card.appendChild(line);
   }
   const list = make("ul", "row-list");
@@ -1293,11 +1303,8 @@ function myAvailDayCell(person, date, month) {
   else if (isAllDay(entries.preferred)) cell.classList.add("is-preferred");
   cell.disabled = dateText < todayText() || dateText > lastMarkableDate(todayText()); // at most a year ahead
 
-  // A green line under the date says you work. It's there but invisible on other days, so the day
-  // bars stay level.
-  cell.append(make("span", "day-number", date.getDate()),
-    make("span", working.length > 0 ? "work-bar" : "work-bar is-none"));
-  const bar = dayBar(dateText, entries, false);
+  cell.appendChild(make("span", "day-number", date.getDate()));
+  const bar = dayBar(dateText, { ...entries, work: workTimes(working) }, false);
   if (bar) {
     cell.appendChild(bar);
   }
@@ -1305,7 +1312,7 @@ function myAvailDayCell(person, date, month) {
   let label = formatDay(date);
   if (entries.off.length > 0) label += `, can't work ${entries.off.map(entryTimeText).join(", ")}`;
   if (entries.preferred.length > 0) label += `, prefer ${entries.preferred.map(entryTimeText).join(", ")}`;
-  if (working.length > 0) label += ", you have a shift";
+  if (working.length > 0) label += `, you work ${working.map((s) => timeRangeText(s.start, s.end)).join(", ")}`;
   cell.setAttribute("aria-label", label);
 
   cell.addEventListener("click", () => handleAvailabilityDayClick(dateText));
@@ -1649,6 +1656,7 @@ function renderTeamAvailability() {
   }
   document.getElementById("team-month-nav").hidden = teamView !== "month";
   document.getElementById("team-legend").hidden = teamView !== "month";
+  document.getElementById("team-legend-work").hidden = visiblePeople().length !== 1;
   document.getElementById("team-month").textContent =
     teamMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
@@ -1862,6 +1870,17 @@ function teamDayCell(date, month) {
   dayButton.setAttribute("aria-label",
     `${formatDay(date)}: ${groups.length} shifts, ${unfilled} unfilled, ${preferred.length} preferred, ${off.length} off${hasLate ? ", some late" : ""}`);
   cell.appendChild(dayButton);
+  // Shifts only go on the bar when one person is shown: several people's green would cover the
+  // red and blue underneath.
+  const only = people.length === 1 ? people[0].person.name : null;
+  const bar = dayBar(dateText, {
+    off: people.flatMap((p) => p.entries.off),
+    preferred: people.flatMap((p) => p.entries.preferred),
+    work: workTimes(shiftsOn(dateText).filter((s) => s.assignedTo === only && only !== null)),
+  }, false);
+  if (bar) {
+    cell.appendChild(bar);
+  }
   if (unfilled > 0) {
     const tag = unfilledTag(unfilled);
     tag.classList.add("laptop-only"); // phones say it in the counts below

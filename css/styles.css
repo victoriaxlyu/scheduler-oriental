@@ -1368,9 +1368,10 @@ main {
 
 .bar-month .month-day {
   align-items: center;
-  gap: 2px;
-  min-height: 60px;
-  padding: 6px 5px;
+  gap: 4px;
+  height: 44px;              /* every row the same, and still a full tap target */
+  min-height: 44px;
+  padding: 5px 4px;
   border: 1.5px solid transparent;
   border-radius: 10px;
   background: none;
@@ -1398,20 +1399,6 @@ main {
   background: var(--prefer-bg);
 }
 
-/* "You work": a short green line under the date. */
-.work-bar {
-  display: inline-block;
-  width: 18px;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  vertical-align: middle;
-}
-
-.work-bar.is-none {
-  visibility: hidden;
-}
-
 .off-mark { color: var(--off); font-weight: 700; }
 .preferred-mark { color: var(--prefer); font-weight: 700; }
 
@@ -1421,7 +1408,7 @@ main {
   display: block;
   width: 100%;
   height: 5px;
-  margin-top: auto;
+  flex: none;
   border-radius: var(--radius-pill);
   background: var(--border);
   overflow: hidden;
@@ -1440,6 +1427,8 @@ main {
 .bar-off       { background: var(--off); }
 .bar-preferred { background: var(--prefer); }
 .bar-timeoff   { background: var(--timeoff); }
+.bar-timeoff.is-pending { border: 1px dashed var(--timeoff); background: var(--timeoff-bg); } /* for time off */
+.bar-work      { background: var(--accent); }
 
 .day-bar-box {
   margin: 12px 0;
