@@ -947,7 +947,7 @@ function hasOverlap(name, shift, shiftList) {
     other.start < shift.end && shift.start < other.end);
 }
 
-// ----- YOUR TURN: canWork -----
+// ----- canWork -----
 // tests/shifts.test.js already has tests for it. Run `node tests/shifts.test.js` until they all PASS.
 
 // Could this person take this spot? Returns true or false. Auto-fill asks this for every person.
@@ -958,10 +958,11 @@ function hasOverlap(name, shift, shiftList) {
 //   3. Overlaps: hasOverlap(person.name, shift, shiftList) is true if they're already busy.
 //   All three must be OK. You can return false early, or join them with &&.
 function canWork(person, shift, shiftList) {
-  throw new Error("Write canWork in js/shifts.js to use Auto-fill");
+    return person.roles.includes(shift.role) && !hasOverlap(person.name, shift, shiftList) 
+    && !isUnavailableFor(person, shift);
 }
 
-// ===== Undo after Remove (written by Claude) =====
+// ===== Undo after Remove =====
 
 // Puts back a shift that removeShift took out. The shift keeps its old id.
 function restoreShift(shiftList, shift) {
