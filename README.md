@@ -29,6 +29,7 @@ node tests/shifts.test.js
 node tests/staff.test.js
 node tests/labels.test.js
 node tests/schedule.test.js
+node tests/hours.test.js
 ```
 
 Each test prints `PASS` or `FAIL`. Tests named "YOUR TURN" fail until that rule is written.
