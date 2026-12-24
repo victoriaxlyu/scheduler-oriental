@@ -1521,6 +1521,10 @@ main {
   font-weight: 600;
 }
 
+#my-avail-list .empty {
+  margin: 16px 0;
+}
+
 #my-avail-list .section-label {
   margin: 16px 0 8px;
 }

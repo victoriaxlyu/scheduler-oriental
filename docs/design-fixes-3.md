@@ -67,6 +67,6 @@ call them.
       and show the bar only when one person is selected. Tapping a day lists who marked what.
 
 ## 7. Finish
-- [ ] Run every test file. All must pass.
-- [ ] Check every tab at 375px and 1280px.
-- [ ] Commit after each section with "Area: what changed" messages.
+- [x] Run every test file. All must pass.
+- [x] Check every tab at 375px and 1280px.
+- [x] Commit after each section with "Area: what changed" messages.
