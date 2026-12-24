@@ -51,7 +51,7 @@ Where this file disagrees with DESIGN.md, this file wins. Update DESIGN.md to ma
   - remove the initials circles next to each name
   - move **"Leave open"** to the bottom of the list
 
-## Part B: time off (new feature)
+## Part B: time off (new feature) — DROPPED, Can't work covers it. Skip this part.
 Do this after Part A is committed.
 - [ ] The availability form has three choices: ✕ Can't work / ✓ Prefer / **Time off**.
       Time off shows first and last day off, an optional reason, a **"Send request"** button, and the

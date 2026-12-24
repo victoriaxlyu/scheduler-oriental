@@ -50,7 +50,7 @@ Gold is ONLY Cashier, plus the Draft and Late markers, and the dot under days yo
 Red is ONLY "can't work" (plus notification count badges). Orange is ONLY "needs someone" (open spot, needs cover, sick call).
 
 ## Today
-Every date view marks today the same way: today's number in accent green, bold, with a #E6CF8F ring (month and availability cells) or a #FFFBEF tinted column with a #E6CF8F border (week columns, manager grid). In List view, today's heading reads "Today · Thu, Dec 24". If today isn't on screen, the Today button jumps to it.
+Every date view marks today the same way: the whole day cell (month and availability calendars) gets a 2px #E6CF8F outline, and the number is accent green and bold. No circle or ring around the number. Week columns and the manager grid get a #FFFBEF tinted column with a #E6CF8F border. In List view, today's heading reads "Today · Thu, Dec 24". If today isn't on screen, the Today button jumps to it. Same on phone and laptop.
 
 ## Components
 - **Card:** white, 1px border, 16px radius, 14–18px padding.
