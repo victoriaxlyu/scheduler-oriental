@@ -16,11 +16,10 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
 - [x] Red now means only "Can't work" and count badges. Search the CSS for any other red use and fix it.
 
 ## 2. Availability calendar (employee, and the manager's Availability view)
-- [ ] **One bar per day, and only when there's something on it.** The cream track is that day's
+- [x] **One bar per day, and only when there's something on it.** The cream track is that day's
       hours (dayBarSpan). Pieces sit on it at their real times, from my dayBarSegments:
       red Can't work, blue Prefer, purple Time off (dashed outline while pending), green You work.
-      *Done except time off: it isn't built yet (round 1, Part B), and `dayBarSegments` draws only off,
-      preferred and work. The purple and dashed styles are ready.*
+      *Done. Time off was dropped in round 3, so there is no purple piece.*
 - [x] **A day with nothing (no entries, no shift) has no bar at all.** Don't draw an empty track.
 - [x] **Shifts go on the bar.** Pass the employee's shifts that day as `entries.work`
       (each `{ start, end }`). My function puts "work" last, so it draws on top of a preference.

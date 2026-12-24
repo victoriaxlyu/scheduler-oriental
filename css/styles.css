@@ -23,8 +23,6 @@
   --badge: #B5443A;          /* red, notification counts. Nothing else is red. */
   --prefer: #2F6FA3;         /* prefers to work */
   --prefer-bg: #EEF4FA;
-  --timeoff: #6D4AA8;        /* time off */
-  --timeoff-bg: #F3EFFA;
   --draft: #7A5C14;          /* gold: Draft and Late */
   --draft-bg: #F7EEDB;
   --draft-border: #8A6D1F;
@@ -1477,8 +1475,6 @@ main {
 
 .bar-off       { background: var(--off); }
 .bar-preferred { background: var(--prefer); }
-.bar-timeoff   { background: var(--timeoff); }
-.bar-timeoff.is-pending { border: 1px dashed var(--timeoff); background: var(--timeoff-bg); } /* for time off */
 .bar-work      { background: var(--accent); }
 
 /* List view: one card per marked day. */

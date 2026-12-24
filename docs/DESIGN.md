@@ -6,7 +6,7 @@ Colors come from the cafe's website (orientalcafefairfax.com).
 ## Principles
 - Calm and simple: light backgrounds, white cards, thin borders, no heavy shadows.
 - Color always means something (see Color meanings). Never use a color just for decoration.
-- Never rely on color alone: pair it with an icon or word (✕, ✓, "Open", "Time off"). One exception: on the Availability calendar the colored
+- Never rely on color alone: pair it with an icon or word (✕, ✓, "Open"). One exception: on the Availability calendar the colored
   day bars stand alone, with the legend and screen-reader labels to explain them.
 - Employees mostly use phones. Design phone-first, then widen for laptop.
 - Focus rings show for keyboard use only, not after a tap or click.
@@ -42,7 +42,6 @@ Forms: 16px between field groups, 6px between a label and its input.
 | Notification count badges | #B5443A | small red number badge on tabs and the bell |
 | Can't work | #B5443A, bg #FDF3F1 | red bar; light red all-day cell; light red cell with ✕ for the manager. No stripes anywhere. |
 | Prefers to work | #2F6FA3, bg #EEF4FA | blue ✓, blue outline |
-| Time off | #6D4AA8, bg #F3EFFA | purple; dashed while waiting for approval, solid once approved |
 | Draft (not published) | dashed border on shift blocks, dashed gold "Draft" pill | |
 | Late change | small gold "Late" tag | |
 | You work | accent #3F6212 | green piece on the day bar at the shift's times, drawn on top (Availability) |
@@ -84,9 +83,8 @@ Every date view marks today the same way: the whole day cell (month and availabi
    orange outline), note, Claim button. If the person marked that time unavailable, show a light red
    "✕ You marked this time unavailable" instead of Claim. "Your drops" section with Cancel drop.
 3. **Availability:** one status pill ("Jan 11–24 confirmed" or the due date). Month / List toggle.
-   - Month: calendar where a day shows a day bar only if it has something on it (Can't work, Prefer, Time off, or your shift as a green piece). Past days faded.
-     Legend underneath: red Can't work, blue Prefer, purple Time off (dashed = waiting for approval),
-     green You work, and "The bar is that day's hours."
+   - Month: calendar where a day shows a day bar only if it has something on it (Can't work, Prefer, or your shift as a green piece). Past days faded.
+     Legend underneath: red Can't work, blue Prefer, green You work, and "The bar is that day's hours."
    - Tapping a date opens it below the calendar: big day bar, its entries (each with a ⋯ menu), then
      the form.
    - List: an "+ Add preference" button, then one card per marked day from today on (weekday over
@@ -94,10 +92,9 @@ Every date view marks today the same way: the whole day cell (month and availabi
      under month headings. Tapping a card opens the day in place, with "‹ All days" to go back: big
      bar with start, middle and end times, entry rows (icon, "Can't work · All day", where it comes
      from, ⋯ menu), then the form. The Month legend and bar note sit under the list.
-   - Form: three choices, ✕ Can't work / ✓ Prefer / Time off.
-     Can't work and Prefer: From–To times, All day, "Every [weekday]", optional note, Save.
-     Time off: first and last day off, optional reason, "Send request", and a note that the
-     manager must approve it.
+   - Form: two choices, ✕ Can't work / ✓ Prefer, with From–To times, All day, "Every [weekday]",
+     optional note, Save.
+   - No separate time off. A day someone must have off is an all-day Can't work, added before the availability due date.
 4. **Drop shift (bottom sheet):** shift summary, required reason, "I'm sick or it's an emergency"
    checkbox ("No medical details needed"), and a "What happens next" box whose text changes with
    the checkbox. "Keep my shift" and dark "Drop shift".
@@ -118,9 +115,9 @@ Every date view marks today the same way: the whole day cell (month and availabi
 6. **Schedule (phone):** compact grid (K / C letters, ✕, ✓, "1!" for open spots) with the same
    legend and buttons below it.
    Tapping a cell opens a bottom sheet with the same suggested list and Assign.
-7. **Requests:** filters (All, Claims, Time off, Updates) with counts. A sick call and the claim for
+7. **Requests:** filters (All, Claims, Updates) with counts. A sick call and the claim for
    that shift are ONE card: the sick notice with "Mark as seen" in the corner, a green box for the
-   claim, then Decline / Approve [name]. Time off cards warn if the person is scheduled then.
+   claim, then Decline / Approve [name].
    Late availability cards are information only, with Mark as seen.
 8. **Review & publish (dialog):** checklist of total shifts, open spots (with Auto-fill these),
    people scheduled while unavailable (Go to shift), and people who haven't confirmed availability

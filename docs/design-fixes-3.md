@@ -39,10 +39,10 @@ call them.
       only for keyboard use (:focus-visible), not after a tap or click.
 
 ## 3c. No time off feature
-- [ ] Time off is dropped for good: Can't work covers it. Remove "Time off" from every legend,
+- [x] Time off is dropped for good: Can't work covers it. Remove "Time off" from every legend,
       form, summary, filter (the Requests "Time off" filter) and example, plus any purple styles
       and code for it. Legends show only: Can't work, Prefer, You work.
-- [ ] In SPEC.md and DESIGN.md, remove time off and add one line: "No separate time off. A day
+- [x] In SPEC.md and DESIGN.md, remove time off and add one line: "No separate time off. A day
       someone must have off is an all-day Can't work, added before the availability due date."
 
 ## 4. Claim from the Everyone view

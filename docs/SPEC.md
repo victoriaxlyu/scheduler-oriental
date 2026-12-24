@@ -201,8 +201,7 @@ Employees:
      list of days to scroll down.
    - Every view has a short legend of the colors it uses. Shifts that need cover
      stand out with both a color and a label.
-   - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and
-     (once time off exists) time-off reasons. Until logins exist, this only hides them on screen.
+   - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and Until logins exist, this only hides them on screen.
    - **Drop form**: Drop opens a panel on the page (a bottom sheet on iPhone, a centered dialog on
      laptop), never a browser pop-up. It shows the shift's date, time and role; a required reason
      box; an "I'm sick or it's an emergency" checkbox with a note that no medical details are needed;
@@ -216,6 +215,7 @@ Employees:
 2. **Open shifts**: upcoming dropped or open shifts that match the employee's roles, each with Claim, or
    the reason they can't claim it. Their own claims waiting for approval are listed below.
 3. **Availability**: a **Month / List** toggle.
+   - No separate time off. A day someone must have off is an all-day Can't work, added before the availability due date.
    - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and your shift is
      a green piece on the same bar. A day with nothing has no bar. Tapping a day shows it under the calendar, with its
      large bar, its entries and the form.
@@ -265,7 +265,7 @@ Manager:
      period first. Adding to several days at once lists preferred, then available, then can't work.
    - **Drop details**: in Edit and in Requests, the manager sees who dropped a shift, the reason, and
      Emergency or Regular drop.
-2. **Requests**: claims waiting for approval (later also swaps and time off), each with Approve and Decline.
+2. **Requests**: claims waiting for approval (later also swaps), each with Approve and Decline.
 3. **Staff**: the Staff page above.
 4. **Settings**: opening hours, period length, availability due date and "Allow changes after the due
    date", schedule release date, shift templates, role names (add, rename, remove) and approval
