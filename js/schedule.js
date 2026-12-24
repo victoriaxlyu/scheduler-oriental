@@ -300,20 +300,28 @@ function hoursOnDate(shiftList, dateText) {
 //   "busy"       they already work another shift then
 //   "off"        they marked this time unavailable (even if they're busy too)
 // Inside a group, the fewest hours come first. If those are the same, go by name.
-//
-// Hints:
-//   1. people.map(...) turns each person into a row without changing the people list.
-//   2. For the group, check in this order and stop at the first that's true: current, off, busy,
-//      preferred. Otherwise they're available.
-//      preferenceFor(person, shift) returns "off", "preferred" or "none".
-//      hasOverlap(person.name, shift, shiftList) is true if they're busy.
-//   3. hoursInPeriod(person.name, shiftList, period) gives the hours.
-//   4. To sort by group, put the five names in a list in the order above. order.indexOf(row.group)
-//      is then 0 for "current" up to 4 for "off".
-//   5. pickForSpot below sorts by three things at once with ||. The same idea works here.
+
+function groupFor(person, shift, shiftList) {
+  if (shift.assignedTo === person.name) return "current";
+  if (preferenceFor(person, shift) === "off") return "off";
+  if (hasOverlap(person.name, shift, shiftList)) return "busy";
+  if (preferenceFor(person, shift) === "preferred") return "preferred";
+  return "available";
+}
+
 function rankForShift(people, shift, shiftList, period) {
-  // TODO: yours. Until then, null tells the page to use the older order.
-  return null;
+  const order = ["current", "preferred", "available", "busy", "off"];
+  const rows = people.map((person) => ({
+    person,
+    group: groupFor(person, shift, shiftList),
+    hours: hoursInPeriod(person.name, shiftList, period),
+  }));
+  rows.sort((a, b) =>
+    order.indexOf(a.group) - order.indexOf(b.group) ||
+    a.hours - b.hours ||
+    a.person.name.localeCompare(b.person.name)
+  );
+  return rows;
 }
 
 // ===== Auto-fill =====

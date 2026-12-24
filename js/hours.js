@@ -54,7 +54,7 @@ function dayBarSpan(openingHours, dateText, dayShifts) {
   return { start, end };
 }
 
-// ----- YOUR TURN: dayBarSegments -----
+// ----- dayBarSegments -----
 // tests/hours.test.js already has tests for it. Run `node tests/hours.test.js` until they all PASS.
 
 // Turns a day's marked times into colored pieces of the bar.
@@ -73,8 +73,30 @@ function dayBarSpan(openingHours, dateText, dayShifts) {
 //   5. left is how far the piece starts after span.start, as a percent of the bar. width is how
 //      long the piece is, as a percent of the bar.
 function dayBarSegments(entries, span) {
-  // TODO: yours. Until then, the bars stay empty.
-  return [];
+  const barStart = hoursFromTime(span.start);
+  const barLength = hoursFromTime(span.end) - barStart;
+  const pieces = [];
+
+  for (const kind of ["off", "preferred", "work"]) {
+    for (const entry of entries[kind] || []) {
+      // 1. All day covers the whole bar
+      let start = entry.start === null ? span.start : entry.start;
+      let end = entry.end === null ? span.end : entry.end;
+
+      // 2. Cut off what sticks out past the bar
+      if (start < span.start) start = span.start;
+      if (end > span.end) end = span.end;
+
+      // 3. Nothing left? Skip it
+      if (start >= end) continue;
+
+      // 4. Convert to percent of the bar
+      const left = (hoursFromTime(start) - barStart) / barLength * 100;
+      const width = (hoursFromTime(end) - hoursFromTime(start)) / barLength * 100;
+      pieces.push({ kind, left, width });
+    }
+  }
+  return pieces;
 }
 
 // Lets Node's require() use these functions. Browsers skip this.
