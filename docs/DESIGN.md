@@ -68,7 +68,8 @@ Every date view marks today the same way: the whole day cell (month and availabi
 - **Day bar:** ONE thin cream bar per day showing that day's opening hours (longer if someone works earlier or later). Availability is drawn as colored segments ON this bar, a segment
   for each marked time, placed and sized by its start and end. An all-day entry fills the whole bar
   and lightly tints the day cell. A day with nothing on it has no bar. The manager's Availability month
-  draws one bar for everyone shown, with shifts only when one person is shown.
+  draws a bar only when exactly one person is shown; with more, each day has counts ("✕ 2", "✓ 1") and
+  tapping it lists who marked what.
 
 ## Screens: employee
 1. **My schedule:** week strip (M–S, for reading only: gold dot under days you work, today outlined gold),
@@ -101,7 +102,7 @@ Every date view marks today the same way: the whole day cell (month and availabi
    the checkbox. "Keep my shift" and dark "Drop shift".
 
 ## Screens: manager
-5. **Schedule builder (laptop):** above the grid, ‹ › date, Draft pill, Week / Month / Availability.
+5. **Schedule builder (laptop):** above the grid, ‹ › date, Draft pill, Week / Availability (no Month).
    Grid: Open row first, then one row per person (initials, name, hours · roles), 7 day columns,
    footer with hours and open spots per day. Below the grid: a one or two line legend (role letters,
    1! Open (orange), ✕ Can't work (red), ✓ Prefers, ⚠ Problem), then + Add shift, Publish, Auto-fill open

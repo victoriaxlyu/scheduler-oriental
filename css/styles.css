@@ -333,7 +333,6 @@ button:disabled {
 .tag-unfilled  { background: var(--card); color: var(--need); border-color: var(--need); }
 .tag-off       { background: var(--off-bg); color: var(--text); }
 .tag-preferred { background: var(--prefer-bg); color: var(--prefer); }
-.tag-draft     { background: var(--card); color: var(--draft); border: 1px dashed var(--draft-border); }
 .tag-late      { background: var(--draft-bg); color: var(--draft); }
 
 .pill {
@@ -1304,17 +1303,6 @@ main {
   background: var(--need);
 }
 
-.cover-flag {
-  color: var(--need);
-  font-size: var(--size-tiny);
-  font-weight: 700;
-}
-
-.month-day .tag-draft {
-  padding: 0 3px;
-  font-size: var(--size-tiny);
-}
-
 .chips {
   display: none; /* chips are for laptop; phones show dots instead */
 }
@@ -1352,11 +1340,6 @@ main {
 
   .month-grid.card {
     padding: 12px;
-  }
-
-  .dots,
-  .cover-flag {
-    display: none;
   }
 
   .chips {
@@ -2586,6 +2569,7 @@ th .builder-total,
 }
 
 .count-unfilled { color: var(--need); }
+#team-legend.is-counts .legend-bar { display: none; }
 .off-label { color: var(--off); }
 .preferred-label { color: var(--prefer); }
 
@@ -2698,6 +2682,16 @@ span.team-spot {
 @media (min-width: 768px) {
   .team-counts {
     display: none; /* laptops show the shifts and names instead */
+  }
+
+  /* Several people: no name chips, so the ✕ and ✓ counts show. The shifts are already chips. */
+  .is-counts .team-counts {
+    display: flex;
+  }
+
+  .team-counts .count-shifts,
+  .team-counts .count-unfilled {
+    display: none;
   }
 
   #manager-availability-view .controls .segmented {

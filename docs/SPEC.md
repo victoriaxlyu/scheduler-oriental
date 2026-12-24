@@ -235,7 +235,7 @@ Employees:
      **Confirm changes**. If nothing would change, it says so and has no Confirm button.
 
 Manager:
-1. **Schedule**: a **Week / Month / Availability** toggle.
+1. **Schedule**: a **Week / Availability** toggle.
    - **Week**: a grid with people down the side and days across, with each person's shifts and
      availability in their row, on iPhone and laptop.
      - An **Open** row at the top shows spots to fill, including shifts that need cover. On laptop it
@@ -246,7 +246,6 @@ Manager:
        period. One tap assigns. Tapping a shift opens Edit. Tapping an empty cell opens Add with
        that date and person filled in.
      - It also starts periods, runs Auto-fill and publishes (see Schedule periods).
-   - **Month**: every shift on a calendar. Clicking a day opens Add with that date filled in.
    - **Availability** (Team Availability): each day's shifts next to its people, grouped as
      **Working / Preferred / Can't work / No preference**.
      - **Confirmed** box: who hasn't confirmed yet, who confirmed late and who confirmed on time.
@@ -254,10 +253,11 @@ Manager:
      - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks
        everyone with it; only the people checkboxes decide who shows. Shifts always show.
      - Each shift shows "2 of 3 filled". Days with unfilled spots are highlighted, with a text label.
-     - Toggle between **List** and **Month** (shifts and names on laptop, counts on iPhone).
-     - Tapping a day opens Add shift with that date filled in. In Month on iPhone it opens a list of
-       the day instead, with an Add shift button. Tapping a shift opens Edit; if it has several spots,
-       the day's list opens so the manager can pick one.
+     - Toggle between **List** and **Month**. Month shows the shifts and ✕ / ✓ counts on each day.
+       With exactly one person shown, the day has their bar (and names and times on laptop) instead of
+       only counts.
+     - Tapping a day in Month lists who marked what, with **+ Add shift**. In List, tapping a day
+       heading opens Add shift with that date filled in.
      - Late entries show a Late label. Notes show here.
    - **Add and Edit** open in a side panel on laptop and a bottom sheet on iPhone. Add has a date, an
      optional To date with weekday checkboxes, start, end, role, number of people and the person list.

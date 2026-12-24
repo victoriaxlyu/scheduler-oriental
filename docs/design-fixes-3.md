@@ -60,9 +60,9 @@ call them.
       centered. Long names wrap without pushing the tag onto its own line.
 
 ## 6. Manager Schedule: no Month view
-- [ ] Remove the Month option from the manager Schedule tab on phone and laptop. Keep Week (and the
+- [x] Remove the Month option from the manager Schedule tab on phone and laptop. Keep Week (and the
       Availability view). Remove the code, CSS and legend that only Month used.
-- [ ] The manager Availability month on laptop: when more than one person is shown, don't merge
+- [x] The manager Availability month on laptop: when more than one person is shown, don't merge
       everyone into one bar (you can't tell whose time it is). Show counts instead ("✕ 2", "✓ 1"),
       and show the bar only when one person is selected. Tapping a day lists who marked what.
 

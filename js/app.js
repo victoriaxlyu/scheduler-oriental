@@ -16,7 +16,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // `let` because these change as you click around.
 let currentUser = employees[0].name;
 let currentTab = "schedule"; // "schedule", "open-shifts", "my-availability", "staff", "requests", "settings" or "more"
-let managerView = "week";    // the manager's Schedule: "week", "month" or "availability"
+let managerView = "week";    // the manager's Schedule: "week" or "availability"
 
 // True on screens 768px wide or more, the same line css/styles.css uses. setUp() keeps it up to date
 // when the window is resized or a tablet is turned.
@@ -116,18 +116,6 @@ function shiftsOn(dateText) {
 function isPublishedDate(dateText) {
   const period = periodForDate(periods, dateText);
   return period !== null && period.status === "published";
-}
-
-// Manager only: a "Draft" label for a day in a draft period. Returns null for other days.
-function draftTag(dateText) {
-  const period = periodForDate(periods, dateText);
-  if (!isManager() || period === null || period.status !== "draft") {
-    return null;
-  }
-  const tag = document.createElement("span");
-  tag.className = "tag tag-draft";
-  tag.textContent = "Draft";
-  return tag;
 }
 
 // Does this person have this role? Employees can have several, so we check their list.
@@ -427,10 +415,6 @@ function renderDayGroups(container, list) {
 
     const heading = document.createElement("h2");
     heading.textContent = headingDay(date);
-    const draft = draftTag(date);
-    if (draft) {
-      heading.append(" ", draft);
-    }
     group.appendChild(heading);
     appendShiftCards(group, sorted.filter((s) => s.date === date));
     container.appendChild(group);
@@ -561,7 +545,7 @@ function weekShiftBlock(shift) {
   return block;
 }
 
-// Draws into view: the Everyone page, or the manager's Schedule.
+// Everyone's Month (laptop).
 function renderMonth(view) {
   view.className = "month-grid card";
   view.innerHTML = "";
@@ -575,52 +559,28 @@ function renderMonth(view) {
   }
 }
 
-// One day in the month grid. Phones see colored dots; laptops see short chips.
-// Tapping a day opens List there, or, for the manager, the Add shift panel.
+// One day in the month grid, with a short chip per shift. Tapping it opens List there.
 function monthDayCell(date, month) {
   const dateText = toDateText(date);
   const dayShifts = shiftsOn(dateText);
   const coverCount = dayShifts.filter(needsCover).length;
 
-  const cell = document.createElement("button");
+  const cell = make("button", "month-day");
   cell.type = "button";
-  cell.className = "month-day";
   if (date.getMonth() !== month) {
     cell.classList.add("other-month");
   }
   if (dateText === todayText()) {
     cell.classList.add("is-today");
   }
-  // Screen readers read this instead of the dots.
+  // Screen readers read this instead of the chips.
   cell.setAttribute("aria-label", `${formatDay(date)}: ${dayShifts.length} shifts, ${coverCount} need cover`);
 
   // Built with textContent, because chips can show people's names.
-  const dayNumber = document.createElement("span");
-  dayNumber.className = "day-number";
-  dayNumber.textContent = date.getDate();
-  const dots = document.createElement("span");
-  dots.className = "dots";
-  for (const shift of dayShifts) {
-    const dot = document.createElement("span");
-    dot.className = `dot status-${shift.status} ${roleClass(shift.role)}`;
-    dots.appendChild(dot);
-  }
-  cell.append(dayNumber, dots);
-  const draft = draftTag(dateText);
-  if (draft) {
-    cell.appendChild(draft);
-    cell.setAttribute("aria-label", `${cell.getAttribute("aria-label")}, draft`);
-  }
-  if (coverCount > 0) {
-    const flag = document.createElement("span");
-    flag.className = "cover-flag";
-    flag.textContent = "Cover";
-    cell.appendChild(flag);
-  }
+  cell.appendChild(make("span", "day-number", date.getDate()));
 
   // One chip per shift, or per group: "10:30 AM Kitchen 2/3".
-  const chips = document.createElement("span");
-  chips.className = "chips";
+  const chips = make("span", "chips");
   for (const group of groupShifts(dayShifts)) {
     const first = group.shifts[0];
     const chip = document.createElement("span");
@@ -640,12 +600,8 @@ function monthDayCell(date, month) {
   cell.appendChild(chips);
 
   cell.addEventListener("click", () => {
-    if (isManager()) {
-      openAddShiftForm(dateText);
-      return;
-    }
     focusDate = date;
-    currentView = "list"; // only laptops show Everyone's Month
+    currentView = "list";
     scrollListToFocus = true;
     render();
   });
@@ -691,7 +647,7 @@ function render() {
 // calls and people's notes, so empty them when an employee is viewing. They're redrawn when the
 // manager comes back. (Until logins exist, the data itself is still in the browser.)
 function clearManagerPages() {
-  for (const id of ["requests-list", "builder-grid", "manager-month-view", "team-avail-view", "team-confirmed",
+  for (const id of ["requests-list", "builder-grid", "team-avail-view", "team-confirmed",
     "shift-drop-info", "shift-day-summary", "shift-person-list", "shift-warning", "day-summary",
     "spot-preview", "spot-choices", "publish-checklist", "remove-preview", "remove-message"]) {
     document.getElementById(id).replaceChildren();
@@ -1772,10 +1728,10 @@ function renderDayList() {
   document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, people, true));
 }
 
-// Tapping a day on Team Availability. A phone's Month view only has room for counts, so it
-// lists the day first; everywhere else goes straight to Add shift.
+// Tapping a day on Team Availability. Month lists who marked what, with "+ Add shift" under it;
+// a day heading in List already shows that, so it goes straight to Add shift.
 function handleTeamDayClick(dateText) {
-  if (teamView === "month" && !isLaptop) {
+  if (teamView === "month") {
     openDayList(dateText);
   } else {
     openAddShiftForm(dateText);
@@ -1793,7 +1749,9 @@ function renderTeamAvailability() {
   }
   document.getElementById("team-month-nav").hidden = teamView !== "month";
   document.getElementById("team-legend").hidden = teamView !== "month";
-  document.getElementById("team-legend-work").hidden = visiblePeople().length !== 1;
+  const onePerson = visiblePeople().length === 1;
+  document.getElementById("team-legend-work").hidden = !onePerson;
+  document.getElementById("team-legend").classList.toggle("is-counts", !onePerson); // no bar swatches
   document.getElementById("team-month").textContent =
     teamMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
@@ -2010,16 +1968,19 @@ function teamDayCell(date, month) {
   dayButton.setAttribute("aria-label",
     `${formatDay(date)}: ${groups.length} shifts, ${unfilled} unfilled, ${preferred.length} preferred, ${off.length} can't work${hasLate ? ", some late" : ""}`);
   cell.appendChild(dayButton);
-  // Shifts only go on the bar when one person is shown: several people's green would cover the
-  // red and blue underneath.
+  // A bar is one person's day. With several people shown you couldn't tell whose time it is, so the
+  // day has counts instead, and tapping it lists who marked what.
   const only = people.length === 1 ? people[0].person.name : null;
-  const bar = dayBar(dateText, {
-    off: people.flatMap((p) => p.entries.off),
-    preferred: people.flatMap((p) => p.entries.preferred),
-    work: workTimes(shiftsOn(dateText).filter((s) => s.assignedTo === only && only !== null)),
-  }, false);
-  if (bar) {
-    cell.appendChild(bar);
+  if (only !== null) {
+    const bar = dayBar(dateText, {
+      ...people[0].entries,
+      work: workTimes(shiftsOn(dateText).filter((s) => s.assignedTo === only)),
+    }, false);
+    if (bar) {
+      cell.appendChild(bar);
+    }
+  } else {
+    cell.classList.add("is-counts");
   }
   if (unfilled > 0) {
     const tag = unfilledTag(unfilled);
@@ -2027,7 +1988,7 @@ function teamDayCell(date, month) {
     cell.appendChild(tag);
   }
 
-  // Phone: counts. Laptop: chips (css/styles.css shows one or the other).
+  // Phone: counts. Laptop: chips, plus the counts when there are no name chips (css/styles.css).
   const counts = document.createElement("span");
   counts.className = "team-counts";
   const addCount = (className, text) => {
@@ -2069,8 +2030,10 @@ function teamDayCell(date, month) {
     chip.title = `${p.person.name}, ${uniqueTimes(entries).map(entryTimeText).join(", ")}${late}`; // on hover
     chips.appendChild(chip);
   };
-  for (const p of preferred) addPersonChip(p, "chip-preferred", "✓", p.entries.preferred);
-  for (const p of off) addPersonChip(p, "chip-off", "✕", p.entries.off);
+  if (only !== null) {
+    for (const p of preferred) addPersonChip(p, "chip-preferred", "✓", p.entries.preferred);
+    for (const p of off) addPersonChip(p, "chip-off", "✕", p.entries.off);
+  }
   cell.appendChild(chips);
 
   // A click on the date button reaches this too, because clicks travel up to the parent.

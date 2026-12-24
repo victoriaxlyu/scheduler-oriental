@@ -252,7 +252,6 @@
         <span class="toolbar-space"></span>
         <div class="segmented" role="group" aria-label="View">
           <button type="button" data-manager-view="week">Week</button>
-          <button type="button" data-manager-view="month">Month</button>
           <button type="button" data-manager-view="availability">Availability</button>
         </div>
       </div>
@@ -262,8 +261,6 @@
         <div id="builder-legend" class="legend builder-legend"></div>
       </div>
 
-      <div id="manager-month-view" hidden></div>
-      <div id="builder-month-legend" class="legend"></div>
 
       <!-- The buttons sit under the grid (js/builder.js shows the ones that fit). -->
       <div id="builder-footer">
@@ -299,7 +296,7 @@
       <!-- Team Availability: each day's shifts next to its people. -->
       <div id="manager-availability-view" hidden>
         <p id="team-avail-banner" class="avail-banner"></p>
-        <p class="page-help">Tap a day to staff it, or a shift to edit it.</p>
+        <p class="page-help">Tap a day to see who marked what and add a shift. Tap a shift to edit it.</p>
 
         <div id="team-confirmed" class="card"></div>
 

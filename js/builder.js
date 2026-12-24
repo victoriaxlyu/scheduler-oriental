@@ -89,17 +89,14 @@ function renderBuilder() {
     button.setAttribute("aria-pressed", button.dataset.managerView === managerView);
   }
   document.getElementById("manager-week-view").hidden = managerView !== "week";
-  document.getElementById("manager-month-view").hidden = managerView !== "month";
-  document.getElementById("builder-month-legend").hidden = managerView !== "month";
   document.getElementById("manager-availability-view").hidden = managerView !== "availability";
   // Team Availability has its own arrows and filters, so the toolbar keeps just the toggle.
   document.getElementById("builder-nav").hidden = managerView === "availability";
-  // Under the grid: Week has every button, Month only Add shift, Availability none.
+  // Under the grid: Week has every button, Availability none.
   const isWeek = managerView === "week";
   document.getElementById("builder-footer").hidden = managerView === "availability";
 
-  document.getElementById("builder-today").disabled =
-    managerView === "week" && periodForDate(periods, todayText()) === null;
+  document.getElementById("builder-today").disabled = periodForDate(periods, todayText()) === null;
 
   const status = document.getElementById("builder-status");
   status.hidden = managerView !== "week";
@@ -126,21 +123,12 @@ function renderBuilder() {
   }
   renderStartPanel();
 
-  if (managerView === "month") {
-    document.getElementById("builder-week").textContent = focusDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-    document.getElementById("builder-prev").disabled = false;
-    document.getElementById("builder-next").disabled = false;
-    renderMonth(document.getElementById("manager-month-view")); // js/app.js
-    const inGrid = monthGridDates(focusDate).flatMap((date) => shiftsOn(toDateText(date)));
-    fillShiftLegend(document.getElementById("builder-month-legend"), inGrid, { dots: true }); // js/my-pages.js
-  } else {
-    const monday = parseDate(builderDates()[0]);
-    document.getElementById("builder-week").textContent = dateRangeText(monday, addDays(monday, 6));
-    document.getElementById("builder-prev").disabled = period === periods[0] && builderWeek === 0;
-    document.getElementById("builder-next").disabled = isLast && builderWeek === period.days / 7 - 1;
-    renderGrid(period);
-    renderBuilderLegend();
-  }
+  const monday = parseDate(builderDates()[0]);
+  document.getElementById("builder-week").textContent = dateRangeText(monday, addDays(monday, 6));
+  document.getElementById("builder-prev").disabled = period === periods[0] && builderWeek === 0;
+  document.getElementById("builder-next").disabled = isLast && builderWeek === period.days / 7 - 1;
+  renderGrid(period);
+  renderBuilderLegend();
   if (document.getElementById("publish-dialog").open) {
     renderChecklist(); // a spot may have just been fixed on top of the checklist
   }
@@ -166,34 +154,23 @@ function stepBuilderWeek(step) {
   }
 }
 
-// The toolbar's arrows: a week at a time, or a month in Month.
+// The toolbar's arrows: a week at a time.
 function handleBuilderStepClick(step) {
-  if (managerView === "month") {
-    focusDate = new Date(focusDate.getFullYear(), focusDate.getMonth() + step, 1);
-  } else {
-    stepBuilderWeek(step);
-    hideBuilderMessages();
-  }
+  stepBuilderWeek(step);
+  hideBuilderMessages();
   render();
 }
 
-// Goes to this month, or to the week today is in. The button is off if no period has today.
+// Goes to the week today is in. The button is off if no period has today.
 function handleBuilderTodayClick() {
-  if (managerView === "month") {
-    focusDate = new Date();
-  } else {
-    const period = periodForDate(periods, todayText());
-    showBuilderPeriod(period.start);
-    builderWeek = Math.floor(periodDates(period).indexOf(todayText()) / 7);
-    hideBuilderMessages();
-  }
+  const period = periodForDate(periods, todayText());
+  showBuilderPeriod(period.start);
+  builderWeek = Math.floor(periodDates(period).indexOf(todayText()) / 7);
+  hideBuilderMessages();
   render();
 }
 
 function handleManagerViewClick(view) {
-  if (view === "month" && managerView === "week") {
-    focusDate = parseDate(builderDates()[0]); // show the month they were just looking at
-  }
   managerView = view;
   render();
 }
@@ -201,11 +178,6 @@ function handleManagerViewClick(view) {
 // "+ Add shift" starts on today if it's on screen, or else the first day that is.
 function handleToolbarAddClick() {
   const today = todayText();
-  if (managerView === "month") {
-    const isThisMonth = today.slice(0, 7) === toDateText(focusDate).slice(0, 7);
-    openAddShiftForm(isThisMonth ? today : toDateText(new Date(focusDate.getFullYear(), focusDate.getMonth(), 1)));
-    return;
-  }
   const dates = builderDates();
   openAddShiftForm(dates.includes(today) ? today : dates[0]);
 }
