@@ -2187,53 +2187,60 @@ function shiftDatesOrNone() {
 
 // Everyone with the role, best match first: [{ person, group, hours, detail }].
 // detail is the line under the name. details is { date, start, end, assignedTo, id }.
-// rankForShift (yours, js/schedule.js) decides the order for one shift. It's skipped for several
-// days at once, or while the times are empty: sortedPeople handles those.
+// rankForShift (yours, js/schedule.js) decides the order. It ranks one shift, so a shift added to
+// several days at once is sorted by severalDaysPeople instead.
 function rankedPeople(people, details, dates) {
-  const period = dates.length > 0 ? periodForDate(periods, dates[0]) : null;
-  const hoursOf = (person) => (period ? hoursInPeriod(person.name, shifts, period) : 0);
-  const isOneShift = dates.length === 1 && details.start && details.end;
-  // rankForShift needs a period to count hours in. Outside any period, count just that day.
-  const ranked = isOneShift
-    ? rankForShift(people, details, shifts, period || { start: dates[0], days: 1 })
-    : null;
-  if (ranked) {
-    return ranked.map((row) => ({ ...row, detail: matchText(row.person, row.group, details) }));
+  if (dates.length > 1) {
+    return severalDaysPeople(people, details, dates);
   }
+  const date = dates[0] || "";
+  const hasTimes = Boolean(details.start && details.end); // until both are typed, ask about the whole day
+  const shift = { ...details, date, start: hasTimes ? details.start : null, end: hasTimes ? details.end : null };
+  // Hours are counted over a period. Outside any period, count just that day.
+  const period = periodForDate(periods, date) || { start: date || todayText(), days: 1 };
+  return rankForShift(people, shift, shifts, period)
+    .map((row) => ({ ...row, detail: matchText(row.person, row.group, shift) }));
+}
+
+const GROUP_LABELS = {
+  current: "On this shift now",
+  preferred: "✓ Prefers this time",
+  available: "Available",
+  busy: "Already working then",
+  off: "✕ Can't work",
+};
+
+// The label under a name. Can't work also says when and why: "✕ Can't work 9–12 · Class".
+function matchText(person, group, shift) {
+  if (group !== "off") {
+    return GROUP_LABELS[group];
+  }
+  return `${GROUP_LABELS.off} ${cantWorkTimes(person, shift.date)}`;
+}
+
+// "9–12 · Class", "all day", or "" if they can work that day.
+function cantWorkTimes(person, dateText) {
+  return uniqueTimes(entriesOn(person, dateText).off)
+    .map((e) => `${e.start === null ? "all day" : shortTimeRange(e.start, e.end)}${e.note ? ` · ${e.note}` : ""}`)
+    .join(", ");
+}
+
+// For several days: who can't work or prefers any of them, with how many.
+function severalDaysPeople(people, details, dates) {
+  const period = periodForDate(periods, dates[0]);
   const groups = { preferred: "preferred", none: "available", off: "off" };
-  return sortedPeople(people, dates, details.start, details.end).map((row) => {
-    const isBusy = isOneShift && row.preference !== "off" && hasOverlap(row.person.name, details, shifts);
-    const group = isBusy ? "busy" : groups[row.preference];
-    return {
-      person: row.person,
-      group,
-      hours: hoursOf(row.person),
-      detail: dates.length === 1 ? matchText(row.person, group, details) : severalDaysText(row, dates.length),
-    };
-  });
+  return sortedPeople(people, dates, details.start, details.end).map((row) => ({
+    person: row.person,
+    group: groups[row.preference],
+    hours: period ? hoursInPeriod(row.person.name, shifts, period) : 0,
+    detail: severalDaysText(row, dates.length),
+  }));
 }
 
-// Why someone is where they are in the list, e.g. "✕ Off 9–12 · Class".
-function matchText(person, group, details) {
-  if (group === "current") return "On this shift now";
-  if (group === "preferred") return "✓ Prefers this time";
-  if (group === "busy") {
-    const busy = shiftsOn(details.date).filter((s) =>
-      s.id !== details.id && s.assignedTo === person.name && s.start < details.end && details.start < s.end);
-    return `Already working ${busy.map((s) => timeRangeText(s.start, s.end)).join(", ")}`;
-  }
-  if (group === "off") {
-    return entriesOn(person, details.date).off
-      .map((e) => `✕ Off ${e.start === null ? "all day" : shortTimeRange(e.start, e.end)}${e.note ? ` · ${e.note}` : ""}`)
-      .join(", ");
-  }
-  return "Available";
-}
-
-// For a shift added to several days: "Off 2 of 5 days".
+// For a shift added to several days: "✕ Can't work 2 of 5 days".
 function severalDaysText(row, dayCount) {
   const words = [];
-  if (row.offDays > 0) words.push(`✕ Off ${row.offDays} of ${dayCount} days`);
+  if (row.offDays > 0) words.push(`✕ Can't work ${row.offDays} of ${dayCount} days`);
   if (row.preferredDays > 0) words.push(`✓ Prefers ${row.preferredDays} of ${dayCount} days`);
   return words.join(" · ") || "Available";
 }
@@ -2354,6 +2361,13 @@ function finishPendingRemoval() {
   }
 }
 
+// " · ✕ Can't work 9–12", or "" if nothing is marked or nobody is named.
+function cantWorkNote(name, dateText) {
+  const person = employees.find((e) => e.name === name);
+  const times = person ? cantWorkTimes(person, dateText) : "";
+  return times ? ` · ✕ Can't work ${times}` : "";
+}
+
 // Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
 // name is someone to pick already, for a tap on their empty day in the grid.
 function openAddShiftForm(dateText, name = null) {
@@ -2362,7 +2376,7 @@ function openAddShiftForm(dateText, name = null) {
   shiftIdBeingEdited = null;
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Add shift";
-  document.getElementById("shift-subtitle").textContent = name ? `For ${name}` : "";
+  document.getElementById("shift-subtitle").textContent = name ? `For ${name}${cantWorkNote(name, dateText)}` : "";
   document.getElementById("shift-drop-info").replaceChildren();
   document.getElementById("shift-remove").hidden = true;
   document.getElementById("shift-date-label").textContent = "Date";
@@ -2396,7 +2410,8 @@ function openEditShiftForm(shiftId) {
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Edit shift";
   document.getElementById("shift-subtitle").textContent =
-    parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+    parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) +
+    cantWorkNote(shift.assignedTo, shift.date);
   // Who dropped it and why, if someone did. The manager needs that to decide who takes it.
   const dropped = dropDetails(shift);
   const claim = claimNotice(shift, () => {

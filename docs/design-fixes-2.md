@@ -56,11 +56,11 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
   - A "Today" button wherever you can move between weeks or months
 
 ## 5. Manager schedule
-- [ ] Part-day Can't work shows its times in the cell on laptop ("✕ 9–12"). On phone keep ✕, and
+- [x] Part-day Can't work shows its times in the cell on laptop ("✕ 9–12"). On phone keep ✕, and
       the bottom sheet shows the times.
-- [ ] Legend: show "Dashed = draft" only when the grid has draft shifts, like Auto-filled and
+- [x] Legend: show "Dashed = draft" only when the grid has draft shifts, like Auto-filled and
       Invite pending.
-- [ ] Suggested workers in the Edit/Add panel use my rankForShift: best match first, with a short
+- [x] Suggested workers in the Edit/Add panel use my rankForShift: best match first, with a short
       label per group (Prefers this time / Available / Already working then / Can't work). Busy and
       Can't work can still be picked, with the existing warning. Remove the old ordering code it
       replaces.

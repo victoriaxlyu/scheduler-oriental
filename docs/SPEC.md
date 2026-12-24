@@ -256,8 +256,9 @@ Manager:
      optional To date with weekday checkboxes, start, end, role, number of people and the person list.
      Edit changes one shift. Remove asks for confirmation and names the assigned person, if there is
      one, then offers Undo.
-   - **Best matches first**: whoever is on the shift now, then people who prefer the time, then
-     available, then already working, then off. Within a group, fewest hours in the period first.
+   - **Best matches first** (`rankForShift`): whoever is on the shift now, then people who prefer the
+     time, then available, then already working, then can't work. Within a group, fewest hours in the
+     period first. Adding to several days at once lists preferred, then available, then can't work.
    - **Drop details**: in Edit and in Requests, the manager sees who dropped a shift, the reason, and
      Emergency or Regular drop.
 2. **Requests**: claims waiting for approval (later also swaps and time off), each with Approve and Decline.
@@ -311,5 +312,6 @@ Only build the phase I ask for. Do not start later phases early.
 - Claude Code writes the code, including rules and click handlers, except for at most 1–2 rule functions
   per round that best teach how the app works. Those involve real logic, not boilerplate. Claude says
   why it picked them, leaves them as TODOs with hints, and briefly explains the main new code.
-- This round, mine are `dayBarSegments` (`js/hours.js`) and `rankForShift` (`js/schedule.js`).
+- Mine from the last round, both done: `dayBarSegments` (`js/hours.js`), and `rankForShift` with
+  `groupFor` (`js/schedule.js`).
 - Use plain HTML, CSS and JavaScript for phases 1-3. Keep it beginner-readable and explain new ideas.

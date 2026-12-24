@@ -544,7 +544,7 @@ function personCell(person, date) {
     addLine(block, "shift-block-time laptop-only", plainTimeRange(shift.start, shift.end));
     addLine(block, "shift-block-role laptop-only role", shift.role);
     if (shift.status === "offered" || shift.status === "pending") {
-      addLine(block, "shift-block-note laptop-only", STATUS_LABELS[shift.status]);
+      addLine(block, shift.status === "offered" ? "shift-block-note is-need laptop-only" : "shift-block-note laptop-only", STATUS_LABELS[shift.status]);
     }
     if (flags) {
       addLine(block, "builder-flag", flags);
@@ -565,11 +565,11 @@ function personCell(person, date) {
   return cell;
 }
 
-// "✓ Prefers all day", "✕ Off 9–12 · Class", or both.
+// "✓ Prefers all day", "✕ 9–12 · Class", or both.
 function availabilityWords(entries) {
   const short = (e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end));
   return [
-    ...uniqueTimes(entries.off).map((e) => `${MARKS.off} Off ${short(e)}${e.note ? ` · ${e.note}` : ""}`),
+    ...uniqueTimes(entries.off).map((e) => `${MARKS.off} ${short(e)}${e.note ? ` · ${e.note}` : ""}`),
     ...uniqueTimes(entries.preferred).map((e) => `${MARKS.preferred} Prefers ${short(e)}`),
   ].join(", ");
 }
@@ -655,7 +655,7 @@ function showSpotError(message) {
 }
 
 // What the colors, letters and symbols mean. Role colors and letters follow the roles in Settings.
-// Auto-filled and Invite pending are only listed while the grid can show them.
+// Auto-filled, Invite pending and Dashed = draft are only listed while the grid can show them.
 function renderBuilderLegend() {
   const codes = roleCodes(roles);
   const items = [
@@ -670,6 +670,9 @@ function renderBuilderLegend() {
   }
   if (availabilityStaff().some((person) => person.status === "invited")) {
     items.push(["?", "Invite pending", ""]);
+  }
+  if (builderPeriod().status === "draft" && builderDates().some((date) => shiftsOn(date).length > 0)) {
+    items.push(["", "Dashed = draft", "is-dashed"]);
   }
   const legend = document.getElementById("builder-legend");
   legend.replaceChildren(...items.map(([code, meaning, colors]) => {

@@ -2305,6 +2305,7 @@ th .builder-total,
   text-align: center;
 }
 
+.legend-code.is-dashed       { border-style: dashed; height: 1.4em; vertical-align: -3px; }
 .legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need); }
 .legend-code.block-preferred { border-color: var(--prefer); color: var(--prefer); }
 .legend-code.block-off       { border-color: var(--off); background: var(--off-bg); color: var(--off); }
@@ -2387,8 +2388,11 @@ th .builder-total,
   }
 
   .shift-block-note {
-    color: var(--need);
     font-weight: 600;
+  }
+
+  .shift-block-note.is-need {
+    color: var(--need);
   }
 
   .builder-total {
