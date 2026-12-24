@@ -98,7 +98,8 @@
       <div id="everyone-schedule" hidden>
         <div class="controls">
           <div class="segmented" role="group" aria-label="View">
-            <button type="button" data-view="list">List</button>
+            <!-- Laptop only: phones have Week and Month. -->
+            <button type="button" data-view="list" class="laptop-only">List</button>
             <button type="button" data-view="week">Week</button>
             <button type="button" data-view="month">Month</button>
           </div>
@@ -151,17 +152,21 @@
           <div id="my-avail-calendar" class="month-grid bar-month"></div>
         </div>
         <p class="legend">
-          <span><span class="legend-bar bar-off"></span> ✕ Can't work</span>
-          <span><span class="legend-bar bar-preferred"></span> ✓ Prefer to work</span>
-          <span><span class="work-dot"></span> You work</span>
+          <span><span class="legend-bar bar-off"></span> Can't work</span>
+          <span><span class="legend-bar bar-preferred"></span> Prefer</span>
+          <span><span class="legend-bar bar-timeoff"></span> Time off (dashed = waiting for approval)</span>
+          <span><span class="work-bar"></span> You work</span>
         </p>
-        <p class="page-help">The bar is that day's opening hours, or longer if someone works earlier or later. A shaded day means all day.</p>
+        <p class="page-help">The bar is that day's hours. A shaded day means all day.</p>
       </div>
 
-      <div id="my-avail-list-view">
-        <!-- The day that was tapped: js/app.js fills it in. -->
+      <p id="avail-list-error" class="form-error" role="alert" hidden></p>
+
+      <!-- Month view: under the calendar, for the day that was tapped. List view: above the list. -->
+      <div id="avail-panel">
+        <!-- Month view only: js/app.js fills it in. -->
         <div id="avail-day-card" class="card" hidden></div>
-        <button type="button" id="avail-add" class="btn-outline btn-wide">+ Add time</button>
+        <button type="button" id="avail-add" class="btn-outline btn-wide">+ Add preference</button>
 
         <!-- novalidate: errors show inside the form, not as browser bubbles. -->
         <form id="avail-form" class="card avail-form" novalidate hidden>
@@ -217,9 +222,10 @@
             <button type="submit" id="avail-submit" class="btn-primary">Save</button>
           </div>
         </form>
+      </div>
 
+      <div id="my-avail-list-view">
         <h2 class="section-label">All my times</h2>
-        <p id="avail-list-error" class="form-error" role="alert" hidden></p>
         <ul id="my-avail-list" class="card row-list"></ul>
       </div>
     </section>
@@ -242,12 +248,20 @@
           <button type="button" data-manager-view="month">Month</button>
           <button type="button" data-manager-view="availability">Availability</button>
         </div>
-        <button type="button" id="add-shift-btn" class="btn-outline">+ Add shift</button>
-        <button type="button" id="builder-publish" class="btn-primary">Publish…</button>
       </div>
 
       <div id="manager-week-view">
+        <div id="builder-grid"></div>
+        <div id="builder-legend" class="legend builder-legend"></div>
+      </div>
+
+      <div id="manager-month-view" hidden></div>
+
+      <!-- The buttons sit under the grid (js/builder.js shows the ones that fit). -->
+      <div id="builder-footer">
         <div class="builder-actions">
+          <button type="button" id="add-shift-btn" class="btn-outline">+ Add shift</button>
+          <button type="button" id="builder-publish" class="btn-primary">Publish…</button>
           <button type="button" id="builder-auto-fill">Auto-fill open spots</button>
           <button type="button" id="builder-undo-fill">Undo auto-fill</button>
           <button type="button" id="builder-start-next">Start next period</button>
@@ -272,11 +286,7 @@
 
         <p id="builder-message" class="builder-message" role="status" hidden></p>
         <p id="builder-error" class="form-error" role="alert" hidden></p>
-        <div id="builder-grid"></div>
-        <div id="builder-legend" class="legend builder-legend"></div>
       </div>
-
-      <div id="manager-month-view" hidden></div>
 
       <!-- Team Availability: each day's shifts next to its people. -->
       <div id="manager-availability-view" hidden>
@@ -525,7 +535,7 @@
 
       <!-- js/app.js lists everyone with the role here, best matches first. -->
       <fieldset class="plain-fieldset person-field">
-        <legend class="field-label">Who's working · best matches first</legend>
+        <legend class="field-label">Suggested · best matches first</legend>
         <p id="shift-person-help" class="field-note" hidden></p>
         <div id="shift-person-list" class="person-rows"></div>
       </fieldset>

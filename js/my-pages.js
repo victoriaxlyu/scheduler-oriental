@@ -390,7 +390,7 @@ function setUpMyPages() {
   for (const button of document.querySelectorAll("[data-scope]")) {
     button.addEventListener("click", () => {
       scheduleScope = button.dataset.scope;
-      scrollListToFocus = currentView === "list";
+      scrollListToFocus = true;
       render();
     });
   }

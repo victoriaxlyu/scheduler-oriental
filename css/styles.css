@@ -19,11 +19,12 @@
   --need: #B5443A;           /* needs someone: open spots, needs cover, sick calls, badges */
   --need-text: #9A3B2E;
   --need-bg: #FDF3F1;
-  --off: #6B625A;            /* can't work */
-  --off-bg: #EFEBE4;
+  --off: #B5443A;            /* can't work: a red bar, or red stripes in the manager's grid */
+  --off-bg: #FDF3F1;
+  --off-stripes: repeating-linear-gradient(135deg, #F2D0CC 0 5px, #FDF3F1 5px 10px);
   --prefer: #2F6FA3;         /* prefers to work */
   --prefer-bg: #EEF4FA;
-  --timeoff: #6D4AA8;        /* time off: not used yet */
+  --timeoff: #6D4AA8;        /* time off */
   --timeoff-bg: #F3EFFA;
   --draft: #7A5C14;          /* gold: Draft and Late */
   --draft-bg: #F7EEDB;
@@ -325,7 +326,7 @@ button:disabled {
 .tag-emergency { background: var(--need-bg); color: var(--need-text); border-color: var(--need-bg); }
 .tag-open,
 .tag-unfilled  { background: var(--card); color: var(--need-text); border-color: var(--need); }
-.tag-off       { background: var(--off-bg); color: var(--text); }
+.tag-off       { background: var(--off-stripes); color: var(--text); }
 .tag-preferred { background: var(--prefer-bg); color: var(--prefer); }
 .tag-draft     { background: var(--card); color: var(--draft); border: 1px dashed var(--draft-border); }
 .tag-late      { background: var(--draft-bg); color: var(--draft); }
@@ -415,7 +416,7 @@ button:disabled {
   vertical-align: -2px;
 }
 
-.swatch-off       { background: var(--off-bg); border-color: var(--off); }
+.swatch-off       { background: var(--off-stripes); border-color: var(--off); }
 .swatch-preferred { background: var(--prefer-bg); border-color: var(--prefer); }
 .swatch-unfilled  { background: var(--need-bg); border-color: var(--need); }
 .swatch-period    { background: var(--card); box-shadow: inset 0 3px 0 var(--accent); }
@@ -976,7 +977,66 @@ main {
   font-weight: 600;
 }
 
+.my-day {
+  min-height: 320px;
+  padding: 12px 8px;
+}
+
+.my-day.is-today {
+  border: 2px solid var(--today-ring);
+  background: var(--today-bg);
+}
+
+.my-day.is-today .date-block-number {
+  color: var(--accent);
+}
+
+.my-day .shift-block {
+  margin-top: 12px;
+  padding: 8px 6px;
+}
+
+.my-day .tag {
+  padding: 2px 5px;
+  white-space: normal;
+}
+
+/* Everyone, Week. Phone: the seven columns scroll sideways inside this box. */
+.everyone-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.everyone-week .role-chip {
+  margin-top: 4px;
+  background: var(--card);
+}
+
+.shift-block-name {
+  display: block;
+  margin: 4px 0 2px;
+  color: var(--text);
+  font-size: var(--size-label);
+  overflow-wrap: anywhere;
+}
+
+.everyone-week .status-offered,
+.everyone-week .status-open {
+  border-color: var(--need);
+}
+
+.everyone-week .card-actions button {
+  flex-basis: 100%;
+}
+
 @media (min-width: 768px) {
+  .everyone-week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
   #my-schedule {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
@@ -1001,30 +1061,6 @@ main {
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 10px;
     margin-bottom: 12px;
-  }
-
-  .my-day {
-    min-height: 320px;
-    padding: 12px 8px;
-  }
-
-  .my-day.is-today {
-    border: 2px solid var(--today-ring);
-    background: var(--today-bg);
-  }
-
-  .my-day.is-today .date-block-number {
-    color: var(--accent);
-  }
-
-  .my-day .shift-block {
-    margin-top: 12px;
-    padding: 8px 6px;
-  }
-
-  .my-day .tag {
-    padding: 2px 5px;
-    white-space: normal;
   }
 
   .my-side {
@@ -1113,32 +1149,7 @@ main {
   margin-top: 8px;
 }
 
-.week-grid {
-  display: grid;
-  gap: 16px;
-}
-
-.week-day h3 {
-  margin-bottom: 8px;
-  font-size: var(--size-small);
-}
-
-.week-day.is-today h3 {
-  color: var(--accent);
-}
-
 @media (min-width: 768px) {
-  .week-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .week-grid .shift-card,
-  .week-grid .shift-group {
-    padding: 10px;
-    font-size: var(--size-label);
-  }
-
   .list-view {
     max-width: 640px;
   }
@@ -1252,7 +1263,7 @@ main {
   color: var(--need-text);
 }
 
-.chip-off       { background: var(--off-bg); color: var(--text); }
+.chip-off       { background: var(--off-stripes); color: var(--text); }
 .chip-preferred { background: var(--prefer-bg); color: var(--prefer); }
 
 @media (min-width: 768px) {
@@ -1295,8 +1306,8 @@ main {
   margin-top: 12px;
   padding: 8px 12px;
   border-radius: var(--radius-row);
-  background: var(--off-bg);
-  color: var(--text-muted);
+  background: var(--off-stripes);
+  color: var(--text);
   font-size: var(--size-small);
   font-weight: 600;
 }
@@ -1375,7 +1386,7 @@ main {
 
 .bar-month .is-off {
   border-color: var(--off);
-  background: repeating-linear-gradient(135deg, var(--off-bg) 0 5px, var(--card) 5px 10px); /* stripes */
+  background: var(--off-bg);
 }
 
 .bar-month .is-preferred {
@@ -1383,13 +1394,18 @@ main {
   background: var(--prefer-bg);
 }
 
-.day-marks {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 16px;
-  font-size: var(--size-tiny);
-  font-weight: 700;
+/* "You work": a short green line under the date. */
+.work-bar {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+.work-bar.is-none {
+  visibility: hidden;
 }
 
 .off-mark { color: var(--off); font-weight: 700; }
@@ -1419,6 +1435,7 @@ main {
 
 .bar-off       { background: var(--off); }
 .bar-preferred { background: var(--prefer); }
+.bar-timeoff   { background: var(--timeoff); }
 
 .day-bar-box {
   margin: 12px 0;
@@ -1447,6 +1464,11 @@ main {
 #avail-day-card,
 .avail-form {
   margin-bottom: 12px;
+}
+
+#avail-day-card {
+  margin-top: 12px;
+  scroll-margin-top: 12px;
 }
 
 .avail-form {
@@ -1551,8 +1573,21 @@ main {
 
 .field-grid {
   display: grid;
-  gap: 12px;
-  margin: 12px 0;
+  gap: 16px 12px; /* 16px between rows, 12px between columns */
+}
+
+/* In every form: 16px between field groups, and 6px from a label to its input (.field-label). */
+form :is(.field, .field-grid, .plain-fieldset, .role-picks, .weekday-picks, .checkbox-card) {
+  margin-top: 16px;
+}
+
+form .checkbox-row {
+  margin-top: 8px; /* the row is 44px tall, so it already has room above its words */
+}
+
+form .field-grid > *,
+form .person-picks > * {
+  margin-top: 0; /* the grid's gap spaces these */
 }
 
 .two-columns {
@@ -1662,7 +1697,7 @@ input[type="radio"] {
 
 .person-picks {
   display: grid;
-  gap: 8px;
+  gap: 16px;
 }
 
 .copy-row {
@@ -1973,6 +2008,10 @@ input[type="radio"] {
   font-size: var(--size-label);
 }
 
+.builder-actions {
+  margin-top: 16px;
+}
+
 .builder-message {
   margin-bottom: 12px;
   padding: 12px;
@@ -2151,8 +2190,12 @@ input[type="radio"] {
 
 .cell-block.block-off {
   border: none;
-  background: repeating-linear-gradient(135deg, var(--off-bg) 0 6px, var(--card) 6px 12px);
-  color: var(--off);
+  background: var(--off-stripes);
+  color: var(--need-text);
+}
+
+.is-draft .cell-block.block-open {
+  border-style: solid; /* drafts are dashed, but an open spot always has a solid outline */
 }
 
 .cell-block.block-preferred {
@@ -2228,7 +2271,7 @@ th .builder-total,
 
 .legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need-text); }
 .legend-code.block-preferred { border-color: var(--prefer); color: var(--prefer); }
-.legend-code.block-off       { border-color: var(--off); background: var(--off-bg); color: var(--text); }
+.legend-code.block-off       { border-color: transparent; background: var(--off-stripes); color: var(--need-text); }
 
 @media (min-width: 768px) {
   .range-title {

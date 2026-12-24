@@ -194,8 +194,9 @@ Employees:
 1. **Schedule**: a switch between **My shifts** and **Everyone**.
    - **My shifts**: the week, a **Next shift** card with Drop shift, and the week's shifts. On laptop, a
      sidebar also has open shifts to claim and the availability reminder.
-   - **Everyone**: the whole team's published shifts as List, Week or Month (date, time, role, who is
-     working). Shifts that need cover stand out with both a color and a label.
+   - **Everyone**: the whole team's published shifts as Week or Month, plus List on laptop (date, time,
+     role, who is working). Week is a column per day with a card per shift. Shifts that need cover
+     stand out with both a color and a label.
    - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and
      (once time off exists) time-off reasons. Until logins exist, this only hides them on screen.
    - **Drop form**: Drop opens a panel on the page (a bottom sheet on iPhone, a centered dialog on
@@ -205,18 +206,19 @@ Employees:
      responsibility until covered; an emergency drop alerts the manager); and "Drop shift" and
      "Keep my shift" buttons. Errors appear inside the form.
    - **Cancel drop**: a button on shifts the current user dropped that nobody has claimed yet.
-   - **Grouped shifts**: in Everyone, shifts with the same date, times and role show as one card, e.g.
+   - **Grouped shifts**: in Everyone's List, shifts with the same date, times and role show as one card, e.g.
      "Kitchen 10:30 AM – 3:30 PM · 2 of 3 filled" ("filled" means someone is assigned). It is
      collapsed, with "Needs cover" if any spot needs it, and opens to show each person.
 2. **Open shifts**: upcoming dropped or open shifts that match the employee's roles, each with Claim, or
    the reason they can't claim it. Their own claims waiting for approval are listed below.
 3. **Availability**: a **Month / List** toggle.
-   - **Month** (the default): a day bar on each day. Can't work is gray with a ✕, prefer is blue with a
-     ✓, and a dot marks a day with a shift. Tapping a day opens it in List.
-   - **List**: the tapped day with its large bar, then all upcoming times, each with a ⋯ menu for Edit
-     and Remove (or a Closed label) and a Late label if late.
+   - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and a green
+     line under the date marks a day with a shift. Tapping a day shows it under the calendar, with its
+     large bar, its entries and the form.
+   - **List**: all upcoming times, each with a ⋯ menu for Edit and Remove (or a Closed label) and a
+     Late label if late.
    - **Confirm**: a box with the Confirm button until they confirm, then a pill by the title.
-   - **Form** (+ Add time): **Can't work / Prefer**; a date and an optional To date; All day or a start
+   - **Form** (+ Add preference): **Can't work / Prefer**; a date and an optional To date; All day or a start
      and end time; repeat weekly until a date; a note. Errors appear inside the form.
    - **Preview**: a panel listing every change, with **Go back** (keeps the form filled in) and
      **Confirm changes**. If nothing would change, it says so and has no Confirm button.
@@ -227,7 +229,8 @@ Manager:
      availability in their row, on iPhone and laptop.
      - An **Open** row at the top shows spots to fill, including shifts that need cover. On laptop it
        and the day headers stay pinned while scrolling. The last row totals hours and open spots.
-     - On iPhone, cells use short codes and symbols. A legend under the grid explains every one.
+     - On iPhone, cells use short codes and symbols. A short legend under the grid explains them.
+     - The action buttons (Add shift, Publish, Auto-fill, start a period) are under the grid.
      - Tapping an open spot lists everyone with the role, best matches first, with their hours in the
        period. One tap assigns. Tapping a shift opens Edit. Tapping an empty cell opens Add with
        that date and person filled in.
@@ -277,8 +280,9 @@ to the affected people. (To decide in phase 6: when the label goes away.)
 
 ## Design
 - Follow [DESIGN.md](DESIGN.md). Its colors, text sizes and corners are CSS variables in `css/styles.css`.
-- Never rely on color alone: preferred is blue with a ✓, unavailable gray with a ✕. Red is only for
-  shifts that need someone.
+- Never rely on color alone: preferred is blue with a ✓, unavailable red with a ✕ (the Availability
+  calendar uses bars and a legend instead of symbols). Red also marks shifts that need someone: those
+  are solid outlines with a number, can't work is stripes.
 - Each page keeps its last view (e.g. List or Month) while the app is open.
 - Clean, simple and easy to navigate, with large tap targets.
 - iPhone (under 768px): bottom tabs, at most 4, the last being **More**, which holds "Viewing as" and, for

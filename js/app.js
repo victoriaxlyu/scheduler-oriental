@@ -24,10 +24,10 @@ const laptopQuery = window.matchMedia("(min-width: 768px)");
 let isLaptop = laptopQuery.matches;
 
 // `condition ? a : b` is a short if/else: a when true, b when false.
-let currentView = isLaptop ? "week" : "list"; // "list", "week" or "month"
+let currentView = "week";        // "list" (laptop only), "week" or "month"
 
 let focusDate = pickStartDate(); // which day, week or month to show
-let scrollListToFocus = true;    // list view: jump to focusDate on the next render
+let scrollListToFocus = true;    // List and phone Week: jump to focusDate on the next render
 let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
 let shiftIdBeingEdited = null;   // which shift the Edit panel is open for
@@ -450,37 +450,51 @@ function renderList() {
   }
 }
 
+// The same columns as My shifts on a laptop, with everyone in them. A phone can't fit seven, so
+// the box scrolls sideways.
 function renderWeek() {
   const view = document.getElementById("schedule-view");
-  view.className = "week-grid";
-  view.innerHTML = "";
+  const { scrollLeft } = view; // redrawing would jump back to Monday, so remember the spot
+  view.className = "everyone-week";
+  view.replaceChildren();
 
   const monday = startOfWeek(focusDate);
   for (let i = 0; i < 7; i++) {
-    const date = addDays(monday, i);
-    const dateText = toDateText(date);
-
-    const column = document.createElement("section");
-    column.className = "week-day";
+    const dateText = toDateText(addDays(monday, i));
+    const column = make("section", "card my-day");
+    column.dataset.date = dateText;
     if (dateText === todayText()) {
       column.classList.add("is-today");
     }
-
-    const heading = document.createElement("h3");
-    heading.textContent = formatDay(date);
-    const draft = draftTag(dateText);
-    if (draft) {
-      heading.append(" ", draft);
-    }
-    column.appendChild(heading);
-
-    const dayShifts = shiftsOn(dateText);
-    if (dayShifts.length === 0) {
-      column.insertAdjacentHTML("beforeend", `<p class="empty">No shifts</p>`);
-    }
-    appendShiftCards(column, dayShifts);
+    column.append(dateBlock(dateText), ...shiftsOn(dateText).map(weekShiftBlock)); // dateBlock: js/my-pages.js
     view.appendChild(column);
   }
+
+  view.scrollLeft = scrollLeft;
+  if (scrollListToFocus) {
+    scrollListToFocus = false;
+    const column = view.querySelector(`[data-date="${toDateText(focusDate)}"]`);
+    view.scrollLeft = column.offsetLeft - view.offsetLeft;
+  }
+}
+
+// One person's shift in a week column. Yours opens to show Drop shift or Cancel drop.
+function weekShiftBlock(shift) {
+  const isMine = shift.assignedTo === currentUser || shift.droppedBy === currentUser;
+  const block = make(isMine ? "details" : "div", `shift-block status-${shift.status} ${roleClass(shift.role)}`);
+  const head = isMine ? block.appendChild(make("summary", "")) : block;
+  head.append(make("span", "shift-block-time", plainTimeRange(shift.start, shift.end)), roleChip(shift.role),
+    make("span", "shift-block-name", whoText(shift)));
+  if (STATUS_LABELS[shift.status]) {
+    head.appendChild(make("span", `tag tag-${shift.status}`, STATUS_LABELS[shift.status]));
+  }
+  if (isInvited(shift.assignedTo)) {
+    head.appendChild(make("span", "tag tag-invited", "Invite pending"));
+  }
+  if (isMine) {
+    addMyShiftButtons(block, shift); // js/my-pages.js
+  }
+  return block;
 }
 
 // Draws into view: the Everyone page, or the manager's Schedule.
@@ -507,7 +521,7 @@ function renderMonth(view) {
 }
 
 // One day in the month grid. Phones see colored dots; laptops see short chips.
-// Tapping a day opens List view at that day, or, for the manager, the Add shift panel.
+// Tapping a day opens List (laptop) or Week (phone) there, or, for the manager, the Add shift panel.
 function monthDayCell(date, month) {
   const dateText = toDateText(date);
   const dayShifts = shiftsOn(dateText);
@@ -576,7 +590,7 @@ function monthDayCell(date, month) {
       return;
     }
     focusDate = date;
-    currentView = "list";
+    currentView = isLaptop ? "list" : "week";
     scrollListToFocus = true;
     render();
   });
@@ -723,6 +737,7 @@ function moveFocus(step) {
   } else {
     focusDate = new Date(focusDate.getFullYear(), focusDate.getMonth() + step, 1);
   }
+  scrollListToFocus = true;
   render();
 }
 
@@ -884,7 +899,7 @@ function resetAvailabilityForm() {
   hideAvailError();
 }
 
-// "+ Add time": opens the form, for the tapped day if there is one.
+// "+ Add preference": opens the form, for the tapped day if there is one.
 function openAvailabilityForm() {
   resetAvailabilityForm();
   isAvailFormOpen = true;
@@ -1125,14 +1140,17 @@ function dayBar(dateText, entries, isLarge) {
   return box;
 }
 
-// The tapped day, at the top of List: its bar, its times and any shift.
+// The block with the button and the form. In Month it sits under the calendar and shows the tapped
+// day first. In List it's just the button and the form, above all your times.
 function renderAvailabilityDay(person) {
+  const isMonth = myAvailView === "month";
+  document.getElementById("avail-panel").hidden = isMonth && availDay === null;
   const card = document.getElementById("avail-day-card");
-  card.hidden = availDay === null;
+  card.hidden = !isMonth || availDay === null;
   // One form at a time, so the button that opens it hides while it's open.
   document.getElementById("avail-add").hidden = isAvailFormOpen;
   document.getElementById("avail-form").hidden = !isAvailFormOpen;
-  if (availDay === null) {
+  if (card.hidden) {
     return;
   }
   const entries = entriesOn(person, availDay);
@@ -1140,10 +1158,10 @@ function renderAvailabilityDay(person) {
   const title = make("h2", "card-title", parseDate(availDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }));
   title.tabIndex = -1; // lets focusOn reach a heading, without adding it to the Tab order
   head.appendChild(title);
-  addLinkButton(head, "Show all", () => {
+  addLinkButton(head, "Close", () => {
     availDay = null;
+    resetAvailabilityForm();
     render();
-    focusOn("#avail-add");
   });
   card.replaceChildren(head);
 
@@ -1155,7 +1173,7 @@ function renderAvailabilityDay(person) {
   }
   for (const shift of myShiftsOn(availDay)) {
     const line = make("p", "work-line");
-    line.append(make("span", "work-dot"), ` You work ${timeRangeText(shift.start, shift.end)}`);
+    line.append(make("span", "work-bar"), ` You work ${timeRangeText(shift.start, shift.end)}`);
     card.appendChild(line);
   }
   const list = make("ul", "row-list");
@@ -1258,7 +1276,7 @@ function entriesOn(person, dateText) {
   };
 }
 
-// One day on the Availability calendar. Tapping it opens that day in List.
+// One day on the Availability calendar. Tapping it opens the day and the form underneath.
 function myAvailDayCell(person, date, month) {
   const dateText = toDateText(date);
   const entries = entriesOn(person, dateText);
@@ -1270,17 +1288,15 @@ function myAvailDayCell(person, date, month) {
   if (date.getMonth() !== month) cell.classList.add("other-month");
   if (dateText === todayText()) cell.classList.add("is-today");
   if (dateText < todayText()) cell.classList.add("is-past");
-  // A whole day shades the cell: gray stripes for can't work, blue for prefers.
+  // A whole day shades the cell: light red for can't work, light blue for prefers.
   if (isAllDay(entries.off)) cell.classList.add("is-off");
   else if (isAllDay(entries.preferred)) cell.classList.add("is-preferred");
   cell.disabled = dateText < todayText() || dateText > lastMarkableDate(todayText()); // at most a year ahead
 
-  // ✕ and ✓ say the same as the colors, for anyone who can't tell them apart.
-  const marks = make("span", "day-marks");
-  if (entries.off.length > 0) marks.appendChild(make("span", "off-mark", "✕"));
-  if (entries.preferred.length > 0) marks.appendChild(make("span", "preferred-mark", "✓"));
-  if (working.length > 0) marks.appendChild(make("span", "work-dot"));
-  cell.append(make("span", "day-number", date.getDate()), marks);
+  // A green line under the date says you work. It's there but invisible on other days, so the day
+  // bars stay level.
+  cell.append(make("span", "day-number", date.getDate()),
+    make("span", working.length > 0 ? "work-bar" : "work-bar is-none"));
   const bar = dayBar(dateText, entries, false);
   if (bar) {
     cell.appendChild(bar);
@@ -1297,11 +1313,9 @@ function myAvailDayCell(person, date, month) {
 }
 
 function handleAvailabilityDayClick(dateText) {
-  resetAvailabilityForm(); // a form left open was about another day
   availDay = dateText;
-  myAvailView = "list";
-  render();
-  window.scrollTo(0, 0);
+  openAvailabilityForm(); // fills the date in, and redraws
+  document.getElementById("avail-day-card").scrollIntoView({ behavior: "smooth", block: "start" });
   focusOn("#avail-day-card .card-title");
 }
 
@@ -1909,16 +1923,22 @@ function setUpAvailability() {
   // Availability
   document.getElementById("my-avail-prev").addEventListener("click", () => {
     myAvailMonth = new Date(myAvailMonth.getFullYear(), myAvailMonth.getMonth() - 1, 1);
+    availDay = null;
+    resetAvailabilityForm();
     render();
   });
   document.getElementById("my-avail-next").addEventListener("click", () => {
     myAvailMonth = new Date(myAvailMonth.getFullYear(), myAvailMonth.getMonth() + 1, 1);
+    availDay = null;
+    resetAvailabilityForm();
     render();
   });
   const form = document.getElementById("avail-form");
   for (const button of document.querySelectorAll("[data-my-view]")) {
     button.addEventListener("click", () => {
       myAvailView = button.dataset.myView;
+      availDay = null;
+      resetAvailabilityForm();
       render();
     });
   }
@@ -2154,7 +2174,7 @@ function personRowParts({ person, group, hours, detail }) {
   const words = make("span", "person-words");
   const invited = person.status === "invited" ? " (invite pending)" : "";
   words.append(make("strong", "", person.name + invited), make("span", `person-detail match-${group}`, detail));
-  return [avatar(person.name), words, make("span", "person-hours", hoursText(hours))];
+  return [words, make("span", "person-hours", hoursText(hours))];
 }
 
 // Lists everyone with the role, best first. One person needed: pick one, or Leave open (radio
@@ -2188,18 +2208,16 @@ function renderPersonList(count, role, keepNames) {
   };
 
   list.replaceChildren();
-  if (isSingle) {
-    const words = make("span", "person-words");
-    words.append(make("strong", "", "Leave open"), make("span", "person-detail", "Shows in Open shifts"));
-    const dash = make("span", "avatar", "–");
-    dash.setAttribute("aria-hidden", "true");
-    addRow("", [dash, words]);
-  }
   for (const row of rankedPeople(people, details, dates)) {
     addRow(row.person.name, personRowParts(row));
   }
   if (people.length === 0) {
     list.appendChild(make("p", "empty", "Nobody has this role yet."));
+  }
+  if (isSingle) {
+    const words = make("span", "person-words");
+    words.append(make("strong", "", "Leave open"), make("span", "person-detail", "Shows in Open shifts"));
+    addRow("", [words]);
   }
   const help = document.getElementById("shift-person-help");
   help.hidden = isSingle;
@@ -2803,6 +2821,9 @@ function setUp() {
   // Crossing 768px (resizing, or turning a tablet) switches between the two layouts.
   laptopQuery.addEventListener("change", () => {
     isLaptop = laptopQuery.matches;
+    if (!isLaptop && currentView === "list") {
+      currentView = "week"; // phones have no List
+    }
     render();
   });
 
@@ -2826,7 +2847,7 @@ function setUp() {
   for (const button of document.querySelectorAll("[data-view]")) {
     button.addEventListener("click", () => {
       currentView = button.dataset.view;
-      scrollListToFocus = currentView === "list";
+      scrollListToFocus = true;
       render();
     });
   }
@@ -2835,6 +2856,7 @@ function setUp() {
   document.getElementById("next-btn").addEventListener("click", () => moveFocus(1));
   document.getElementById("today-btn").addEventListener("click", () => {
     focusDate = new Date();
+    scrollListToFocus = true;
     render();
   });
 

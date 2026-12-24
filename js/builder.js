@@ -93,7 +93,9 @@ function renderBuilder() {
   document.getElementById("manager-availability-view").hidden = managerView !== "availability";
   // Team Availability has its own arrows and filters, so the toolbar keeps just the toggle.
   document.getElementById("builder-nav").hidden = managerView === "availability";
-  document.getElementById("add-shift-btn").hidden = managerView === "availability";
+  // Under the grid: Week has every button, Month only Add shift, Availability none.
+  const isWeek = managerView === "week";
+  document.getElementById("builder-footer").hidden = managerView === "availability";
 
   const status = document.getElementById("builder-status");
   status.hidden = managerView !== "week";
@@ -102,18 +104,22 @@ function renderBuilder() {
   if (isDraft) {
     status.appendChild(make("span", "laptop-only", " · not visible to staff"));
   }
+  document.getElementById("builder-status-note").hidden = !isWeek;
   document.getElementById("builder-status-note").textContent = isDraft
     ? `Due out ${dayText(releaseDate(period, scheduleSettings))}`
     : `Employees have been able to see it since ${dayText(period.publishedOn)}`;
 
   const isLast = period === periods[periods.length - 1];
-  document.getElementById("builder-start-over").hidden = !isDraft || !isLast;
-  document.getElementById("builder-start-next").hidden = isStartPanelOpen;
+  document.getElementById("builder-start-over").hidden = !isWeek || !isDraft || !isLast;
+  document.getElementById("builder-start-next").hidden = !isWeek || isStartPanelOpen;
   // Auto-fill is for drafts only: in a published period, employees would see its picks at once.
-  document.getElementById("builder-auto-fill").hidden = !isDraft || isStartPanelOpen;
-  document.getElementById("builder-publish").hidden = !isDraft || isStartPanelOpen || managerView !== "week";
+  document.getElementById("builder-auto-fill").hidden = !isWeek || !isDraft || isStartPanelOpen;
+  document.getElementById("builder-publish").hidden = !isWeek || !isDraft || isStartPanelOpen;
   document.getElementById("builder-undo-fill").hidden =
-    !isDraft || !shiftsInPeriod(shifts, period).some(isAutoFilled);
+    !isWeek || !isDraft || !shiftsInPeriod(shifts, period).some(isAutoFilled);
+  if (!isWeek) {
+    hideBuilderMessages();
+  }
   renderStartPanel();
 
   if (managerView === "month") {
@@ -208,10 +214,10 @@ function openDuePeriod() {
   if (reminder.started) {
     showBuilderPeriod(reminder.period.start);
     render();
+    window.scrollTo(0, 0);
   } else {
-    openStartPanel(); // this also calls render()
+    openStartPanel(); // this also calls render(), and scrolls to the choices
   }
-  window.scrollTo(0, 0);
 }
 
 function openPublishPanel() {
@@ -293,7 +299,6 @@ function addChecklistButton(list, text, onClick) {
 const MARKS = {
   preferred: "✓",
   off: "✕",
-  partOff: "◪",
   auto: "*",
   problem: "⚠\uFE0E", // \uFE0E asks for the plain symbol instead of the colored emoji
 };
@@ -326,7 +331,7 @@ function renderGrid(period) {
   }
   const openRow = make("tr", "builder-open");
   const openCount = dates.reduce((sum, date) => sum + openSpotsOn(date).length, 0); // adds up the week
-  openRow.appendChild(rowHeader(openCount > 0 ? "+" : "✓", "Open shifts", openCount > 0 ? `${openCount} to fill` : "All filled"));
+  openRow.appendChild(rowHeader(openCount > 0 ? "+" : "✓", "Open", openCount > 0 ? `${openCount} to fill` : "All filled"));
   for (const date of dates) {
     openRow.appendChild(addDayClass(openCell(date), date));
   }
@@ -451,7 +456,7 @@ function openCell(date) {
     const spot = make("button", "builder-cell laptop-only");
     spot.type = "button";
     const isOffered = group.shifts.every((s) => s.status === "offered");
-    const words = `${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}${group.shifts.length > 1 ? ` ×${group.shifts.length}` : ""}${claimedText(group.shifts)}`;
+    const words = `${group.shifts.length}! ${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}${claimedText(group.shifts)}`;
     spot.setAttribute("aria-label", `${dayText(date)}: ${timeRangeText(first.start, first.end)}, ${words}`);
     spot.addEventListener("click", () => openPersonList(spotToFill(group).id));
     const block = addLine(spot, "cell-block block-open", "");
@@ -470,14 +475,14 @@ function addEmptyWords(button, words) {
   addLine(button, "add-word laptop-only", "+ Add");
 }
 
-// What someone marked for a day: "✓", "✕", "◪", "✓◪", or "" for nothing.
+// What someone marked for a day: "✓", "✕", "✓✕", or "" for nothing.
 function availabilityMark(entries) {
   let mark = "";
   if (entries.preferred.length > 0) {
     mark += MARKS.preferred;
   }
   if (entries.off.length > 0) {
-    mark += entries.off.some((e) => e.start === null) ? MARKS.off : MARKS.partOff;
+    mark += MARKS.off;
   }
   return mark;
 }
@@ -633,34 +638,34 @@ function showSpotError(message) {
   error.hidden = false;
 }
 
-// What every color, code and symbol means. Role colors and codes follow the roles in Settings.
+// What the colors, letters and symbols mean. Role colors and letters follow the roles in Settings.
+// Auto-filled and Invite pending are only listed while the grid can show them.
 function renderBuilderLegend() {
-  const legend = document.getElementById("builder-legend");
-  legend.replaceChildren(make("span", "laptop-only", "Click a shift to edit it. Click an empty spot to add one."));
   const codes = roleCodes(roles);
   const items = [
     ...roles.map((role) => [codes[role], capitalize(role), roleClass(role)]),
-    ["2!", "Open spots that day", "block-open"],
-    [MARKS.preferred, "Prefers to work", "block-preferred"],
-    [MARKS.off, "Off all day", "block-off"],
-    [MARKS.partOff, "Off part of the day", "block-off"],
-    [MARKS.problem, "Problem: off, double-booked or wrong role", ""],
-    [MARKS.auto, "Auto-filled: check it", ""],
-    ["?", "Invite pending (after a name)", ""],
+    ["1!", "Open", "block-open"],
+    [MARKS.off, "Can't work", "block-off"],
+    [MARKS.preferred, "Prefers", "block-preferred"],
+    [MARKS.problem, "Problem", ""],
   ];
-  for (const [code, meaning, colors] of items) {
+  if (shiftsInPeriod(shifts, builderPeriod()).some(isAutoFilled)) {
+    items.push([MARKS.auto, "Auto-filled", ""]);
+  }
+  if (availabilityStaff().some((person) => person.status === "invited")) {
+    items.push(["?", "Invite pending", ""]);
+  }
+  const legend = document.getElementById("builder-legend");
+  legend.replaceChildren(...items.map(([code, meaning, colors]) => {
     const item = make("span", "legend-item");
     item.append(make("span", `legend-code ${colors}`, code), ` ${meaning}`);
-    legend.appendChild(item);
-  }
-  if (builderPeriod().status === "draft") {
-    legend.appendChild(make("span", "legend-item", "Dashed = draft"));
-  }
+    return item;
+  }));
 }
 
 // The three ways to start the next period.
 function renderStartPanel() {
-  document.getElementById("start-form").hidden = !isStartPanelOpen;
+  document.getElementById("start-form").hidden = !isStartPanelOpen || managerView !== "week";
   const last = periods[periods.length - 1];
   document.getElementById("start-title").textContent = `Start ${shortPeriodText(nextPeriod(periods, scheduleSettings))}`;
   document.getElementById("start-copy-note").textContent =
@@ -672,6 +677,8 @@ function openStartPanel() {
   isStartPanelOpen = true;
   hideBuilderMessages();
   render();
+  // It opens under the grid, which can be off screen.
+  document.getElementById("start-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // ----- Start over -----
@@ -931,7 +938,9 @@ function renderUsualPeople(keepNames) {
     }
     const kept = keepNames[i];
     select.value = kept && hasRole(kept, role) ? kept : "";
-    box.append(label, select);
+    const field = make("div", "field");
+    field.append(label, select);
+    box.appendChild(field);
   }
 }
 
