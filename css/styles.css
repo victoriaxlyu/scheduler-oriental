@@ -16,12 +16,11 @@
   --today-ring: #E6CF8F;
 
   /* Colors with a meaning. Never use one just to decorate. */
-  --need: #B5443A;           /* needs someone: open spots, needs cover, sick calls, badges */
-  --need-text: #9A3B2E;
-  --need-bg: #FDF3F1;
-  --off: #B5443A;            /* can't work: a red bar, or red stripes in the manager's grid */
+  --need: #C2410C;           /* orange, needs someone: open spots, needs cover, sick calls */
+  --need-bg: #FFF1E8;
+  --off: #B5443A;            /* red, can't work */
   --off-bg: #FDF3F1;
-  --off-stripes: repeating-linear-gradient(135deg, #F2D0CC 0 5px, #FDF3F1 5px 10px);
+  --badge: #B5443A;          /* red, notification counts. Nothing else is red. */
   --prefer: #2F6FA3;         /* prefers to work */
   --prefer-bg: #EEF4FA;
   --timeoff: #6D4AA8;        /* time off */
@@ -141,8 +140,8 @@ button:disabled {
 }
 
 .btn-danger {
-  background: var(--need-text);
-  border-color: var(--need-text);
+  background: var(--text);
+  border-color: var(--text);
   color: var(--card);
 }
 
@@ -152,7 +151,8 @@ button:disabled {
 }
 
 .btn-remove {
-  color: var(--need-text);
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .btn-wide {
@@ -323,10 +323,10 @@ button:disabled {
 /* Needs cover and sick calls are filled in; an open spot has an outline. */
 .tag-need,
 .tag-offered,
-.tag-emergency { background: var(--need-bg); color: var(--need-text); border-color: var(--need-bg); }
+.tag-emergency { background: var(--need-bg); color: var(--need); border-color: var(--need-bg); }
 .tag-open,
-.tag-unfilled  { background: var(--card); color: var(--need-text); border-color: var(--need); }
-.tag-off       { background: var(--off-stripes); color: var(--text); }
+.tag-unfilled  { background: var(--card); color: var(--need); border-color: var(--need); }
+.tag-off       { background: var(--off-bg); color: var(--text); }
 .tag-preferred { background: var(--prefer-bg); color: var(--prefer); }
 .tag-draft     { background: var(--card); color: var(--draft); border: 1px dashed var(--draft-border); }
 .tag-late      { background: var(--draft-bg); color: var(--draft); }
@@ -416,7 +416,7 @@ button:disabled {
   vertical-align: -2px;
 }
 
-.swatch-off       { background: var(--off-stripes); border-color: var(--off); }
+.swatch-off       { background: var(--off-bg); border-color: var(--off); }
 .swatch-preferred { background: var(--prefer-bg); border-color: var(--prefer); }
 .swatch-unfilled  { background: var(--need-bg); border-color: var(--need); }
 .swatch-period    { background: var(--card); box-shadow: inset 0 3px 0 var(--accent); }
@@ -444,12 +444,16 @@ button:disabled {
 .form-error {
   margin: 12px 0 0;
   padding: 10px 12px;
-  border: 1px solid var(--need);
+  border: 2px solid var(--text);
   border-radius: var(--radius-row);
-  background: var(--need-bg);
-  color: var(--need-text);
+  background: var(--card);
+  color: var(--text);
   font-size: var(--size-small);
   font-weight: 600;
+}
+
+.form-error::before {
+  content: "⚠\FE0E  "; /* \FE0E asks for the plain symbol, not the colored emoji */
 }
 
 .reminder {
@@ -551,7 +555,7 @@ button:disabled {
   min-width: 18px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--need);
+  background: var(--badge);
   color: var(--card);
   font-size: var(--size-tab);
   font-weight: 700;
@@ -888,8 +892,8 @@ main {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--need-bg);
-  color: var(--need-text);
+  background: var(--badge);
+  color: var(--card);
   font-weight: 700;
 }
 
@@ -1227,7 +1231,7 @@ main {
 }
 
 .cover-flag {
-  color: var(--need-text);
+  color: var(--need);
   font-size: var(--size-tab);
   font-weight: 700;
 }
@@ -1260,10 +1264,10 @@ main {
 .chip.status-open {
   border-color: var(--need);
   background: var(--need-bg);
-  color: var(--need-text);
+  color: var(--need);
 }
 
-.chip-off       { background: var(--off-stripes); color: var(--text); }
+.chip-off       { background: var(--off-bg); color: var(--text); }
 .chip-preferred { background: var(--prefer-bg); color: var(--prefer); }
 
 @media (min-width: 768px) {
@@ -1306,7 +1310,7 @@ main {
   margin-top: 12px;
   padding: 8px 12px;
   border-radius: var(--radius-row);
-  background: var(--off-stripes);
+  background: var(--off-bg);
   color: var(--text);
   font-size: var(--size-small);
   font-weight: 600;
@@ -1717,7 +1721,7 @@ input[type="radio"] {
 
 .next-step.emergency {
   background: var(--need-bg);
-  color: var(--need-text);
+  color: var(--need);
 }
 
 /* ===== Panels: a bottom sheet on phone, a centered box or side panel on laptop ===== */
@@ -2144,7 +2148,7 @@ input[type="radio"] {
 
 .builder-open .avatar {
   background: var(--need-bg);
-  color: var(--need-text);
+  color: var(--need);
 }
 
 .builder-cell {
@@ -2185,13 +2189,13 @@ input[type="radio"] {
 .cell-block.block-open {
   border: 1.5px solid var(--need);
   background: var(--need-bg);
-  color: var(--need-text);
+  color: var(--need);
 }
 
 .cell-block.block-off {
   border: none;
-  background: var(--off-stripes);
-  color: var(--need-text);
+  background: var(--off-bg);
+  color: var(--off);
 }
 
 .is-draft .cell-block.block-open {
@@ -2254,7 +2258,7 @@ th .builder-total,
 }
 
 .builder-total.has-open {
-  color: var(--need-text);
+  color: var(--need);
 }
 
 .legend-code {
@@ -2269,9 +2273,9 @@ th .builder-total,
   text-align: center;
 }
 
-.legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need-text); }
+.legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need); }
 .legend-code.block-preferred { border-color: var(--prefer); color: var(--prefer); }
-.legend-code.block-off       { border-color: transparent; background: var(--off-stripes); color: var(--need-text); }
+.legend-code.block-off       { border-color: var(--off); background: var(--off-bg); color: var(--off); }
 
 @media (min-width: 768px) {
   .range-title {
@@ -2351,7 +2355,7 @@ th .builder-total,
   }
 
   .shift-block-note {
-    color: var(--need-text);
+    color: var(--need);
     font-weight: 600;
   }
 
@@ -2447,7 +2451,7 @@ th .builder-total,
   line-height: 1.25;
 }
 
-.count-unfilled { color: var(--need-text); }
+.count-unfilled { color: var(--need); }
 .off-label { color: var(--off); }
 .preferred-label { color: var(--prefer); }
 
@@ -2469,7 +2473,7 @@ th .builder-total,
 .team-chip-shift.is-unfilled,
 .team-spot.is-unfilled {
   border-color: var(--need);
-  color: var(--need-text);
+  color: var(--need);
 }
 
 .team-day-group {

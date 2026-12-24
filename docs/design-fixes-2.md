@@ -8,12 +8,12 @@ Don't write or change these functions; they're mine and already done: `dayBarSeg
 js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don't rewrite them.
 
 ## 1. Colors
-- [ ] **No stripes anywhere.** Can't work is plain light red (#FDF3F1) with a red ✕ on the manager
+- [x] **No stripes anywhere.** Can't work is plain light red (#FDF3F1) with a red ✕ on the manager
       grid, and a red piece on the availability bar.
-- [ ] **Open spots and needs cover are orange,** not red: #C2410C text and outline, #FFF1E8 fill.
+- [x] **Open spots and needs cover are orange,** not red: #C2410C text and outline, #FFF1E8 fill.
       Covers manager grid cells ("1!"), the Open row, "Needs cover" and "Open" tags, open-shift
       cards, and the dots on My schedule Month. Notification count badges stay red (#B5443A).
-- [ ] Red now means only "Can't work" and count badges. Search the CSS for any other red use and fix it.
+- [x] Red now means only "Can't work" and count badges. Search the CSS for any other red use and fix it.
 
 ## 2. Availability calendar (employee, and the manager's Availability view)
 - [ ] **One bar per day, and only when there's something on it.** The cream track is that day's

@@ -55,7 +55,8 @@ Every date view marks today the same way: today's number in accent green, bold, 
 ## Components
 - **Card:** white, 1px border, 16px radius, 14–18px padding.
 - **Buttons:** primary = accent background, white text. Secondary = white, 1px border.
-  Destructive = #9A3B2E background. Height 42–50px.
+  Destructive = dark brown (text color) background.
+  Form errors = dark brown outline with ⚠. Height 42–50px.
 - **Segmented control** (List / Month, Week / Month): tint track, white selected pill with a small shadow.
 - **Chip:** role name, 12px, 600 weight, pill.
 - **Phone tab bar:** fixed at the bottom, white, top border, icon (24px stroke) plus 11px label.
@@ -76,9 +77,9 @@ Every date view marks today the same way: today's number in accent green, bold, 
    **Everyone:** Week uses the same day columns, one card per shift (time, role chip, name, status tag).
    On phone, Everyone is Week only (no Month): a vertical list of days, each with its shift cards.
    Laptop has List, Week and Month.
-2. **Open shifts:** one card per shift: date, time, role chip, tag ("Needs cover" red, "Open spot" red
-   outline), note, Claim button. If the person marked that time unavailable, show a gray
-   "You marked this time unavailable" instead of Claim. "Your drops" section with Cancel drop.
+2. **Open shifts:** one card per shift: date, time, role chip, tag ("Needs cover" orange, "Open spot"
+   orange outline), note, Claim button. If the person marked that time unavailable, show a light red
+   "✕ You marked this time unavailable" instead of Claim. "Your drops" section with Cancel drop.
 3. **Availability:** one status pill ("Jan 11–24 confirmed" or the due date). Month / List toggle.
    - Month: calendar where a day shows a day bar only if it has something on it (Can't work, Prefer, Time off, or your shift as a green piece). Past days faded.
      Legend underneath: red Can't work, blue Prefer, purple Time off (dashed = waiting for approval),
@@ -92,7 +93,7 @@ Every date view marks today the same way: today's number in accent green, bold, 
      manager must approve it.
 4. **Drop shift (bottom sheet):** shift summary, required reason, "I'm sick or it's an emergency"
    checkbox ("No medical details needed"), and a "What happens next" box whose text changes with
-   the checkbox. "Keep my shift" and red "Drop shift".
+   the checkbox. "Keep my shift" and dark "Drop shift".
 
 ## Screens: manager
 5. **Schedule builder (laptop):** above the grid, ‹ › date, Draft pill, Week / Month / Availability.
@@ -100,7 +101,7 @@ Every date view marks today the same way: today's number in accent green, bold, 
    footer with hours and open spots per day. Below the grid: a one or two line legend (role letters,
    1! Open (orange), ✕ Can't work (red), ✓ Prefers, ⚠ Problem), then + Add shift, Publish, Auto-fill open
    spots, Start next period, Start over and the "Due out" date.
-   Open spots are solid red outlines with a number.
+   Open spots are solid orange outlines with a number.
    Empty cells show availability in faint text. Hovering an empty cell shows "+ Add".
    Clicking a shift opens Edit, and clicking an empty cell opens Add, in the side panel:
    times, role, people needed and "Also add on" days (Add only), and a "Suggested · best matches

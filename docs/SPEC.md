@@ -281,8 +281,8 @@ to the affected people. (To decide in phase 6: when the label goes away.)
 ## Design
 - Follow [DESIGN.md](DESIGN.md). Its colors, text sizes and corners are CSS variables in `css/styles.css`.
 - Never rely on color alone: preferred is blue with a ✓, unavailable red with a ✕ (the Availability
-  calendar uses bars and a legend instead of symbols). Red also marks shifts that need someone: those
-  are solid outlines with a number, can't work is stripes.
+  calendar uses bars and a legend instead of symbols). Shifts that need someone are orange. Red means
+  only can't work and notification counts.
 - Each page keeps its last view (e.g. List or Month) while the app is open.
 - Clean, simple and easy to navigate, with large tap targets.
 - iPhone (under 768px): bottom tabs, at most 4, the last being **More**, which holds "Viewing as" and, for
