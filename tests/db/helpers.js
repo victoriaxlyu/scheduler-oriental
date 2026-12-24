@@ -31,7 +31,17 @@ const SUPABASE_STUB = `
 `;
 
 // A fresh database with every db/*.sql file run in order, the way you paste them into Supabase.
+// Building one takes a moment, so it's built once and every test gets its own copy.
+let template = null;
+const opened = []; // copies that still need closing
 async function makeDatabase() {
+  template = template || (await buildDatabase());
+  const db = await template.clone();
+  opened.push(db);
+  return db;
+}
+
+async function buildDatabase() {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STUB);
   const folder = path.join(__dirname, "../../db");
@@ -72,7 +82,9 @@ function test(name, fn) {
   tests.push({ name, fn });
 }
 
-async function runTests() {
+// Closes each test's database when it's done, to free its memory. With { shared: true }, the tests all use
+// one database, so it stays open until the end.
+async function runTests({ shared = false } = {}) {
   let failures = 0;
   for (const { name, fn } of tests) {
     try {
@@ -82,6 +94,12 @@ async function runTests() {
       failures++;
       console.log("FAIL", name, "-", error.message);
     }
+    while (!shared && opened.length > 0) {
+      await opened.pop().close();
+    }
+  }
+  for (const db of [...opened, template]) {
+    await db?.close();
   }
   process.exitCode = failures > 0 ? 1 : 0;
 }

@@ -185,4 +185,4 @@ test("version goes up on every change", async () => {
   assert.strictEqual((await db.query("select version from shifts where id = 101")).rows[0].version, 2);
 });
 
-runTests();
+runTests({ shared: true });
