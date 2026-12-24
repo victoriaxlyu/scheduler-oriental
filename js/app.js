@@ -1940,7 +1940,7 @@ function teamDayCell(date, month) {
     counts.appendChild(line);
   };
   if (groups.length > 0) addCount("count-shifts", `${groups.length} ${groups.length === 1 ? "shift" : "shifts"}`);
-  if (unfilled > 0) addCount("count-unfilled", `${unfilled} unfilled`);
+  if (unfilled > 0) addCount("count-unfilled", isLaptop ? `${unfilled} unfilled` : `${unfilled}!`); // "1!" fits a phone cell
   if (preferred.length > 0) addCount("preferred-label", `✓ ${preferred.length}`);
   if (off.length > 0) addCount("off-label", `✕ ${off.length}`);
   if (hasLate) addCount("late-flag", "Late");

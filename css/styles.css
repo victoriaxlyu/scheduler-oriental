@@ -407,6 +407,11 @@ button:disabled {
   font-size: var(--size-label);
 }
 
+/* In a week column the whole day is already highlighted, so today's number needs no ring. */
+.my-day .date-block.is-today .date-block-number {
+  box-shadow: none;
+}
+
 .legend:empty {
   display: none;
 }

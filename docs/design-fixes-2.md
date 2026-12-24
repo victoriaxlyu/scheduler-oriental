@@ -72,9 +72,9 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
       under 44px on phone) and fix it. List what you changed in your summary.
 
 ## 7. Housekeeping
-- [ ] Move the round 1 checklist and the reference images out of `Design/` into `docs/`:
+- [x] Move the round 1 checklist and the reference images out of `Design/` into `docs/`:
       `git mv Design/design-fixes.md docs/design-fixes.md`, and `git mv` each PNG into
       `docs/design/`. Then remove the empty `Design/` folder.
-- [ ] Run every test file (`node tests/<name>.test.js`). All must pass.
-- [ ] Check every tab at 375px and 1280px wide.
-- [ ] Commit in small steps with "Area: what changed" messages (e.g. "Availability: draw shifts on the day bar").
+- [x] Run every test file (`node tests/<name>.test.js`). All must pass.
+- [x] Check every tab at 375px and 1280px wide.
+- [x] Commit in small steps with "Area: what changed" messages (e.g. "Availability: draw shifts on the day bar").

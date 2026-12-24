@@ -90,6 +90,7 @@ function renderBuilder() {
   }
   document.getElementById("manager-week-view").hidden = managerView !== "week";
   document.getElementById("manager-month-view").hidden = managerView !== "month";
+  document.getElementById("builder-month-legend").hidden = managerView !== "month";
   document.getElementById("manager-availability-view").hidden = managerView !== "availability";
   // Team Availability has its own arrows and filters, so the toolbar keeps just the toggle.
   document.getElementById("builder-nav").hidden = managerView === "availability";
@@ -130,6 +131,8 @@ function renderBuilder() {
     document.getElementById("builder-prev").disabled = false;
     document.getElementById("builder-next").disabled = false;
     renderMonth(document.getElementById("manager-month-view")); // js/app.js
+    const inGrid = monthGridDates(focusDate).flatMap((date) => shiftsOn(toDateText(date)));
+    fillShiftLegend(document.getElementById("builder-month-legend"), inGrid, { dots: true }); // js/my-pages.js
   } else {
     const monday = parseDate(builderDates()[0]);
     document.getElementById("builder-week").textContent = dateRangeText(monday, addDays(monday, 6));
