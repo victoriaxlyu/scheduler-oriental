@@ -88,12 +88,12 @@ Every date view marks today the same way: the whole day cell (month and availabi
    - Month: calendar where a day shows a day bar only if it has something on it (Can't work, Prefer, or your shift as a green piece). Past days faded.
      Legend underneath: red Can't work, blue Prefer, green You work, and "The bar is that day's hours."
    - Tapping a date opens it below the calendar: big day bar, its entries (each with a ⋯ menu), then
-     the form.
+     "+ Add preference", which opens the form.
    - List: an "+ Add preference" button, then one card per marked day from today on (weekday over
      date, a one-line summary, the day bar, "⚠ You have a shift" if you still work then, chevron),
      under month headings. Tapping a card opens the day in place, with "‹ All days" to go back: big
      bar with start, middle and end times, entry rows (icon, "Can't work · All day", where it comes
-     from, ⋯ menu), then the form. The Month legend and bar note sit under the list.
+     from, ⋯ menu), then "+ Add preference", which opens the form. The Month legend and bar note sit under the list.
    - Form: two choices, ✕ Can't work / ✓ Prefer, with From–To times, All day, "Every [weekday]",
      optional note, Save.
    - No separate time off. A day someone must have off is an all-day Can't work, added before the availability due date.

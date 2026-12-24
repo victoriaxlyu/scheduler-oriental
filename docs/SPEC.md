@@ -221,10 +221,10 @@ Employees:
    - No separate time off. A day someone must have off is an all-day Can't work, added before the availability due date.
    - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and your shift is
      a green piece on the same bar. A day with nothing has no bar. Tapping a day shows it under the calendar, with its
-     large bar, its entries and the form.
+     large bar, its entries and **+ Add preference**, which opens the form for that day.
    - **List**: a card for each day from today on that has something marked, under its month: weekday,
      date, what's marked, the day bar, and "You have a shift" or Late where they apply. Tapping a card
-     opens the day (large bar, entries, form) with a **‹ All days** button back. The legend and the
+     opens the day (large bar, entries, **+ Add preference**) with a **‹ All days** button back. The legend and the
      note about the bar are under the list.
    - Each entry in an opened day has a ⋯ menu for Edit and Remove (or a Closed label), and shows
      "Every [weekday] until [date]" or "Just this day", its note, and Late if late.

@@ -1360,7 +1360,7 @@ function entriesOn(person, dateText) {
   };
 }
 
-// One day on the Availability calendar. Tapping it opens the day and the form underneath.
+// One day on the Availability calendar. Tapping it opens the day underneath.
 function myAvailDayCell(person, date, month) {
   const dateText = toDateText(date);
   const entries = entriesOn(person, dateText);
@@ -1396,7 +1396,8 @@ function myAvailDayCell(person, date, month) {
 
 function handleAvailabilityDayClick(dateText) {
   availDay = dateText;
-  openAvailabilityForm(); // fills the date in, and redraws
+  resetAvailabilityForm(); // the form waits for "+ Add preference"
+  render();
   document.getElementById("avail-day-card").scrollIntoView({ behavior: "smooth", block: "start" });
   focusOn("#avail-day-card .card-title");
 }
