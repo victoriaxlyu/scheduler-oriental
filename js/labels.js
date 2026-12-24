@@ -1,5 +1,5 @@
 // Text helpers, written by Claude: they turn stored data into words for the page.
-// Used by the web page (app.js) and by the tests (labels.test.js).
+// Used by the web page (js/app.js) and by the tests (tests/labels.test.js).
 
 // "15:30" → "3:30 PM"
 function formatTime(text) {
@@ -75,7 +75,7 @@ function personLabel(row, entries, dayCount) {
   return words.length === 0 ? row.person.name : `${row.person.name} (${words.join(", ")})`;
 }
 
-// One line of the availability preview, from an item of availabilityChanges (shifts.js):
+// One line of the availability preview, from an item of availabilityChanges (js/shifts.js):
 // "Your Unavailable 1:00–5:00 PM on Tue, Jan 12 becomes 2:00–5:00 PM."
 // dayText is the page's function that turns "2027-01-12" into "Tue, Jan 12".
 function changeText(change, dayText) {
@@ -110,7 +110,52 @@ function changeText(change, dayText) {
   return text;
 }
 
+// [1, 2, 3, 4, 5] → "Mon–Fri", [1, 3] → "Mon, Wed". Days are numbers like getDay() gives.
+function weekdaysText(weekdays) {
+  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  // Our weeks start on Monday, but getDay() says Sunday is 0. (day + 6) % 7 makes Monday 0.
+  const days = weekdays.map((day) => (day + 6) % 7).sort((a, b) => a - b);
+  if (days.length === 7) {
+    return "Every day";
+  }
+  const parts = [];
+  let i = 0;
+  while (i < days.length) {
+    let last = i; // the end of a run of days in a row
+    while (days[last + 1] === days[last] + 1) {
+      last++;
+    }
+    parts.push(last === i ? names[days[i]] : `${names[days[i]]}–${names[days[last]]}`);
+    i = last + 1;
+  }
+  return parts.join(", ");
+}
+
+// 14.5 → "14.5h", 10.1666... → "10.2h", 10 → "10h"
+function hoursText(hours) {
+  return `${Math.round(hours * 10) / 10}h`;
+}
+
+// A short code for each role, for the Builder's small cells: { kitchen: "K", cashier: "C" }.
+// Each code is the shortest start of the name that no other role starts with.
+function roleCodes(roles) {
+  const codes = {};
+  for (const role of roles) {
+    const name = role.toUpperCase();
+    const others = roles.filter((other) => other !== role).map((other) => other.toUpperCase());
+    let length = 1;
+    // Add letters while another role starts the same way, or while the code ends in a space.
+    // If the whole name is the start of another role ("cook", "cook lead"), stop at the whole name.
+    while (length < name.length &&
+        (name[length - 1] === " " || others.some((other) => other.startsWith(name.slice(0, length))))) {
+      length++;
+    }
+    codes[role] = name.slice(0, length);
+  }
+  return codes;
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, personLabel, changeText, weekdaysText, roleCodes, hoursText };
 }

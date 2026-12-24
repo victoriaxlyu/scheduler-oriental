@@ -1,7 +1,7 @@
 # Phase 4 (part 1): Availability
 
 ## Context
-Phase 4 in SPEC.md has two parts: availability and the Schedule Builder. **This plan covers availability only.** The Builder waits until you ask for it.
+Phase 4 in docs/SPEC.md has two parts: availability and the Schedule Builder. **This plan covers availability only.** The Builder waits until you ask for it.
 
 Today `employee.unavailableDates` holds whole days only, and it comes from sample data. Nobody can edit it. Employees need to mark the days and time windows they can't work, ahead of a due date. The manager needs to see everyone's availability, with late entries marked, and decide whether late changes are allowed. The Add/Edit shift warnings and the Claim button will both use this availability.
 
@@ -28,7 +28,7 @@ The app has no schedule periods yet. You picked option A: one sample "upcoming p
 - Past dates can't be marked.
 - The filters and the List/Month toggle are page controls, so I write them, like the Schedule view toggle. The availability buttons and the settings box are click handlers, so they're yours.
 
-## Sample data (`sample-data.js`)
+## Sample data (`js/sample-data.js`)
 - `upcomingPeriod = { start: "2027-01-11", days: 14 }`
 - `availabilitySettings = { dueDaysBefore: 7, allowLateChanges: true }`, so the due date is Jan 4.
 - Convert the existing entries and add a few new ones:
@@ -60,7 +60,7 @@ Both screens use the existing responsive patterns: large tap targets, stacked on
 
 ## Code
 
-### `shifts.js`
+### `js/shifts.js`
 **I write these helpers:**
 - `availabilityDueDate(period, settings)` returns the due date as text.
 - `isInPeriod(dateText, period)`
@@ -68,7 +68,7 @@ Both screens use the existing responsive patterns: large tap targets, stacked on
 - `isLateChange(...)`
 - These reuse `dateFromText` and `textFromDate`.
 
-**YOUR TURN (TODOs with hints, plus tests in `shifts.test.js`):**
+**YOUR TURN (TODOs with hints, plus tests in `tests/shifts.test.js`):**
 - `addUnavailable(employee, entry, period, settings, todayText)`
   - Hints: check that the date is there and not in the past. Times are both set or both `null`, with end after start. Refuse when `isAvailabilityClosed`. Set `late`, then push.
 - `removeUnavailable(employee, entry, period, settings, todayText)`
@@ -79,7 +79,7 @@ Both screens use the existing responsive patterns: large tap targets, stacked on
 
 **I update `shiftWarnings`:** it calls `isUnavailableFor` and gives "Ben is unavailable 9:00–12:00 on …" for a time window.
 
-### `app.js`
+### `js/app.js`
 - Tabs: show My Availability or Team Availability depending on `isManager()`.
 - **I write:** rendering, day selection state, the filter state and checkbox wiring, the List/Month toggle, the banner, and the "you already work this day" note.
 - On the Available Shifts card in `shiftCard`: if `isUnavailableFor`, show the label instead of Claim.
@@ -90,17 +90,17 @@ Both screens use the existing responsive patterns: large tap targets, stacked on
 
 ### Other files
 - `index.html`: the two new tab buttons and sections. The markup follows the existing tab sections.
-- `styles.css`: selected, shaded and Late states.
-- `staff.js`: a new employee starts with `unavailable: []`.
-- Existing tests and fixtures in `shifts.test.js` and `staff.test.js`: rename the field.
+- `css/styles.css`: selected, shaded and Late states.
+- `js/staff.js`: a new employee starts with `unavailable: []`.
+- Existing tests and fixtures in `tests/shifts.test.js` and `tests/staff.test.js`: rename the field.
 
 ### Docs
-- `SPEC.md`: update Availability, Screens 3, the new Team Availability screen, the Settings line, and the Claim rule.
+- `docs/SPEC.md`: update Availability, Screens 3, the new Team Availability screen, the Settings line, and the Claim rule.
 - Design doc: `docs/superpowers/specs/2026-12-21-availability-design.md`.
 - Commit at the end.
 
 ## Verification
-1. `node shifts.test.js` and `node staff.test.js`.
+1. `node tests/shifts.test.js` and `node tests/staff.test.js`.
    - Until your TODOs are written, your new tests FAIL. Everything else should still PASS.
 2. Open `index.html` in a browser and try it in laptop width and in iPhone width (DevTools device mode).
    - **As Amy:** select Jan 12 and Jan 13, then mark 09:00–12:00. Select Jan 6 and check that the "you work this day" note shows.

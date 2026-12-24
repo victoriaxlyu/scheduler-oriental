@@ -29,16 +29,35 @@ Items marked (assumed) are defaults to confirm with the manager.
 - Default length is 2 weeks. The manager can change it.
 - A period is a **draft** until the manager publishes it. Employees only see published periods. (assumed)
 - Publishing notifies all employees.
-- The manager sets how many days before a period starts the schedule comes out. The app reminds
-  the manager when it is due; the manager still presses Publish. (assumed: reminder, not automatic)
+- The manager sets how many days before a period starts the schedule comes out. From that day until
+  it's published, a banner on every manager tab reminds them; the manager still presses Publish.
+  (assumed: reminder, not automatic)
+- Length is 1 to 8 whole weeks. A new period starts the day after the last one ends, as a draft. A new
+  length applies to periods started afterwards.
+- Stored as `periods`: `[{ start, days, status: "draft" or "published", publishedOn }]`. Employees see
+  a shift only if its date is in a published period.
+- **Starting a period** offers three options:
+  - **Copy the last period** (the default), people included, matched by week and weekday. Drops and
+    claims are cleared. Anyone now unavailable stays assigned and is flagged. Someone who no longer has
+    the role is replaced by an open spot, and the manager is told.
+  - **Fill from templates**, with each template's usual people.
+  - **Start empty**.
+- **Start over** clears the last period while it's a draft, after asking, so another option can be picked.
+- **Auto-fill open spots** (drafts only) uses only people with the right role who aren't unavailable and
+  have no overlapping shift. It prefers people who marked the time preferred, then spreads hours evenly.
+  Spots with the fewest possible people go first. The result stays a draft to review, with an Undo.
+- **Publishing** first shows a checklist: open spots, warnings, and who hasn't confirmed availability.
+  The manager can publish anyway. A published period can still be edited, and changes show immediately.
 - There is no weekly hours limit.
 
 ## Shift templates
-- A template has: days of the week, start time, end time, role, number of people needed.
+- A template has: days of the week, start time, end time, role, number of people needed, and an
+  optional **usual person** for each spot.
 - The manager can apply one template to several days at once (e.g. Mon-Fri 10:30-3:30).
 - Weekends can have different times.
 - Times and number of people needed can be changed for each period.
-- A new period is filled from the templates. The manager can then add, edit or remove single shifts.
+- A new period can be filled from the templates. The manager can then add, edit or remove single shifts.
+  Changing a template later doesn't change periods already started.
 
 ## Shift rules
 Statuses: `scheduled`, `offered`, `open`, `pending`
@@ -127,23 +146,24 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - **Preview:** adding or editing first shows every change, e.g. "Your Unavailable 1:00–5:00 PM on Tue,
   Jan 12 becomes 2:00–5:00 PM.", and any dates skipped because they're closed. Nothing changes until
   the employee confirms. Remove has no preview.
-- **Period and due date:** until real periods exist, sample data has one `upcomingPeriod`
-  (`{ start, days }`). The manager sets `dueDaysBefore`; the due date is the period start minus
+- **Period and due date:** employees confirm availability for `upcomingPeriod`, the first unpublished
+  period starting after today (or the next one due, if it isn't started). The manager sets `dueDaysBefore`; the due date is the period start minus
   that many days. Employees and the manager see the due date in a banner.
 - **After the due date** the manager chooses, with a toggle (`allowLateChanges`):
   - On: changes are still saved, and new entries are marked **Late** for the manager.
   - Off: dates inside the period are closed and don't change (see above).
-  - Changes on the due date itself are on time. Dates outside the upcoming period are never late
-    or closed. Past dates can't be marked.
+  - Changes on the due date itself are on time. The same rule covers every period whose due date has
+    passed, including published ones, so publishing doesn't reopen closed dates. Dates in no period
+    are never late or closed. Past dates can't be marked.
 - The manager sees a warning when placing someone who is unavailable, and an unavailable employee
   can't claim the shift (see Shift rules).
 - Marking a date unavailable does not remove a shift already assigned. The employee must drop it
   using the normal rules, and My Availability tells them so (on the selected days and in their
   list of unavailable times).
-- Rules in `shifts.js` written by the user: `checkUnavailableEntry`, `addUnavailable`,
+- Rules in `js/shifts.js` written by the user: `checkUnavailableEntry`, `addUnavailable`,
   `removeUnavailable`, `isUnavailableFor`, `entryCoversDate`, `entriesOverlap`, `preferenceFor`
-  (`off`, `preferred` or `none`), `splitDates` (past, closed and open dates), and, still to write,
-  `subtractTime` (trim or split) and `mergeTimes` (join).
+  (`off`, `preferred` or `none`), `splitDates` (past, closed and open dates), `subtractTime` (trim or
+  split) and `mergeTimes` (join). For the Schedule Builder: `canWork` (can this person take this spot?).
 - Written by Claude: the weekly repeat, note, trim and merge changes to the first four,
   `confirmationStatus` (`confirmed`, `late` or `missing`), `cutFromList`, `mergeIntoList`,
   `planAvailability` (works out a change on a copy), `applyPlan` (saves it), `availabilityChanges`
@@ -194,8 +214,13 @@ Everyone:
      **Confirm changes**. If nothing would change, it says so and has no Confirm button.
 
 Manager only:
-4. **Schedule Builder**: calendar of the period, unfilled spots highlighted, and a list of
-   available staff with the right role for the selected shift.
+4. **Schedule Builder**: a grid of one week, people down the side and days across, with each person's
+   shifts and availability in their row, on iPhone and laptop.
+   - An **Open** row at the top counts unfilled spots. It and the day headers stay pinned while scrolling.
+   - On iPhone, cells use short codes and symbols. A legend under the grid explains every one.
+   - Tapping an open spot lists everyone with the role: preferred, then no preference, then off, with
+     their hours in the period. One tap assigns.
+   - The page also starts periods, runs Auto-fill and publishes (see Schedule periods).
 5. **Team Availability** (in place of My Availability): each day's shifts next to its people, grouped
    as **Working / Preferred / Off / No preference**, so the manager can staff a day without switching
    pages.
@@ -213,20 +238,26 @@ Manager only:
    - Late entries show a Late label and color. Notes show here.
 6. **Manage**: one tab holding the manager-only pages:
    - **Staff**: the Staff panel above.
-   - **Requests**: claims and swaps waiting for approval.
+   - **Requests**: claims and swaps waiting for approval, each with Approve and Decline.
    - **Settings**: period length, availability due date and "Allow changes after the due date",
      schedule release date, shift templates, role names (add, rename, remove), approval on/off.
+     Renaming a role updates employees, shifts and templates. A role can't be removed while an employee,
+     a template or an upcoming shift uses it.
 
 ## Notifications (phone and email)
 | Event | Who is told |
 |---|---|
-| Schedule published or changed | Affected employees |
+| Schedule published | Each employee, one notification each (not one per shift) |
+| Published period edited | The affected employees |
 | Shift dropped, offered or open | Manager and eligible employees |
 | Sick or emergency call-off | Manager, immediately |
 | Sick or emergency drop cancelled | Manager (assumed) |
 | Claim or swap requested, approved or declined | Manager and the employees involved |
 | Shift removed by the manager (after the Undo window) | The employee who was assigned |
 | Invite (phase 5) | The new employee, by email |
+
+Phase 6 also adds a **Changed** label on a shift that was edited after its period was published, shown
+to the affected people. (To decide in phase 6: when the label goes away.)
 
 ## Design
 - Never rely on color alone: preferred has a ✓, unavailable a ✕, and every calendar has a legend.
@@ -237,7 +268,7 @@ Manager only:
 - Laptop: full calendar as the default. (assumed)
 
 ## Build order
-1. Shift rules in `shifts.js`
+1. Shift rules in `js/shifts.js`
 2. Schedule page with sample data: calendar and list views, Available Shifts tab
 3. Working Drop, Claim and Approve buttons
 4. Availability and Schedule Builder

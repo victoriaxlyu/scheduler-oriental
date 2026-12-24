@@ -24,16 +24,34 @@ const employees = [
   { name: "Manager", email: "manager@example.com", roles: [], status: "active", inviteToken: null, unavailable: [], preferred: [], confirmations: [] },
 ];
 
-// The next schedule period, until phase 4's Schedule Builder makes real ones.
-// Availability for it is due dueDaysBefore days before start (here Jan 4).
-const upcomingPeriod = { start: "2027-01-11", days: 14 };
+// The schedule periods, in date order with no gaps. Employees only see published ones.
+// The manager starts and publishes them on the Builder tab.
+const periods = [
+  { start: "2026-12-14", days: 14, status: "published", publishedOn: "2026-12-07" },
+  { start: "2026-12-28", days: 14, status: "published", publishedOn: "2026-12-21" },
+  { start: "2027-01-11", days: 14, status: "draft", publishedOn: null },
+];
+
+// Shift templates: the usual week. weekdays are numbers like getDay() gives (Sunday 0 ... Saturday 6).
+// usualPeople has one entry per person needed: a name, or null for a spot with no usual person.
+const templates = [
+  { id: 1, weekdays: [1, 2, 3, 4, 5], start: "10:30", end: "15:30", role: "kitchen", usualPeople: ["Amy", null] },
+  { id: 2, weekdays: [1, 2, 3, 4, 5], start: "10:30", end: "15:30", role: "cashier", usualPeople: ["Carla"] },
+  { id: 3, weekdays: [6, 0], start: "09:00", end: "14:00", role: "kitchen", usualPeople: ["Dev"] },
+  { id: 4, weekdays: [6, 0], start: "09:00", end: "14:00", role: "cashier", usualPeople: [null] },
+];
+
+// The manager changes these in Settings too.
+// periodDays: how long a new period is. releaseDaysBefore: how many days before a period starts
+// its schedule should be published. claimsNeedApproval: false means a claim is confirmed at once.
+const scheduleSettings = { periodDays: 14, releaseDaysBefore: 5, claimsNeedApproval: true };
 
 // The manager changes these on the Manage tab, under Settings.
 // allowLateChanges: after the due date, true = changes are saved and marked Late,
 // false = changes to dates in the period are refused.
 const availabilitySettings = { dueDaysBefore: 7, allowLateChanges: true };
 
-// Same shape as the shift in shifts.test.js, plus role and droppedBy.
+// Same shape as the shift in tests/shifts.test.js, plus role and droppedBy.
 // droppedBy remembers who dropped a shift, even after assignedTo becomes null.
 // dropWasEmergency is true when it was a sick or emergency drop.
 // Weekdays 10:30-15:30, weekends 09:00-14:00, Christmas Eve and New Year's Eve 09:00-13:00.
@@ -88,7 +106,7 @@ const shifts = [
   { id: 41, date: "2027-01-09", start: "09:00", end: "14:00", role: "cashier", assignedTo: "Carla", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
   { id: 42, date: "2027-01-10", start: "09:00", end: "14:00", role: "kitchen", assignedTo: "Amy", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
 
-  // Upcoming period: one kitchen shift for 3 people, with one spot still open
+  // The draft period: one kitchen shift for 3 people, with one spot still open
   { id: 43, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Amy", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
   { id: 44, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Dev", status: "scheduled", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },
   { id: 45, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: null, status: "open", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null },

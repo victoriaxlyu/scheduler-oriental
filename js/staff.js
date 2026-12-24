@@ -1,5 +1,5 @@
-// Employee (staff) rules, written by Claude. Used by the web page (app.js) and the tests
-// (staff.test.js). An employee looks like:
+// Employee (staff) rules, written by Claude. Used by the web page (js/app.js) and the tests
+// (tests/staff.test.js). An employee looks like:
 // { name, email, roles: ["kitchen"], status: "active" or "invited", inviteToken, unavailable: [], preferred: [], confirmations: [] }
 
 // Shared checks for a list of roles picked in the Staff form.
@@ -76,7 +76,72 @@ function shiftsOutsideRoles(employeeName, newRoles, shiftList) {
   return shiftList.filter((s) => s.assignedTo === employeeName && !newRoles.includes(s.role));
 }
 
+// ===== Role names (Settings) =====
+// A role is stored as its name, in the roles list and in every employee, shift and template that
+// uses it. So a rename has to change it in all of those places.
+
+// Tidies a typed role name, or throws if it's empty or taken. ownName is the role being renamed
+// (its own name doesn't count as taken), or null when adding.
+function checkRoleName(roles, name, ownName) {
+  const tidy = (name || "").trim();
+  if (tidy === "") {
+    throw new Error("Enter a role name");
+  }
+  if (roles.some((role) => role !== ownName && sameText(role, tidy))) {
+    throw new Error(`${tidy} is already a role`);
+  }
+  return tidy;
+}
+
+function addRole(roles, name) {
+  roles.push(checkRoleName(roles, name, null));
+}
+
+function renameRole(roles, oldName, newName, employees, shifts, templates) {
+  const index = roles.indexOf(oldName);
+  if (index === -1) {
+    throw new Error("Role not found");
+  }
+  const tidy = checkRoleName(roles, newName, oldName);
+  roles[index] = tidy;
+  for (const person of employees) {
+    person.roles = person.roles.map((role) => (role === oldName ? tidy : role));
+  }
+  // Shifts and templates both keep one role, so the same loop does both.
+  for (const item of [...shifts, ...templates]) {
+    if (item.role === oldName) {
+      item.role = tidy;
+    }
+  }
+}
+
+// Refuses while anything still uses the role, and says what. Past shifts don't count: they're
+// history, and keep the old name.
+function removeRole(roles, name, employees, shifts, templates, todayText) {
+  const index = roles.indexOf(name);
+  if (index === -1) {
+    throw new Error("Role not found");
+  }
+  if (roles.length === 1) {
+    throw new Error("Keep at least one role");
+  }
+  const counted = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const uses = employees.filter((person) => person.roles.includes(name)).map((person) => person.name);
+  const templateCount = templates.filter((template) => template.role === name).length;
+  const shiftCount = shifts.filter((shift) => shift.role === name && shift.date >= todayText).length;
+  if (templateCount > 0) {
+    uses.push(counted(templateCount, "template"));
+  }
+  if (shiftCount > 0) {
+    uses.push(counted(shiftCount, "upcoming shift"));
+  }
+  if (uses.length > 0) {
+    throw new Error(`Can't remove ${name}. Still used by: ${uses.join(", ")}`);
+  }
+  roles.splice(index, 1);
+}
+
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { addEmployee, setEmployeeRoles, shiftsOutsideRoles };
+  module.exports = { addEmployee, setEmployeeRoles, shiftsOutsideRoles, addRole, renameRole, removeRole };
 }

@@ -4,11 +4,11 @@
 
 **Goal:** Employees can mark preferred, repeating and annotated times; the manager can staff any day from Team Availability.
 
-**Architecture:** Rules stay in `shifts.js`, with the user's functions left as safe placeholders plus hints and failing tests. Text formatting moves to a new, tested `labels.js`. `app.js` draws the pages and calls both.
+**Architecture:** Rules stay in `js/shifts.js`, with the user's functions left as safe placeholders plus hints and failing tests. Text formatting moves to a new, tested `js/labels.js`. `js/app.js` draws the pages and calls both.
 
 **Tech Stack:** Plain HTML, CSS and JavaScript as classic scripts. Tests run with `node`. No dependencies.
 
-**Spec:** `docs/superpowers/specs/2026-12-22-preferred-and-team-day-design.md` and `SPEC.md`
+**Spec:** `docs/superpowers/specs/2026-12-22-preferred-and-team-day-design.md` and `docs/SPEC.md`
 
 ## Changes after approval (these win over the tasks below)
 - **USER work is only:** `entryCoversDate`, `entriesOverlap`, `preferenceFor`,
@@ -38,11 +38,11 @@
 
 ### Task 1: Full time ranges (the bug)
 
-**Files:** Create `labels.js`, `labels.test.js`. Modify `index.html` (load `labels.js` before `app.js`), `app.js` (`formatTime`, `entryTimeText`, `myAvailDayCell`, `teamDayCell`).
+**Files:** Create `js/labels.js`, `tests/labels.test.js`. Modify `index.html` (load `js/labels.js` before `js/app.js`), `js/app.js` (`formatTime`, `entryTimeText`, `myAvailDayCell`, `teamDayCell`).
 
-**Produces:** `formatTime(text)` (moved from `app.js`), `timeRangeText(start, end)`, `shortTimeRange(start, end)`, `entryTimeText(entry)`. All return strings.
+**Produces:** `formatTime(text)` (moved from `js/app.js`), `timeRangeText(start, end)`, `shortTimeRange(start, end)`, `entryTimeText(entry)`. All return strings.
 
-- [ ] **Step 1: Write the failing tests** in `labels.test.js`, using the small `test()` helper style of `staff.test.js`:
+- [ ] **Step 1: Write the failing tests** in `tests/labels.test.js`, using the small `test()` helper style of `tests/staff.test.js`:
 
 ```js
 assert.strictEqual(timeRangeText("13:25", "15:00"), "1:25–3:00 PM");
@@ -55,15 +55,15 @@ assert.strictEqual(entryTimeText({ start: null, end: null }), "all day");
 assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3:00 PM");
 ```
 
-- [ ] **Step 2:** Run `node labels.test.js`. Expected: fails, module not found.
-- [ ] **Step 3:** Write `labels.js` with a `module.exports` guard like `shifts.js`. Where `app.js` starts a phrase with the time, use the existing `capitalize`.
+- [ ] **Step 2:** Run `node tests/labels.test.js`. Expected: fails, module not found.
+- [ ] **Step 3:** Write `js/labels.js` with a `module.exports` guard like `js/shifts.js`. Where `js/app.js` starts a phrase with the time, use the existing `capitalize`.
 - [ ] **Step 4:** Print one line per entry in both calendars: `✕ Off all day` or `✕ Off 1:25–3:00 PM` on My Availability, and `✕ Ben 9:00 AM–12:00 PM` on team chips.
 - [ ] **Step 5:** Run all three test files (all pass). In the browser, mark 1:25–3:00 PM and check that the day shows the full range at both widths.
 - [ ] **Step 6:** Commit: `Show full time ranges on availability calendars`
 
 ### Task 2: Rules, placeholders and tests
 
-**Files:** Modify `shifts.js`, `shifts.test.js`, `staff.js` (`preferred: []` in `addEmployee`), `staff.test.js`, `sample-data.js`.
+**Files:** Modify `js/shifts.js`, `tests/shifts.test.js`, `js/staff.js` (`preferred: []` in `addEmployee`), `tests/staff.test.js`, `js/sample-data.js`.
 
 **Produces, USER (placeholder in brackets):**
 - `entryCoversDate(entry, dateText)` → boolean [`entry.date === dateText`]
@@ -117,7 +117,7 @@ assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3:00
 
 ### Task 3: My Availability
 
-**Files:** Modify `index.html`, `app.js`, `styles.css`.
+**Files:** Modify `index.html`, `js/app.js`, `css/styles.css`.
 
 **Consumes:** Task 1's text functions; Task 2's rules.
 **Produces:** state `myAvailView` (`"month"` or `"list"`); `readAvailabilityKind()` → `"unavailable"` or `"preferred"`; `readAvailabilityEntries()` → `[{ date, start, end, repeatUntil, note }]`, throwing for missing dates or times; `clearAvailabilityForm()`.
@@ -134,7 +134,7 @@ assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3:00
 
 ### Task 4: Manage tab
 
-**Files:** Modify `index.html`, `app.js`, `styles.css`.
+**Files:** Modify `index.html`, `js/app.js`, `css/styles.css`.
 
 **Produces:** tab `manage`, `renderManage()`.
 
@@ -147,7 +147,7 @@ assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3:00
 
 ### Task 5: Team Availability
 
-**Files:** Modify `index.html` (`#day-dialog`; remove `#team-day-detail`), `app.js`, `styles.css`.
+**Files:** Modify `index.html` (`#day-dialog`; remove `#team-day-detail`), `js/app.js`, `css/styles.css`.
 
 **Consumes:** `preferenceFor`, `entryCoversDate`, `groupShifts`, `filledCount`.
 **Produces:** `dayPeople(dateText, people)` → `{ working, preferred, off, none }`; `daySummary(dateText, people)` → element with the shifts and four groups; `openDayList(dateText)`; `renderDayList()`, called by `render()` while the panel is open.
@@ -163,13 +163,13 @@ assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3:00
 
 ### Task 6: Add and Edit shift panel
 
-**Files:** Modify `index.html`, `app.js`, `labels.js`, `labels.test.js`, `styles.css`.
+**Files:** Modify `index.html`, `js/app.js`, `js/labels.js`, `tests/labels.test.js`, `css/styles.css`.
 
 **Consumes:** `sortedPeople`, `daySummary`, `shortTimeRange`.
 **Produces:** `personLabel(row, entries, dayCount)` → string, where `row` comes from `sortedPeople` and `entries` is `{ off, preferred }` for a single date.
 
 - [ ] **Step 1: Write the failing tests** for `personLabel`. Expected results: `"Amy (preferred)"`, `"Ben (off 9–12)"`, `"Dev (off all day)"`, `"Ben (off 2 of 5 days)"`, `"Amy (preferred 3 of 5 days)"`, `"Eli"`. For a time that doesn't overlap the shift: `"Ben (off 9–12)"` with preference `none`, and `"Amy (prefers 9–12)"`.
-- [ ] **Step 2:** Run `node labels.test.js` (fails), write `personLabel`, run again (passes).
+- [ ] **Step 2:** Run `node tests/labels.test.js` (fails), write `personLabel`, run again (passes).
 - [ ] **Step 3:** Build the dropdowns from `sortedPeople`: "Leave open" first, then people with the role. Rebuild when the dates, times, weekdays or role change, keeping current picks.
 - [ ] **Step 4:** Add the "This day" section to Add mode, using `daySummary` with all staff. Refresh it when From changes; hide it in Edit.
 - [ ] **Step 5:** In the browser: on Jan 12, Amy is first and Ben last with labels; changing the start to 12:00 moves Ben out of last place; picks survive a time change; the panel scrolls at 375px with its buttons reachable.
@@ -177,17 +177,17 @@ assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3:00
 
 ### Task 7: Legends and final check
 
-**Files:** Modify `index.html`, `app.js`, `styles.css`.
+**Files:** Modify `index.html`, `js/app.js`, `css/styles.css`.
 
 - [ ] **Step 1:** Add a legend under each calendar, listing only its own marks: Schedule week and month (shift statuses, including Cover), My Availability month (✕ Off, ✓ Preferred, Upcoming period, You work, Selected), Team month (✕ Off, ✓ Preferred, Unfilled, Upcoming period, Late). Hide it in List view.
 - [ ] **Step 2:** Check that Schedule, My Availability and Team Availability each keep their view after switching tabs.
 - [ ] **Step 3:** Run all three test files. Only the USER tests recorded in Task 2 fail.
 - [ ] **Step 4:** Go through every page at 375px and 1280px as Manager, Amy and Ben, with no console errors.
-- [ ] **Step 5:** Compare the result with `SPEC.md` and fix any difference.
+- [ ] **Step 5:** Compare the result with `docs/SPEC.md` and fix any difference.
 - [ ] **Step 6:** Commit: `Add calendar legends`
 
 ## Your turn, after the build
-Run `node shifts.test.js` as you go; each rule makes more tests pass.
+Run `node tests/shifts.test.js` as you go; each rule makes more tests pass.
 1. `entryCoversDate`: does an entry, repeating or not, fall on this day?
 2. `entriesOverlap`: do two entries clash? Used for claims, warnings and conflicts.
 3. `preferenceFor`: off, preferred or none? Sorts the dropdowns and the day groups.

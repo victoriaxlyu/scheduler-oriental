@@ -1,5 +1,5 @@
-// app.js builds the Schedule page.
-// It loads after shifts.js (the rules) and sample-data.js, so it can use
+// js/app.js builds the Schedule page.
+// It loads after js/shifts.js (the rules) and js/sample-data.js, so it can use
 // dropShift, claimShift, approveClaim, employees and shifts.
 
 // ===== Labels shown next to shifts that stand out =====
@@ -15,7 +15,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
 let currentUser = employees[0].name;
-let currentTab = "schedule"; // "schedule", "available", "my-availability", "team-availability" or "manage"
+let currentTab = "schedule"; // "schedule", "available", "my-availability", "team-availability", "builder" or "manage"
 
 // matchMedia checks a CSS media query from JavaScript.
 // .matches is true on screens at least 768px wide (laptops).
@@ -99,9 +99,33 @@ function sortByDateAndTime(list) {
   return [...list].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 }
 
+// The shifts the current user may see: all of them for the manager, only published ones for
+// employees. Anything an employee can look at must use this instead of `shifts`.
+function shiftsForViewer() {
+  return isManager() ? shifts : visibleShifts(shifts, periods);
+}
+
 // .filter() keeps only the items where the arrow function returns true.
 function shiftsOn(dateText) {
-  return sortByDateAndTime(shifts.filter((s) => s.date === dateText));
+  return sortByDateAndTime(shiftsForViewer().filter((s) => s.date === dateText));
+}
+
+// Is this date in a published period, so employees can see its shifts?
+function isPublishedDate(dateText) {
+  const period = periodForDate(periods, dateText);
+  return period !== null && period.status === "published";
+}
+
+// Manager only: a "Draft" label for a day in a draft period. Returns null for other days.
+function draftTag(dateText) {
+  const period = periodForDate(periods, dateText);
+  if (!isManager() || period === null || period.status !== "draft") {
+    return null;
+  }
+  const tag = document.createElement("span");
+  tag.className = "tag tag-draft";
+  tag.textContent = "Draft";
+  return tag;
 }
 
 // Does this person have this role? Employees can have several, so we check their list.
@@ -130,6 +154,7 @@ function needsCover(shift) {
 }
 
 // Start at today if the sample data covers it, otherwise at the first sample shift.
+// (This only picks a date to show, so it can look at every shift.)
 function pickStartDate() {
   const sorted = sortByDateAndTime(shifts);
   const first = sorted[0].date;
@@ -210,11 +235,17 @@ function shiftCard(shift, showClaim) {
     addButton(actions, "Cancel drop", () => handleCancelDropClick(shift.id), false);
   }
   if (showClaim && needsCover(shift) && !droppedByMe && shift.assignedTo !== currentUser && hasRole(currentUser, shift.role)) {
-    // isUnavailableFor is yours (shifts.js). Instead of a Claim that would be refused, say why.
+    // isUnavailableFor is yours (js/shifts.js). Instead of a Claim that would be refused, say why.
+    let reason = "";
     if (isUnavailableFor(currentEmployee(), shift)) {
+      reason = "You marked this time unavailable";
+    } else if (hasOverlap(currentUser, shift, shifts)) {
+      reason = "You already work at that time";
+    }
+    if (reason !== "") {
       const note = document.createElement("span");
       note.className = "unavailable-note";
-      note.textContent = "You marked this time unavailable";
+      note.textContent = reason;
       actions.appendChild(note);
     } else {
       addButton(actions, "Claim", () => handleClaimClick(shift.id), true);
@@ -222,6 +253,7 @@ function shiftCard(shift, showClaim) {
   }
   if (shift.status === "pending" && currentUser === "Manager") {
     addButton(actions, "Approve", () => handleApproveClick(shift.id), true);
+    addButton(actions, "Decline", () => handleDeclineClick(shift.id), false);
   }
   if (isManager()) {
     addButton(actions, "Edit", () => openEditShiftForm(shift.id), false);
@@ -376,6 +408,10 @@ function renderDayGroups(container, list, showClaim) {
     if (date === todayText()) {
       heading.textContent += " · Today";
     }
+    const draft = draftTag(date);
+    if (draft) {
+      heading.append(" ", draft);
+    }
     group.appendChild(heading);
     appendShiftCards(group, sorted.filter((s) => s.date === date), showClaim);
     container.appendChild(group);
@@ -388,7 +424,7 @@ function renderDayGroups(container, list, showClaim) {
 function renderList() {
   const view = document.getElementById("schedule-view");
   view.className = "list-view";
-  renderDayGroups(view, shifts, false);
+  renderDayGroups(view, shiftsForViewer(), false);
 
   // Jump to focusDate, or the next day after it that has shifts.
   if (scrollListToFocus) {
@@ -421,6 +457,10 @@ function renderWeek() {
 
     const heading = document.createElement("h3");
     heading.textContent = formatDay(date);
+    const draft = draftTag(dateText);
+    if (draft) {
+      heading.append(" ", draft);
+    }
     column.appendChild(heading);
 
     if (isManager()) {
@@ -496,6 +536,11 @@ function monthDayCell(date, month) {
     dots.appendChild(dot);
   }
   cell.append(dayNumber, dots);
+  const draft = draftTag(dateText);
+  if (draft) {
+    cell.appendChild(draft);
+    cell.setAttribute("aria-label", `${cell.getAttribute("aria-label")}, draft`);
+  }
   if (coverCount > 0) {
     const flag = document.createElement("span");
     flag.className = "cover-flag";
@@ -542,7 +587,7 @@ function monthDayCell(date, month) {
 
 function renderAvailable() {
   const container = document.getElementById("available-list");
-  const list = shifts.filter((s) => needsCover(s) || s.status === "pending");
+  const list = shiftsForViewer().filter((s) => needsCover(s) || s.status === "pending");
   if (list.length === 0) {
     container.innerHTML = `<p class="empty">No shifts need cover right now.</p>`;
     return;
@@ -555,21 +600,24 @@ function renderAvailable() {
 // Every click changes a state variable and then calls render().
 
 function render() {
+  upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
   // Employees get My Availability; the manager gets Team Availability in its place.
   // If "Viewing as" just changed, swap to the matching tab.
   if (isManager() && currentTab === "my-availability") {
     currentTab = "team-availability";
   } else if (!isManager() && currentTab === "team-availability") {
     currentTab = "my-availability";
-  } else if (!isManager() && currentTab === "manage") {
-    currentTab = "schedule"; // employees have no Manage tab
+  } else if (!isManager() && (currentTab === "manage" || currentTab === "builder")) {
+    currentTab = "schedule"; // employees don't have these tabs
   }
   for (const tab of document.querySelectorAll(".tab")) {
     tab.setAttribute("aria-selected", tab.dataset.tab === currentTab);
   }
   document.querySelector('[data-tab="my-availability"]').hidden = isManager();
   document.querySelector('[data-tab="team-availability"]').hidden = !isManager();
+  document.querySelector('[data-tab="builder"]').hidden = !isManager();
   document.querySelector('[data-tab="manage"]').hidden = !isManager();
+  document.getElementById("builder-tab").hidden = currentTab !== "builder";
   document.getElementById("manage-tab").hidden = currentTab !== "manage";
   document.getElementById("schedule-tab").hidden = currentTab !== "schedule";
   document.getElementById("available-tab").hidden = currentTab !== "available";
@@ -595,15 +643,18 @@ function render() {
   renderAvailable();
   if (isManager()) {
     renderTeamAvailability();
+    renderBuilder();
     renderManage();
+    renderScheduleSettings();
   } else {
     renderMyAvailability();
   }
 
   renderConfirmation();
+  renderPublishReminder();
   renderDayList();
 
-  const coverCount = shifts.filter(needsCover).length;
+  const coverCount = shiftsForViewer().filter(needsCover).length;
   document.getElementById("available-count").textContent = coverCount > 0 ? coverCount : "";
 }
 
@@ -631,10 +682,19 @@ function moveFocus(step) {
 
 
 // ===== Availability (phase 4) =====
-// The rules (adding, removing, "is this person unavailable?") are in shifts.js.
+// The rules (adding, removing, "is this person unavailable?") are in js/shifts.js.
 // This part draws the two tabs: My Availability (employees) and Team Availability (manager).
 
 // The calendars start on the month the upcoming period starts.
+// Every period, for deciding which dates are late or closed: the started ones, plus the upcoming
+// one, which might not be started yet.
+function availabilityPeriods() {
+  return [...periods, upcomingPeriod];
+}
+
+// The period employees mark availability for. render() works it out again on every redraw,
+// because the manager can start new periods.
+let upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
 const periodFirstMonth = new Date(parseDate(upcomingPeriod.start).getFullYear(), parseDate(upcomingPeriod.start).getMonth(), 1);
 let myAvailView = "month";              // My Availability: "list" or "month"
 let myAvailMonth = periodFirstMonth;    // which month My Availability shows
@@ -694,7 +754,7 @@ function periodText() {
 // The employee's Confirm box on My Availability, and the reminder on the other tabs.
 function renderConfirmation() {
   const person = currentEmployee();
-  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (shifts.js)
+  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   const isLate = isPastDue(upcomingPeriod, availabilitySettings, todayText());
   const request = isLate
@@ -795,7 +855,7 @@ function startAvailabilityEdit(entry, kind) {
   resetAvailabilityForm();
   availabilityEdit = { entry, kind };
   // Only dates that can still change, so a repeat that has started continues from its next date.
-  const { open } = splitDates(entry, upcomingPeriod, availabilitySettings, todayText());
+  const { open } = splitDates(entry, availabilityPeriods(), availabilitySettings, todayText());
   document.getElementById(kind === "preferred" ? "avail-kind-preferred" : "avail-kind-off").checked = true;
   document.getElementById("avail-from").value = open[0];
   if (entry.start !== null) {
@@ -816,7 +876,7 @@ function startAvailabilityEdit(entry, kind) {
 function handleEditAvailabilitySubmit() {
   try {
     openPreview(planAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
-      availabilityEdit, upcomingPeriod, availabilitySettings, todayText()));
+      availabilityEdit, availabilityPeriods(), availabilitySettings, todayText()));
   } catch (error) {
     showAvailError(friendlyWarning(error.message));
   }
@@ -824,7 +884,7 @@ function handleEditAvailabilitySubmit() {
 
 // ----- The preview: what will change, before it's saved -----
 
-// Shows a plan from planAvailability (shifts.js). Confirm saves it; Go back forgets it.
+// Shows a plan from planAvailability (js/shifts.js). Confirm saves it; Go back forgets it.
 function openPreview(plan) {
   availabilityPlan = plan;
   const list = document.getElementById("preview-list");
@@ -1232,7 +1292,7 @@ function myAvailabilityItem(entry, kind) {
   }
   item.appendChild(text);
 
-  if (splitDates(entry, upcomingPeriod, availabilitySettings, todayText()).open.length === 0) {
+  if (splitDates(entry, availabilityPeriods(), availabilitySettings, todayText()).open.length === 0) {
     const closed = document.createElement("span");
     closed.className = "tag tag-regular";
     closed.textContent = "Closed";
@@ -1260,7 +1320,7 @@ function noteLine(note) {
 // Like your handleRemoveUnavailableClick, for a preferred time.
 function handleRemovePreferredClick(entry) {
   try {
-    const skipped = removePreferred(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    const skipped = removePreferred(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
     document.getElementById("avail-list-error").hidden = true;
     resetAvailabilityForm(); // in case this entry was being edited
     render();
@@ -1300,7 +1360,7 @@ function dayPeople(dateText, people) {
     if (row.shifts.length > 0) {
       groups.working.push(row);
     } else {
-      // preferenceFor is yours (shifts.js). It returns "preferred", "off" or "none", which are
+      // preferenceFor is yours (js/shifts.js). It returns "preferred", "off" or "none", which are
       // also the names of the groups, so groups[...] picks the right one.
       groups[preferenceFor(person, wholeDay)].push(row);
     }
@@ -1462,8 +1522,10 @@ function renderDayList() {
   if (dayListDate === null) {
     return;
   }
+  // The filters belong to Team Availability. The Builder always shows everyone.
+  const people = currentTab === "builder" ? availabilityStaff() : visiblePeople();
   document.getElementById("day-title").textContent = dayText(dayListDate);
-  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, visiblePeople(), true));
+  document.getElementById("day-summary").replaceChildren(daySummary(dayListDate, people, true));
 }
 
 // Tapping a day on Team Availability. A phone's Month view only has room for counts, so it
@@ -1688,7 +1750,7 @@ function teamDayCell(date, month) {
     cell.appendChild(tag);
   }
 
-  // Phone: counts. Laptop: chips (styles.css shows one or the other).
+  // Phone: counts. Laptop: chips (css/styles.css shows one or the other).
   const counts = document.createElement("span");
   counts.className = "team-counts";
   const addCount = (className, text) => {
@@ -2015,14 +2077,18 @@ function readShiftDates() {
 
 // ----- Opening, reading and closing the panel -----
 
-// Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
-function openAddShiftForm(dateText) {
-  // A removal still waiting for Undo becomes final now. Otherwise a new shift could get
-  // the removed shift's id (the highest id + 1), and Undo would then fail.
+// A removal still waiting for Undo becomes final now. Call this before adding shifts: a new shift
+// could get the removed shift's id (the highest id + 1), and Undo would then fail.
+function finishPendingRemoval() {
   if (undoShift) {
     finalizeRemoval(undoShift);
     hideUndoToast();
   }
+}
+
+// Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
+function openAddShiftForm(dateText) {
+  finishPendingRemoval();
   shiftFormMode = "add";
   shiftIdBeingEdited = null;
   document.getElementById("shift-form").reset();
@@ -2119,6 +2185,8 @@ function updateSubmitButton(hasWarnings) {
 
 function updateShiftWarnings() {
   syncPersonOptions();
+  const formDate = document.getElementById("shift-date").value;
+  document.getElementById("shift-draft-note").hidden = !formDate || isPublishedDate(formDate);
   const summary = document.getElementById("shift-dates-summary");
   const box = document.getElementById("shift-warning");
   let dates;
@@ -2198,6 +2266,7 @@ function handleShiftFormSubmit(event) {
   }
   try {
     editShift(findShift(shiftIdBeingEdited), readShiftForm(), employees, roles);
+    // TODO (phase 6): if the period is published, notify the affected people and label the shift "Changed".
     closeShiftForm();
     render();
   } catch (error) {
@@ -2537,10 +2606,10 @@ function setUp() {
     openGroupKeys.clear();
     closedGroupKeys.clear();
     // Undo is a manager's tool: switching away makes the removal final.
-    if (!isManager() && undoShift) {
-      finalizeRemoval(undoShift);
-      hideUndoToast();
+    if (!isManager()) {
+      finishPendingRemoval();
     }
+    hideBuilderMessages();
     // Whatever is typed on My Availability belongs to the last person.
     resetAvailabilityForm();
     hideAvailError();
@@ -2641,6 +2710,7 @@ function setUp() {
   });
 
   setUpAvailability();
+  setUpBuilder();
 }
 
 setUp();
@@ -2683,7 +2753,12 @@ function handleCancelDropClick(shiftId) {
 function handleClaimClick(shiftId) {
   const shift = findShift(shiftId);
   try {
-    claimShift(shift, currentUser, employees);
+    claimShift(shift, currentUser, employees, shifts);
+    // Approval is off in Settings: confirm the claim straight away.
+    if (!scheduleSettings.claimsNeedApproval) {
+      approveClaim(shift, shifts);
+      // TODO (phase 6): tell the manager.
+    }
     render();
   } catch (error) {
     alert(error.message);
@@ -2693,7 +2768,7 @@ function handleClaimClick(shiftId) {
 function handleApproveClick(shiftId) {
   const shift = findShift(shiftId);
   try {
-    approveClaim(shift);
+    approveClaim(shift, shifts);
     render();
   } catch (error) {
     alert(error.message);
@@ -2766,7 +2841,7 @@ function handleEditEmployeeSubmit() {
 // Runs when Undo is pressed. shift is the one removeShift returned.
 function handleUndoRemove(shift) {
   try {
-    restoreShift(shifts, shift);   // puts it back (from shifts.js)
+    restoreShift(shifts, shift);   // puts it back (from js/shifts.js)
     hideUndoToast();               // also cancels the timer, so nobody is notified
     render();
   } catch (error) {
@@ -2786,7 +2861,7 @@ function handleUndoRemove(shift) {
 function handleMarkAvailabilitySubmit() {
   try {
     openPreview(planAvailability(currentEmployee(), readAvailabilityKind(), readAvailabilityEntries(),
-      null, upcomingPeriod, availabilitySettings, todayText())); // null: nothing is being edited
+      null, availabilityPeriods(), availabilitySettings, todayText())); // null: nothing is being edited
   } catch (error) {
     showAvailError(friendlyWarning(error.message));
   }
@@ -2813,7 +2888,7 @@ function handleConfirmPreviewClick() {
 // entry is that item from currentEmployee().unavailable.
 function handleRemoveUnavailableClick(entry) {
   try {
-    const skipped = removeUnavailable(currentEmployee(), entry, upcomingPeriod, availabilitySettings, todayText());
+    const skipped = removeUnavailable(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
     document.getElementById("avail-list-error").hidden = true;
     resetAvailabilityForm();      // in case this entry was being edited
     render();
@@ -2855,5 +2930,207 @@ function handleAvailabilitySettingsChange() {
   availabilitySettings.dueDaysBefore = days;
   availabilitySettings.allowLateChanges = allowLate;
   hideAvailSettingsError();
+  render();
+}
+
+
+// =====================================================================
+// Schedule Builder click handlers (phase 4), written by Claude
+// Like yours above: read the page, call a rule, then render().
+// =====================================================================
+
+// Runs when "Start period" is pressed, with one of the three ways picked.
+function handleStartPeriodClick() {
+  const how = document.querySelector('input[name="start-how"]:checked').value; // "copy", "templates" or "empty"
+  finishPendingRemoval();
+  try {
+    const result = startPeriod(periods, shifts, how, { templates, employees, roles, settings: scheduleSettings });
+    showBuilderPeriod(result.period.start);
+    render();
+    showBuilderMessage(startedText(result));
+  } catch (error) {
+    showBuilderError(error.message); // e.g. "Add a template first, in Manage under Settings"
+  }
+}
+
+// Runs when "Clear draft" is pressed in the Start over panel. Then the three ways show again.
+function handleStartOverConfirm() {
+  finishPendingRemoval(); // or Undo could put a shift back into the cleared draft
+  try {
+    const period = builderPeriod();
+    startOver(periods, shifts, period);
+    // New shifts can reuse the cleared ones' ids, so forget which ones Auto-fill filled.
+    autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period));
+    closeClearPanel();
+    showBuilderPeriod(null);
+    openStartPanel(); // this also calls render()
+  } catch (error) {
+    closeClearPanel();
+    showBuilderError(error.message);
+  }
+}
+
+// Runs when the manager changes the period length or the release day in Settings.
+function handlePeriodSettingsChange() {
+  // An empty box would become 0 (Number("") is 0), so turn it into NaN, "not a number".
+  const readNumber = (id) => {
+    const text = document.getElementById(id).value;
+    return text === "" ? NaN : Number(text);
+  };
+  try {
+    setPeriodSettings(scheduleSettings, { weeks: readNumber("period-weeks"), releaseDaysBefore: readNumber("release-days") });
+    hidePeriodSettingsError();
+    render();
+  } catch (error) {
+    showPeriodSettingsError(error.message);
+  }
+}
+
+// Runs when the template panel's main button is pressed, to add or to save changes.
+function handleTemplateSubmit() {
+  try {
+    if (templateIdBeingEdited === null) {
+      addTemplate(templates, readTemplateForm(), employees, roles);
+    } else {
+      updateTemplate(templates, templateIdBeingEdited, readTemplateForm(), employees, roles);
+    }
+    closeTemplatePanel();
+    render();
+  } catch (error) {
+    showTemplateError(error.message);
+  }
+}
+
+function handleRemoveTemplateClick(id) {
+  removeTemplate(templates, id);
+  render();
+}
+
+// Runs when a person is tapped in the spot panel. Someone who's off can still be picked:
+// the grid then flags it.
+function handlePickPersonClick(shiftId, name) {
+  const shift = findShift(shiftId);
+  try {
+    // { ...shift, assignedTo: [name] } copies the shift with the new person, as the Edit form would.
+    editShift(shift, { ...shift, assignedTo: [name] }, employees, roles);
+  } catch (error) {
+    showSpotError(error.message);
+    return;
+  }
+  goToNextSpot();
+}
+
+// Runs when "Approve Amy" is pressed in the spot panel, for a spot someone has claimed.
+function handleApproveInBuilderClick(shiftId) {
+  try {
+    approveClaim(findShift(shiftId), shifts);
+  } catch (error) {
+    showSpotError(error.message); // e.g. "Amy already works at that time"
+    return;
+  }
+  goToNextSpot();
+}
+
+// Redraws the page. If the spot came from a day with more open spots, goes on to the next one.
+function goToNextSpot() {
+  render();
+  if (spotDate !== null && openSpotsOn(spotDate).length > 0) {
+    openSpotPanel(spotDate);
+  } else {
+    closeSpotPanel();
+  }
+}
+
+// Runs when "Auto-fill open spots" is pressed. canWork is yours (js/shifts.js): it decides who
+// can take a spot. Until it's written, this shows its message and changes nothing.
+function handleAutoFillClick() {
+  try {
+    const { filled, openCount } = autoFill(shifts, builderPeriod(), availabilityStaff(), todayText(), canWork);
+    autoFilled = [...autoFilled, ...filled]; // keep earlier ones, so their * and Undo still work
+    render();
+    if (openCount === 0) {
+      showBuilderMessage("There are no open spots to fill.");
+      return;
+    }
+    const left = openCount - filled.length;
+    showBuilderMessage(`Filled ${filled.length} of ${countText(openCount, "open spot")}. ` +
+      (left > 0 ? `Nobody is free for the other ${left}. ` : "") + "Check the ones marked * before you publish.");
+  } catch (error) {
+    showBuilderError(error.message);
+  }
+}
+
+function handleUndoAutoFillClick() {
+  const inPeriod = autoFilled.filter((item) => isInPeriod(item.date, builderPeriod()));
+  undoAutoFill(shifts, inPeriod);
+  autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
+  render();
+  showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
+}
+
+// Runs when "Publish" (or "Publish anyway") is pressed in the checklist.
+function handlePublishClick() {
+  const period = builderPeriod();
+  try {
+    publishPeriod(period, todayText());
+    // TODO (phase 6): send each person ONE notification for the period, not one per shift.
+    autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period)); // the review is over
+    closePublishPanel();
+    showBuilderPeriod(period.start); // stay on this period; the page would move to the next draft
+    render();
+    showBuilderMessage(`Published ${shortPeriodText(period)}. Employees can see it now.`);
+  } catch (error) {
+    showPublishError(error.message);
+  }
+}
+
+// Runs when "Decline" is pressed on a claim. The shift needs cover again.
+function handleDeclineClick(shiftId) {
+  // The button only shows on pending shifts, which is all declineClaim checks for.
+  declineClaim(findShift(shiftId));
+  // TODO (phase 6): tell the person who claimed it.
+  render();
+}
+
+function handleAddRoleClick() {
+  const input = document.getElementById("role-new");
+  try {
+    addRole(roles, input.value);
+    input.value = "";
+    hideRoleError();
+    render();
+  } catch (error) {
+    showRoleError(error.message);
+  }
+}
+
+// Runs when Save is pressed next to a role's new name.
+function handleRenameRoleClick(role) {
+  finishPendingRemoval(); // a removed shift waiting for Undo would come back with the old name
+  try {
+    renameRole(roles, role, document.getElementById("role-rename").value, employees, shifts, templates);
+    // Auto-fill's notes about what it filled keep the role too. Without this, their * would go away.
+    const newName = document.getElementById("role-rename").value.trim();
+    autoFilled = autoFilled.map((item) => (item.role === role ? { ...item, role: newName } : item));
+    startRenamingRole(null);
+    render();
+  } catch (error) {
+    showRoleError(error.message);
+  }
+}
+
+function handleRemoveRoleClick(role) {
+  finishPendingRemoval(); // or Undo could bring back a shift whose role is gone
+  try {
+    removeRole(roles, role, employees, shifts, templates, todayText());
+    hideRoleError();
+    render();
+  } catch (error) {
+    showRoleError(error.message);
+  }
+}
+
+function handleApprovalSettingChange() {
+  scheduleSettings.claimsNeedApproval = document.getElementById("claims-need-approval").checked;
   render();
 }

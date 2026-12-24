@@ -1,12 +1,13 @@
-// Tests for the shift rules. Run in the terminal with:  node shifts.test.js
-// require() loads the functions that shifts.js shares through module.exports.
+// Tests for the shift rules. Run in the terminal with:  node tests/shifts.test.js
+// require() loads the functions that js/shifts.js shares through module.exports.
 const {
   dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
   periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
   entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
   splitDates, partOfEntry, lastMarkableDate, planAvailability, applyPlan, availabilityChanges, confirmAvailability, confirmationStatus,
   subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes,
-} = require("./shifts.js");
+  visibleShifts, hasOverlap, declineClaim, canWork,
+} = require("../js/shifts.js");
 
 // node:assert is built into Node. assert.strictEqual(a, b) fails the test if a !== b.
 const assert = require("node:assert");
@@ -304,7 +305,7 @@ test("restoreShift refuses a shift whose id is already in the list", () => {
   assert.strictEqual(shiftList.length, 5);
 });
 
-// ===== claimShift role check (TODO 9, you write this in shifts.js) =====
+// ===== claimShift role check (TODO 9, you write this in js/shifts.js) =====
 
 test("claimShift refuses an employee without the shift's role", () => {
   const { employees, shiftList } = makeTestData();
@@ -322,7 +323,7 @@ test("claimShift lets a multi-role employee claim", () => {
   assert.strictEqual(s.status, "pending");
 });
 
-// ===== addShift and removeShift (you write these in shifts.js) =====
+// ===== addShift and removeShift (you write these in js/shifts.js) =====
 
 test("addShift with one person adds one scheduled shift", () => {
   const { roles, employees, shiftList } = makeTestData();
@@ -944,7 +945,7 @@ test("joinNotes keeps both notes, each once", () => {
   assert.strictEqual(joinNotes("Class; Dentist", "Dentist"), "Class; Dentist");
 });
 
-// ----- YOUR TURN: these FAIL until you write subtractTime and mergeTimes in shifts.js -----
+// ----- YOUR TURN: these FAIL until you write subtractTime and mergeTimes in js/shifts.js -----
 
 test("subtractTime (yours): cuts off the start", () => {
   assert.deepStrictEqual(subtractTime(t("13:00", "17:00"), t("11:00", "14:00")), [t("14:00", "17:00")]);
@@ -1362,6 +1363,142 @@ test("planning works for someone with no lists", () => {
   save(zed, "preferred", [allDay(TUE)], null, allowLate, BEFORE_DUE);
   assert.strictEqual(zed.preferred.length, 1);
   assert.deepStrictEqual(zed.unavailable, []);
+});
+
+// ===== Which shifts employees see, overlaps, and declining a claim =====
+
+const somePeriods = [
+  { start: "2026-12-28", days: 14, status: "published", publishedOn: "2026-12-20" }, // to Jan 10
+  { start: "2027-01-11", days: 14, status: "draft", publishedOn: null },
+];
+
+function idsOf(list) {
+  return list.map((s) => s.id);
+}
+
+test("visibleShifts keeps a published period's shifts, including its first and last day", () => {
+  const list = [{ id: 1, date: "2026-12-28" }, { id: 2, date: "2027-01-03" }, { id: 3, date: "2027-01-10" }];
+  assert.deepStrictEqual(idsOf(visibleShifts(list, somePeriods)), [1, 2, 3]);
+});
+
+test("visibleShifts hides draft dates and dates in no period", () => {
+  const list = [{ id: 1, date: "2026-12-27" }, { id: 2, date: "2027-01-11" }, { id: 3, date: "2027-02-20" }];
+  assert.deepStrictEqual(visibleShifts(list, somePeriods), []);
+});
+
+test("visibleShifts shows nothing when there are no periods", () => {
+  assert.deepStrictEqual(visibleShifts([{ id: 1, date: "2026-12-28" }], []), []);
+});
+
+// Ben works 10:30-15:30 on Jan 12.
+function bensShifts() {
+  return [{ id: 1, date: "2027-01-12", start: "10:30", end: "15:30", role: "kitchen", assignedTo: "Ben", status: "scheduled" }];
+}
+function spotAt(start, end, changes) {
+  return { id: 2, date: "2027-01-12", start, end, role: "kitchen", assignedTo: null, status: "open", dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null, ...changes };
+}
+
+test("hasOverlap is true when the times overlap", () => {
+  assert.strictEqual(hasOverlap("Ben", spotAt("15:00", "18:00"), bensShifts()), true);
+});
+
+test("hasOverlap is false when the times only touch", () => {
+  assert.strictEqual(hasOverlap("Ben", spotAt("15:30", "18:00"), bensShifts()), false);
+});
+
+test("hasOverlap ignores other days, other people and the shift itself", () => {
+  assert.strictEqual(hasOverlap("Ben", spotAt("10:30", "15:30", { date: "2027-01-13" }), bensShifts()), false);
+  assert.strictEqual(hasOverlap("Amy", spotAt("10:30", "15:30"), bensShifts()), false);
+  assert.strictEqual(hasOverlap("Ben", bensShifts()[0], bensShifts()), false);
+});
+
+test("claimShift refuses someone who already works then", () => {
+  const people = [{ name: "Ben", roles: ["kitchen"], unavailable: [] }];
+  const open = spotAt("15:00", "18:00");
+  assert.throws(() => claimShift(open, "Ben", people, bensShifts()), /already work/);
+  assert.strictEqual(open.status, "open");
+  assert.strictEqual(open.claimedBy, null);
+});
+
+test("declineClaim goes back to offered when someone is still assigned", () => {
+  const s = spotAt("10:30", "15:30", { assignedTo: "Eli", status: "pending", claimedBy: "Carla", dropReason: "Travel", droppedBy: "Eli" });
+  declineClaim(s);
+  assert.strictEqual(s.status, "offered");
+  assert.strictEqual(s.assignedTo, "Eli");
+  assert.strictEqual(s.claimedBy, null);
+  assert.strictEqual(s.dropReason, "Travel");
+  assert.strictEqual(s.droppedBy, "Eli");
+});
+
+test("declineClaim goes back to open when nobody is assigned", () => {
+  const s = spotAt("10:30", "15:30", { status: "pending", claimedBy: "Amy", dropReason: "Sick", droppedBy: "Dev", dropWasEmergency: true });
+  declineClaim(s);
+  assert.strictEqual(s.status, "open");
+  assert.strictEqual(s.claimedBy, null);
+  assert.strictEqual(s.dropWasEmergency, true);
+});
+
+test("declineClaim refuses a shift nobody claimed", () => {
+  assert.throws(() => declineClaim(bensShifts()[0]), /No claim to decline/);
+});
+
+test("closed and late dates are checked in every period on the list, not just the next one", () => {
+  // Jan 11 is out already, and its availability was due Jan 4. The next period is Jan 25.
+  const list = [{ start: "2027-01-11", days: 14, status: "published" }, { start: "2027-01-25", days: 14, status: "draft" }];
+  const today = "2027-01-06";
+  const off = { date: "2027-01-12", start: null, end: null };
+  const dev = { name: "Dev", roles: ["kitchen"], unavailable: [], preferred: [] };
+  assert.throws(() => addUnavailable(dev, off, list, { dueDaysBefore: 7, allowLateChanges: false }, today), /closed/);
+  assert.deepStrictEqual(dev.unavailable, []);
+  addUnavailable(dev, off, list, { dueDaysBefore: 7, allowLateChanges: true }, today);
+  assert.strictEqual(dev.unavailable[0].late, true);
+  addUnavailable(dev, { ...off, date: "2027-01-26" }, list, { dueDaysBefore: 7, allowLateChanges: false }, today);
+  assert.strictEqual(dev.unavailable.find((u) => u.date === "2027-01-26").late, false); // not due yet
+});
+
+test("approveClaim refuses to double-book the claimer", () => {
+  const s = spotAt("15:00", "18:00", { status: "pending", claimedBy: "Ben", droppedBy: "Amy" });
+  assert.throws(() => approveClaim(s, bensShifts()), /Ben already works at that time/);
+  assert.strictEqual(s.status, "pending");
+  assert.strictEqual(s.claimedBy, "Ben");
+});
+
+// ----- YOUR TURN: these FAIL until you write canWork in js/shifts.js -----
+
+const cook = (changes) => ({ name: "Ben", roles: ["kitchen"], unavailable: [], preferred: [], ...changes });
+const offAt = (start, end) => ({ date: "2027-01-12", start, end, late: false, repeatUntil: null, note: "", skipDates: [] });
+
+test("YOUR TURN (canWork): the right role and free is true", () => {
+  assert.strictEqual(canWork(cook(), spotAt("10:30", "15:30"), []), true);
+});
+
+test("YOUR TURN (canWork): the wrong role is false", () => {
+  assert.strictEqual(canWork(cook({ roles: ["cashier"] }), spotAt("10:30", "15:30"), []), false);
+});
+
+test("YOUR TURN (canWork): off all day is false", () => {
+  assert.strictEqual(canWork(cook({ unavailable: [offAt(null, null)] }), spotAt("10:30", "15:30"), []), false);
+});
+
+test("YOUR TURN (canWork): off for part of the shift is false", () => {
+  assert.strictEqual(canWork(cook({ unavailable: [offAt("15:00", "17:00")] }), spotAt("10:30", "15:30"), []), false);
+});
+
+test("YOUR TURN (canWork): off at another time that day is true", () => {
+  assert.strictEqual(canWork(cook({ unavailable: [offAt("16:00", "18:00")] }), spotAt("10:30", "15:30"), []), true);
+});
+
+test("YOUR TURN (canWork): already working an overlapping shift is false", () => {
+  assert.strictEqual(canWork(cook(), spotAt("15:00", "18:00"), bensShifts()), false);
+});
+
+test("YOUR TURN (canWork): a shift that only touches is true", () => {
+  assert.strictEqual(canWork(cook(), spotAt("15:30", "18:00"), bensShifts()), true);
+});
+
+test("YOUR TURN (canWork): preferring the time makes no difference", () => {
+  assert.strictEqual(canWork(cook({ preferred: [offAt(null, null)] }), spotAt("10:30", "15:30"), []), true);
+  assert.strictEqual(canWork(cook({ roles: ["cashier"], preferred: [offAt(null, null)] }), spotAt("10:30", "15:30"), []), false);
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

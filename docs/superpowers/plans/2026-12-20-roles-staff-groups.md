@@ -17,11 +17,11 @@ This plan updates the spec, the data, the rules and the UI to match.
 
 **Goal:** All of the decisions above work on the page with sample data. The user's TODOs are updated, and nothing is sent anywhere.
 **Architecture:**
-- Rules are pure functions, tested in Node: shift rules in `shifts.js`, and employee rules in a new `staff.js`.
-- The UI goes in `app.js`, `index.html` and `styles.css`, reusing the `.sheet` panels, the `closeOnBackdropClick` helper and textContent-built elements.
+- Rules are pure functions, tested in Node: shift rules in `js/shifts.js`, and employee rules in a new `js/staff.js`.
+- The UI goes in `js/app.js`, `index.html` and `css/styles.css`, reusing the `.sheet` panels, the `closeOnBackdropClick` helper and textContent-built elements.
 **Tech Stack:** plain HTML, CSS and JS; `node:assert` tests; no dependencies.
-**Spec:** `SPEC.md`. Task 1 updates it.
-**Test command:** `node shifts.test.js; node staff.test.js`
+**Spec:** `docs/SPEC.md`. Task 1 updates it.
+**Test command:** `node tests/shifts.test.js; node tests/staff.test.js`
 
 ## Decisions (from the user)
 - **Roles:** `employee.roles` is an array, chosen in a roles multi-select. A checkbox group gives large tap targets.
@@ -55,7 +55,7 @@ This plan updates the spec, the data, the rules and the UI to match.
   - It also has a bug: `num` is undefined, and the check is the wrong way round. This goes in the summary as a review note; Claude doesn't change the user's code lines.
 - **Edit uses the same shape:** `assignedTo: [name | null]` with exactly one entry, and `editShift` reads `[0]`.
 - **Role error message:** `"{name} doesn't work {role}"`, since multi-role makes "works X, not Y" awkward.
-- **`claimShift(shift, employeeName, employees)`** gets a third argument. The user's phase 1 console lines in `shifts.test.js` gain that argument, so they keep working once TODO 9 is written. TODO 9's hint also tells the user to pass `employees` in `handleClaimClick`.
+- **`claimShift(shift, employeeName, employees)`** gets a third argument. The user's phase 1 console lines in `tests/shifts.test.js` gain that argument, so they keep working once TODO 9 is written. TODO 9's hint also tells the user to pass `employees` in `handleClaimClick`.
 - **Claim button:** the UI hides it from employees without the role, so the screen matches the rule.
 - **Edit employee changes roles only.** Name and email are read-only, because shifts refer to employees by name.
 - **"Viewing as"** lists only Active employees plus Manager. Invited people have no account yet.
@@ -64,13 +64,13 @@ This plan updates the spec, the data, the rules and the UI to match.
 
 ## Global Constraints
 - Plain HTML, CSS and JS, beginner-readable, with comments explaining new ideas.
-- No hardcoded role names. Roles come from `roles` in `sample-data.js`.
+- No hardcoded role names. Roles come from `roles` in `js/sample-data.js`.
 - Manager-only UI only when `currentUser === "Manager"`. Employees never see drop reasons.
 - No browser pop-ups in new features. Errors show inside panels, and warnings never block saving.
 - Bottom sheet on iPhone, centered on laptop, tap targets at least 44px, inputs at least 16px.
 - Anything a person typed (names, emails, reasons) goes in with `textContent`. That includes names and roles in the grouped cards, chips, the Staff list and toasts.
 - Nothing is sent: invite emails and notifications are TODO comments only.
-- Never commit the user's uncommitted work. When `shifts.js` has the user's edits, commit only Claude's hunks by writing the staged version from `HEAD` plus Claude's change. This is the same technique as last round.
+- Never commit the user's uncommitted work. When `js/shifts.js` has the user's edits, commit only Claude's hunks by writing the staged version from `HEAD` plus Claude's change. This is the same technique as last round.
 
 ## Review Focus
 1. **An open grouped card stays open after any action** (Drop, Edit, Undo) re-renders the page. `openGroupKeys` remembers it. Task 5 checks this in the browser.
@@ -85,8 +85,8 @@ This plan updates the spec, the data, the rules and the UI to match.
 
 ---
 
-### Task 1: SPEC.md and plan documents
-**Files:** `SPEC.md`, `docs/superpowers/plans/` (copy the new plan in; add a superseded note to the old one).
+### Task 1: docs/SPEC.md and plan documents
+**Files:** `docs/SPEC.md`, `docs/superpowers/plans/` (copy the new plan in; add a superseded note to the old one).
 - [ ] **People:** replace "exactly one role" with "one or more roles (`roles` array), picked by the manager from a multi-select when adding or editing an employee".
 - [ ] **New section, "Staff and invites":**
   - Today: the Staff panel, the Invited/Active status, the placeholder link and Copy, the "Invite pending" label, and that invited employees can be assigned shifts.
@@ -106,7 +106,7 @@ This plan updates the spec, the data, the rules and the UI to match.
 - [ ] Commit `Spec: multi-role staff, invites, grouped shifts, undo`.
 
 ### Task 2: Multi-role data and rules, claim TODO, updated add/remove TODOs
-**Files:** `sample-data.js`, `shifts.js`, `shifts.test.js`, `app.js` (role filters only).
+**Files:** `js/sample-data.js`, `js/shifts.js`, `tests/shifts.test.js`, `js/app.js` (role filters only).
 **Interfaces:**
 - **Produces employee shape:** `{ name, email, roles: string[], status: "active"|"invited", inviteToken: string|null, unavailableDates: string[] }`.
 - **Produces `checkShiftDetails(details, employees, roles)`**, where `details` is `{ date, start, end, role, assignedTo: (string|null)[] }`. New messages:
@@ -142,25 +142,25 @@ This plan updates the spec, the data, the rules and the UI to match.
   - The two old `peopleNeeded` tests are replaced by the empty-list one.
 - [ ] **Run.** The new `checkShiftDetails`/`editShift` tests and the "refuses" claim test fail. The "lets" test passes already (it's a guard for when TODO 9 is written; note that in the ledger). The user's tests fail with "isn't written yet".
 - [ ] **Implement** `checkShiftDetails` and `editShift` (in `editShift`, the claimer check uses `roles.includes`). Update the TODO 7 and TODO 8 hint comments and add TODO 9 in `claimShift`, keeping the user's code lines as they are. Update the phase 1 console lines to pass `employees`.
-- [ ] **`app.js`:**
+- [ ] **`js/app.js`:**
   - `fillEmployeeOptions` filters with `e.roles.includes(role)`
   - Claim is shown only if the current user has the role
   - Edit sends `assignedTo: [value || null]`
 - [ ] **Run.** Claude's tests pass, the user's fail as expected, and the browser still works (edit Dec 22). Commit only Claude's hunks: `Multi-role employees; role checks; updated add/remove TODOs`.
 
-### Task 3: `staff.js` rules and the Staff panel
-**Files:** new `staff.js` and `staff.test.js`; `index.html` (script tag before `app.js`, Staff dialog); `app.js`; `styles.css`.
-**Interfaces (staff.js, exported for Node):**
+### Task 3: `js/staff.js` rules and the Staff panel
+**Files:** new `js/staff.js` and `tests/staff.test.js`; `index.html` (script tag before `js/app.js`, Staff dialog); `js/app.js`; `css/styles.css`.
+**Interfaces (js/staff.js, exported for Node):**
 - `addEmployee(employeeList, details, allRoles)`, where `details` is `{ name, email, roles, inviteToken }`.
   - It returns the new employee, with `status: "invited"` and `unavailableDates: []`.
   - Messages: "Enter a name", "Enter an email address", "Enter a valid email address" (one `@` and a `.` after it), "Pick at least one role", "Pick roles from the list", "That name is already used", "That email is already used". Names and emails are compared trimmed and case-insensitive.
 - `setEmployeeRoles(employee, newRoles, allRoles)`: "Pick at least one role", "Pick roles from the list".
 - `shiftsOutsideRoles(employeeName, newRoles, shiftList)` returns the shifts assigned to the person whose role isn't in `newRoles`.
-- In `app.js`:
+- In `js/app.js`:
   - `openStaffPanel()`, `showStaffList()`, `showAddEmployeeForm()`, `showEditEmployeeForm(name)`, `readEmployeeForm()`
   - `showStaffError(message)`, `showInviteLink(employee)`, `makeInviteToken()`
   - state `employeeBeingEdited`
-- The user's TODOs in `app.js`: `handleAddEmployeeSubmit()` and `handleEditEmployeeSubmit()`. Hints:
+- The user's TODOs in `js/app.js`: `handleAddEmployeeSubmit()` and `handleEditEmployeeSubmit()`. Hints:
   - `addEmployee(employees, readEmployeeForm(), roles)`, then `showInviteLink(newEmployee)`, then `render()`
   - `setEmployeeRoles(...)`, then `showStaffList()`, then `render()`
   - errors go to `showStaffError`
@@ -182,7 +182,7 @@ This plan updates the spec, the data, the rules and the UI to match.
 - [ ] Commit `Staff panel and employee rules`.
 
 ### Task 4: Add form with dropdowns per person, several days, and warnings
-**Files:** `shifts.js` (Claude's section), `shifts.test.js`, `index.html`, `app.js`, `styles.css`.
+**Files:** `js/shifts.js` (Claude's section), `tests/shifts.test.js`, `index.html`, `js/app.js`, `css/styles.css`.
 **Interfaces:**
 - `datesInRange(fromText, toText, weekdays)` → array of `"YYYY-MM-DD"`.
   - `weekdays` holds numbers 0–6, as from `getDay`. An empty `toText` means only `fromText`, with weekdays ignored.
@@ -191,7 +191,7 @@ This plan updates the spec, the data, the rules and the UI to match.
 - `shiftWarnings(details, shiftList, employees, ignoreShiftId)` → string[], for one date.
   - `"{name} is unavailable on {date}"`
   - `"{name} already works {start}–{end} on {date}"`, where overlap means `start < otherEnd && otherStart < end`, for shifts where `assignedTo === name`, excluding `ignoreShiftId`.
-- In `app.js`:
+- In `js/app.js`:
   - `readShiftForm()` → `{ date, start, end, role, assignedTo: [] }` for the first date
   - `readShiftDates()` → `datesInRange(...)` in add mode, or `[the shift's date]` in edit mode
   - `renderPersonDropdowns(count, role, keepNames)` and `updateShiftWarnings()`
@@ -221,11 +221,11 @@ This plan updates the spec, the data, the rules and the UI to match.
 - [ ] Commit `Add form: a dropdown per person, several days, warnings`.
 
 ### Task 5: Grouped cards and the "Invite pending" label
-**Files:** `shifts.js` (Claude's section), `shifts.test.js`, `app.js`, `styles.css`.
+**Files:** `js/shifts.js` (Claude's section), `tests/shifts.test.js`, `js/app.js`, `css/styles.css`.
 **Interfaces:**
 - `groupShifts(list)` → `[{ key, shifts }]` in time order, where `key` is `date|start|end|role`.
 - `filledCount(group)` → the number with `assignedTo !== null`.
-- In `app.js`: `shiftGroupCard(group)` and the state `openGroupKeys` (a Set).
+- In `js/app.js`: `shiftGroupCard(group)` and the state `openGroupKeys` (a Set).
 - [ ] **Tests first:**
   - groups same date, time and role, and keeps different roles apart
   - order is by date, then start
@@ -245,10 +245,10 @@ This plan updates the spec, the data, the rules and the UI to match.
 - [ ] Commit `Grouped shift cards and invite-pending label`.
 
 ### Task 6: Undo after Remove, and the notification TODO
-**Files:** `shifts.js` (Claude's section), `shifts.test.js`, `index.html`, `app.js`, `styles.css`.
+**Files:** `js/shifts.js` (Claude's section), `tests/shifts.test.js`, `index.html`, `js/app.js`, `css/styles.css`.
 **Interfaces:**
 - `restoreShift(shiftList, shift)` pushes the shift back, and throws "That shift is already back" if its id is already in the list.
-- In `app.js`:
+- In `js/app.js`:
   - `showUndoToast(removedShift)`: a toast for 6 s with "Removed {role} {day} {time}" and an Undo button. Showing a new toast finalizes the old one first.
   - `hideUndoToast()`
   - `finalizeRemoval(shift)` calls `notifyShiftRemoved(shift)` once
@@ -275,6 +275,6 @@ Native (superpowers:executing-plans), as last round:
 The user's TODO tests are expected to stay red until they write them, so those tasks are recorded by hand, as before.
 
 ## Final verification
-- `node shifts.test.js; node staff.test.js`: all of Claude's tests pass. Only the user's TODO tests fail (`addShift`, `removeShift`, and the `claimShift` role check).
+- `node tests/shifts.test.js; node tests/staff.test.js`: all of Claude's tests pass. Only the user's TODO tests fail (`addShift`, `removeShift`, and the `claimShift` role check).
 - A full click-through as Manager, Amy and Ben (multi-role: he can be picked for cashier and kitchen, and sees Claim on both) at phone and laptop sizes, with no console errors.
 - Summary for the user: the updated TODO list, and a review note on their in-progress `addShift` line (`num` undefined; `peopleNeeded` is gone, so the line can go).

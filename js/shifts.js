@@ -1,4 +1,4 @@
-// Shift rules. Used by the web page (app.js) and by the tests (shifts.test.js).
+// Shift rules. Used by the web page (js/app.js) and by the tests (tests/shifts.test.js).
 // Statuses: scheduled, offered, open, pending
 
 function dropShift(shift, reason, isEmergency) {
@@ -17,7 +17,9 @@ function dropShift(shift, reason, isEmergency) {
   }
 }
 
-function claimShift(shift, employee, employees) {
+// shiftList is every shift, to check they aren't already working then. (= [] means "an empty
+// list if nobody passes one".)
+function claimShift(shift, employee, employees, shiftList = []) {
   const person = employees.find((e) => e.name === employee);
   if (!person || !person.roles.includes(shift.role)) {
     throw new Error(`${employee} doesn't work ${shift.role}`);
@@ -31,13 +33,20 @@ function claimShift(shift, employee, employees) {
   if (isUnavailableFor(person, shift)) {
     throw new Error("You marked this time unavailable");
   }
+  if (hasOverlap(employee, shift, shiftList)) {
+    throw new Error("You already work at that time");
+  }
   shift.claimedBy = employee;
   shift.status = "pending";
 }
 
-function approveClaim(shift) {
+// shiftList is every shift, to check the claimer wasn't given another one since they claimed.
+function approveClaim(shift, shiftList = []) {
     if (shift.status !== "pending") {
         throw new Error("No claim to approve");
+    }
+    if (hasOverlap(shift.claimedBy, shift, shiftList)) {
+        throw new Error(`${shift.claimedBy} already works at that time`);
     }
     shift.assignedTo = shift.claimedBy;
     shift.status = "scheduled";
@@ -45,6 +54,16 @@ function approveClaim(shift) {
     shift.dropReason = null;
     shift.droppedBy = null;
     shift.dropWasEmergency = false;
+}
+
+// The manager says no to a claim (written by Claude). The shift needs cover again, and keeps
+// who dropped it and why.
+function declineClaim(shift) {
+  if (shift.status !== "pending") {
+    throw new Error("No claim to decline");
+  }
+  shift.claimedBy = null;
+  shift.status = shift.assignedTo ? "offered" : "open";
 }
 
 function cancelDrop(shift){
@@ -257,9 +276,12 @@ function isPastDue(period, settings, todayText) {
   return todayText > availabilityDueDate(period, settings);
 }
 
-// A change to this date now would be late: it's in the period and the due date has passed.
+// A change to this date now would be late: it's in a period whose due date has passed.
+// period can be one period or a list of them. The page passes every period, so that dates in a
+// schedule that's already out still count as late (or closed).
 function isLateChange(dateText, period, settings, todayText) {
-  return isInPeriod(dateText, period) && isPastDue(period, settings, todayText);
+  const list = Array.isArray(period) ? period : [period];
+  return list.some((p) => isInPeriod(dateText, p) && isPastDue(p, settings, todayText));
 }
 
 // Changes to this date are refused: they'd be late, and the manager closed late changes.
@@ -406,7 +428,7 @@ function isSameEntry(a, b) {
 // ===== trim and merge two times =====
 // These two decide what happens when a new time meets an old one on the same day.
 // `time`, `cut`, `a` and `b` are all { start, end } with real times like "13:00", never null:
-// a whole day arrives as 00:00 to 23:59. The tests are at the bottom of shifts.test.js.
+// a whole day arrives as 00:00 to 23:59. The tests are at the bottom of tests/shifts.test.js.
 
 // 1. What's left of `time` after taking `cut` out of it? Returns a list of { start, end }.
 //    cutFromList (below) uses it when the new entry is the OTHER type.
@@ -904,7 +926,43 @@ function filledCount(group) {
   return group.shifts.filter((s) => s.assignedTo !== null).length;
 }
 
-// ===== Undo after Remove (written by Claude) =====
+// ===== The Schedule Builder's basic rules =====
+// periods is a list like [{ start: "2027-01-11", days: 14, status: "draft", publishedOn: null }].
+// The bigger Builder rules (starting a period, auto-fill, publishing) are in js/schedule.js.
+
+// The shifts employees may see: only those in a published period (written by Claude).
+// .some() is true if at least one period passes the test.
+function visibleShifts(shiftList, periods) {
+  return shiftList.filter((shift) =>
+    periods.some((period) => period.status === "published" && isInPeriod(shift.date, period)));
+}
+
+// Does this person already work another shift at an overlapping time? (written by Claude)
+// Times that only touch (one ends at 15:30, the next starts at 15:30) don't overlap.
+function hasOverlap(name, shift, shiftList) {
+  return shiftList.some((other) =>
+    other.id !== shift.id &&
+    other.assignedTo === name &&
+    other.date === shift.date &&
+    other.start < shift.end && shift.start < other.end);
+}
+
+// ----- canWork -----
+// tests/shifts.test.js already has tests for it. Run `node tests/shifts.test.js` until they all PASS.
+
+// Could this person take this spot? Returns true or false. Auto-fill asks this for every person.
+// canWork(ben, openSpot, shifts) → true
+// Hints:
+//   1. The role: person.roles is a list. Which list method tells you if it holds shift.role?
+//   2. Availability: isUnavailableFor(person, shift) is yours already. You want the opposite.
+//   3. Overlaps: hasOverlap(person.name, shift, shiftList) is true if they're already busy.
+//   All three must be OK. You can return false early, or join them with &&.
+function canWork(person, shift, shiftList) {
+    return person.roles.includes(shift.role) && !hasOverlap(person.name, shift, shiftList) 
+    && !isUnavailableFor(person, shift);
+}
+
+// ===== Undo after Remove =====
 
 // Puts back a shift that removeShift took out. The shift keeps its old id.
 function restoreShift(shiftList, shift) {
@@ -914,8 +972,8 @@ function restoreShift(shiftList, shift) {
   shiftList.push(shift);
 }
 
-// ===== YOUR TURN: addShift and removeShift =====
-// shifts.test.js already has tests for these. Run `node shifts.test.js` until they all PASS.
+// ===== addShift and removeShift =====
+// tests/shifts.test.js already has tests for these. Run `node tests/shifts.test.js` until they all PASS.
 
 // details is for ONE date: { date, start, end, role, assignedTo }.
 // assignedTo is a list with one entry per person needed: a name, or null for an open spot.
@@ -959,7 +1017,7 @@ function removeShift(shiftList, shiftId) {
   return removed[0];
 }
 
-// Lets Node's require() use these functions (see shifts.test.js).
+// Lets Node's require() use these functions (see tests/shifts.test.js).
 // Browsers skip this because `module` doesn't exist there.
 if (typeof module !== "undefined") {
   module.exports = { dropShift, claimShift, approveClaim, cancelDrop, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
@@ -969,6 +1027,7 @@ if (typeof module !== "undefined") {
     partOfEntry, lastMarkableDate, confirmAvailability,
     entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
     subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList,
-    planAvailability, applyPlan, availabilityChanges };
+    planAvailability, applyPlan, availabilityChanges,
+    visibleShifts, hasOverlap, declineClaim, canWork, dateFromText, textFromDate };
 }
 

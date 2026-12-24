@@ -11,13 +11,13 @@ Today, marking a time that clashes with an entry of the other type is refused: "
 
 **Tech stack:** Plain HTML, CSS and JavaScript. Tests run with `node`. No dependencies.
 
-**Spec:** `SPEC.md` (in the project root; there is no `docs/SPEC.md`) and the Design section below.
+**Spec:** `docs/SPEC.md` and the Design section below.
 
 ## Your three TODOs
 Suggested order:
-1. **`handleConfirmPreviewClick()`** in `app.js`: the Confirm button. **Until you write it, nothing on the form can be saved**, not even simple days. The preview opens, and Confirm says what's missing.
-2. **`subtractTime(time, cut)`** in `shifts.js`: the trim and split rule.
-3. **`mergeTimes(a, b)`** in `shifts.js`: the merge rule.
+1. **`handleConfirmPreviewClick()`** in `js/app.js`: the Confirm button. **Until you write it, nothing on the form can be saved**, not even simple days. The preview opens, and Confirm says what's missing.
+2. **`subtractTime(time, cut)`** in `js/shifts.js`: the trim and split rule.
+3. **`mergeTimes(a, b)`** in `js/shifts.js`: the merge rule.
 
 Claude writes everything else, including the four older TODOs. Tests that need 2 or 3 fail until you write them. That is expected, and they are labeled.
 
@@ -68,26 +68,26 @@ Nothing is saved until you confirm.
 ## Files
 | File | Change |
 |---|---|
-| `shifts.js` | New rules; the clash refusal, `overlapMessage`, `alreadyCovers`, `addEntry`, `saveAvailability` and `replaceAvailability` go |
-| `labels.js` | "before" / "after" times, and `changeText` |
-| `app.js`, `index.html`, `styles.css` | Preview panel, older handlers, your Confirm TODO |
-| `shifts.test.js`, `labels.test.js` | New tests; tests of the old refusal are rewritten |
-| `SPEC.md`, `docs/superpowers/` | Updated rules; copies of this design and plan |
+| `js/shifts.js` | New rules; the clash refusal, `overlapMessage`, `alreadyCovers`, `addEntry`, `saveAvailability` and `replaceAvailability` go |
+| `js/labels.js` | "before" / "after" times, and `changeText` |
+| `js/app.js`, `index.html`, `css/styles.css` | Preview panel, older handlers, your Confirm TODO |
+| `tests/shifts.test.js`, `tests/labels.test.js` | New tests; tests of the old refusal are rewritten |
+| `docs/SPEC.md`, `docs/superpowers/` | Updated rules; copies of this design and plan |
 
 ---
 
 ### Task 1: Finish the four older TODOs
-**Files:** `shifts.js`, `app.js`, `docs/superpowers/specs/2026-12-22-availability-merge-design.md`, `docs/superpowers/plans/2026-12-22-availability-merge.md`
+**Files:** `js/shifts.js`, `js/app.js`, `docs/superpowers/specs/2026-12-22-availability-merge-design.md`, `docs/superpowers/plans/2026-12-22-availability-merge.md`
 
 - [ ] Save the Design section and this plan to the two `docs/superpowers/` files.
-- [ ] Run `node shifts.test.js`. Expected: only "confirmationStatus: missing, confirmed or late" fails.
+- [ ] Run `node tests/shifts.test.js`. Expected: only "confirmationStatus: missing, confirmed or late" fails.
 - [ ] Write `confirmationStatus(employee, period)` → `"confirmed"`, `"late"` or `"missing"`. Run again: all PASS.
 - [ ] Write `handleConfirmAvailabilityClick()` (calls `confirmAvailability`, then `render`) and `handleTeamShiftClick(shiftIds)` (one id: `openEditShiftForm`; several: `openDayList` with their date).
 - [ ] Finish `handleMarkAvailabilitySubmit()` with the existing `saveAvailability`, following its hints. Task 5 changes it to open the preview.
 - [ ] Remove the finished TODO comments. Commit.
 
 ### Task 2: Time helpers and two of your TODOs
-**Files:** `shifts.js`, `shifts.test.js`
+**Files:** `js/shifts.js`, `tests/shifts.test.js`
 
 **Produces:**
 - `subtractTime(time, cut)` → list of 0, 1 or 2 `{ start, end }`. **USER**
@@ -96,7 +96,7 @@ Nothing is saved until you confirm.
 - `tidyTimes(time)` → `{ start, end }`, with `00:00`–`23:59` as `null`, `null`
 - `joinNotes(a, b)` → string
 
-Both USER functions always get real times, so they never handle `null`. Each placeholder throws, e.g. `Write subtractTime in shifts.js to use this`, so a clash can't be saved wrongly.
+Both USER functions always get real times, so they never handle `null`. Each placeholder throws, e.g. `Write subtractTime in js/shifts.js to use this`, so a clash can't be saved wrongly.
 
 - [ ] Write tests under "YOUR TURN", with `t(start, end)` as a small helper:
 
@@ -118,7 +118,7 @@ mergeTimes(t("09:00","10:00"), t("11:00","12:00"))   // null
 - [ ] Project: only the `subtractTime` and `mergeTimes` tests fail. Full run: all PASS. Commit.
 
 ### Task 3: Trim, split and merge entries
-**Files:** `shifts.js`, `shifts.test.js`
+**Files:** `js/shifts.js`, `tests/shifts.test.js`
 
 **Produces:**
 - `cutFromList(list, entry, dates, period, settings, todayText)` → new list for the other type
@@ -180,17 +180,17 @@ mergeTimes(t("09:00","10:00"), t("11:00","12:00"))   // null
 - [ ] Full run: all PASS. Project: only tests under the two "needs" headings and the Task 2 USER tests fail. Commit.
 
 ### Task 4: The plan and its list of changes
-**Files:** `shifts.js`, `shifts.test.js`, `labels.js`, `labels.test.js`
+**Files:** `js/shifts.js`, `tests/shifts.test.js`, `js/labels.js`, `tests/labels.test.js`
 
 **Produces:**
 - `planAvailability(employee, kind, entries, replacing, period, settings, todayText)` → `{ unavailable, preferred, changes, skipped }`. `replacing` is `{ kind, entry }` for an edit, or `null`. Throws the same errors as today and never changes `employee`.
 - `applyPlan(employee, plan)` puts the plan's two lists on the employee. Returns nothing.
 - `availabilityChanges(before, after)` → list of `{ kind, dates, from, to }`. `from` and `to` are lists of `{ start, end, note, late }`. An empty `from` means added; an empty `to` means removed.
-- `changeText(change, dayText)` in `labels.js` → string. `dayText` is the page's function that turns a date into "Tue, Jan 12".
+- `changeText(change, dayText)` in `js/labels.js` → string. `dayText` is the page's function that turns a date into "Tue, Jan 12".
 
 `availabilityChanges` compares each date for each type, drops times that are identical on both sides, then groups dates with the same type, `from` and `to`. Late alone isn't a change.
 
-- [ ] Write the tests in `shifts.test.js`:
+- [ ] Write the tests in `tests/shifts.test.js`:
   - Planning changes nothing: `employee` deep-equals a copy taken before, for an add, an edit and an error on the second entry. `applyPlan` then gives exactly the plan's lists.
   - The 13–17 / 11–14 example gives two changes: unavailable `from` 13–17 `to` 14–17, and preferred added.
   - A three-day range over three whole-day preferred days gives one "removed" change with three dates.
@@ -199,7 +199,7 @@ mergeTimes(t("09:00","10:00"), t("11:00","12:00"))   // null
   - An edit from 9–12 to 10–13 is one change, not a removal plus an addition.
   - Closed dates are in `skipped`, sorted without doubles, and in no change. All closed throws `/closed/`.
   - The existing `saveAvailability` and `replaceAvailability` tests, moved to `planAvailability` + `applyPlan`.
-- [ ] Write the tests in `labels.test.js`:
+- [ ] Write the tests in `tests/labels.test.js`:
 
 ```js
 entryTimeText({ start: "00:00", end: "13:00" }) // "before 1:00 PM"
@@ -216,11 +216,11 @@ shortTimeRange("17:00", "23:59")                // "after 5 PM"
 // Days: up to 5 are listed with "; ". More: "12 days from Tue, Jan 12 to Tue, Mar 30".
 // A changed or new note adds: Note: "Class; Dentist".   A late result adds: Marked late.
 ```
-- [ ] See them fail, then write the functions. Remove `saveAvailability` and `replaceAvailability` from `shifts.js` once Task 5 no longer uses them.
+- [ ] See them fail, then write the functions. Remove `saveAvailability` and `replaceAvailability` from `js/shifts.js` once Task 5 no longer uses them.
 - [ ] Full run of both test files: all PASS. Commit.
 
 ### Task 5: The preview panel and your Confirm TODO
-**Files:** `index.html`, `styles.css`, `app.js`, `shifts.js`
+**Files:** `index.html`, `css/styles.css`, `js/app.js`, `js/shifts.js`
 
 **Produces:**
 - `<dialog id="preview-dialog" class="sheet">` next to `remove-dialog`, with `preview-list`, `preview-skipped`, `preview-error`, `preview-back`, `preview-confirm`
@@ -231,21 +231,21 @@ shortTimeRange("17:00", "23:59")                // "after 5 PM"
 
 - [ ] Add the panel. Lines are built with `textContent` and start with ✕ or ✓. `closeOnBackdropClick` and Escape act like Go back.
 - [ ] `handleMarkAvailabilitySubmit` and `handleEditAvailabilitySubmit` read the form, call `planAvailability` and then `openPreview`. Errors still show in the form.
-- [ ] Write the USER placeholder. It calls `showPreviewError("Finish handleConfirmPreviewClick in app.js to save")`. Hints: which function saves a plan and what it needs; keep `skipped` in a `const` before closing, because closing clears the plan; then close, finish the form, `render()`, and `showSkippedDates` last; `try`/`catch` as in the other handlers.
+- [ ] Write the USER placeholder. It calls `showPreviewError("Finish handleConfirmPreviewClick in js/app.js to save")`. Hints: which function saves a plan and what it needs; keep `skipped` in a `const` before closing, because closing clears the plan; then close, finish the form, `render()`, and `showSkippedDates` last; `try`/`catch` as in the other handlers.
 - [ ] `friendlyWarning`: turn `00:00–13:00` into "before 1:00 PM" and `17:00–23:59` into "after 5:00 PM", before its general time rule.
 - [ ] Remove `saveAvailability` and `replaceAvailability`. Search all files for leftover uses of every removed function.
 - [ ] Commit.
 
 ### Task 6: Spec, full check and explanation
-**Files:** `SPEC.md`, `docs/superpowers/specs/2026-12-22-preferred-and-team-day-design.md`
+**Files:** `docs/SPEC.md`, `docs/superpowers/specs/2026-12-22-preferred-and-team-day-design.md`
 
-- [ ] `SPEC.md`, Availability: replace the "can't be both… refused" bullet with the rules above. Add the preview, notes and whole-day splitting. Update the list of who wrote which rule, and add the preview to the My Availability screen.
+- [ ] `docs/SPEC.md`, Availability: replace the "can't be both… refused" bullet with the rules above. Add the preview, notes and whole-day splitting. Update the list of who wrote which rule, and add the preview to the My Availability screen.
 - [ ] In the older design doc, add one line pointing to the new one for overlaps.
 - [ ] Do the verification below, then commit.
 - [ ] Explain the main rule functions in plain language, each with one worked example: `splitDates`, `partOfEntry`, `cutFromList`, `mergeIntoList`, `planAvailability` and `applyPlan`. For your TODOs, explain the job and where it's called, not the answer.
 
 ## Verification
-1. **Project:** `node shifts.test.js`, `node labels.test.js`, `node staff.test.js`. Only tests labeled as needing your TODOs fail. Report them by name.
+1. **Project:** `node tests/shifts.test.js`, `node tests/labels.test.js`, `node tests/staff.test.js`. Only tests labeled as needing your TODOs fail. Report them by name.
 2. **Scratchpad copy** with all three TODOs filled in: every test passes.
 3. **Browser**, scratchpad copy, at 375px and 1280px wide:
    - Amy is Preferred all day on Jan 12. Mark Unavailable 1–5 PM: check the preview, Go back (nothing changed, form still filled), then Confirm, and check Month and List.
