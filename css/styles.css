@@ -52,6 +52,11 @@
   /* Text sizes */
   --size-title: 26px;
   --size-heading: 22px;
+  --size-big-time: 24px;    /* the next shift's time */
+  --size-large: 20px;
+  --size-time: 18px;
+  --size-medium: 17px;
+  --size-input: 16px;       /* smaller than this and iPhones zoom in when you type */
   --size-card-title: 16px;
   --size-body: 15px;
   --size-small: 14px;
@@ -171,7 +176,7 @@ button:disabled {
   justify-content: center;
   width: 44px;
   padding: 0;
-  font-size: 20px;
+  font-size: var(--size-large);
 }
 
 .round-btn {
@@ -225,7 +230,7 @@ button:disabled {
 }
 
 .card-time {
-  font-size: 18px;
+  font-size: var(--size-time);
   font-weight: 700;
 }
 
@@ -266,7 +271,7 @@ button:disabled {
 
 .chevron {
   color: var(--text-muted);
-  font-size: 22px;
+  font-size: var(--size-heading);
   line-height: 1;
 }
 
@@ -572,7 +577,7 @@ button:disabled {
   background: var(--card);
   color: var(--text);
   font: inherit;
-  font-size: 16px;          /* 16px or more stops iPhone from zooming in */
+  font-size: var(--size-input);          /* 16px or more stops iPhone from zooming in */
 }
 
 @media (max-width: 767px) {
@@ -650,7 +655,7 @@ main {
   }
 
   .brand {
-    font-size: 17px;
+    font-size: var(--size-medium);
     font-weight: 700;
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -755,7 +760,7 @@ main {
 }
 
 .strip-number {
-  font-size: 17px;
+  font-size: var(--size-medium);
   font-weight: 700;
 }
 
@@ -782,7 +787,7 @@ main {
 
 .big-time {
   margin-top: 8px;
-  font-size: 24px;
+  font-size: var(--size-big-time);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -845,7 +850,7 @@ main {
 }
 
 .date-block-number {
-  font-size: 20px;
+  font-size: var(--size-large);
   font-weight: 700;
 }
 
@@ -1026,6 +1031,14 @@ main {
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+}
+
+/* Small tablets: the manager's top bar only fits without the words "Viewing as".
+   Screen readers still say them, from the aria-label in index.html. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .user-picker-label {
+    display: none;
   }
 }
 
@@ -1572,7 +1585,7 @@ textarea,
   background: var(--card);
   color: var(--text);
   font: inherit;
-  font-size: 16px; /* 16px or more stops iPhone from zooming in */
+  font-size: var(--size-input); /* 16px or more stops iPhone from zooming in */
 }
 
 textarea {
@@ -1711,7 +1724,7 @@ input[type="radio"] {
 
 .sheet h2 {
   margin-bottom: 12px;
-  font-size: 20px;
+  font-size: var(--size-large);
   font-weight: 700;
 }
 
@@ -1950,7 +1963,7 @@ input[type="radio"] {
 
 .range-title {
   flex: 1;
-  font-size: 17px;
+  font-size: var(--size-medium);
   font-weight: 700;
   text-align: center;
 }
@@ -2559,7 +2572,7 @@ span.team-spot {
 
 .request-card .card-time {
   margin-top: 8px;
-  font-size: 17px;
+  font-size: var(--size-medium);
 }
 
 .claim-box {

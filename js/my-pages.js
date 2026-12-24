@@ -65,7 +65,10 @@ function weekHead(monday) {
     const button = make("button", "icon-btn", text);
     button.type = "button";
     button.setAttribute("aria-label", label);
-    button.addEventListener("click", () => handleMyWeekStep(days));
+    button.addEventListener("click", () => {
+      handleMyWeekStep(days);
+      focusOn(`.week-head [aria-label="${label}"]`); // js/app.js
+    });
     return button;
   };
   head.append(step("‹", "Previous week", -7), make("span", "range-label", dateRangeText(monday, addDays(monday, 6))), step("›", "Next week", 7));
@@ -104,6 +107,7 @@ function weekStrip(week) {
 function handleStripDayClick(date) {
   mySelectedDate = date;
   render();
+  focusOn('.strip-day[aria-pressed="true"]');
   const row = document.querySelector(`#my-schedule [data-date="${date}"]`);
   if (row) {
     row.scrollIntoView({ behavior: "smooth", block: "center" });

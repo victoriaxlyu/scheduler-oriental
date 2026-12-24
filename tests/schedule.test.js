@@ -623,7 +623,7 @@ test("YOUR TURN (rankForShift): the groups come in the right order", () => {
     person("Busy", ["kitchen"]),
     person("Free", ["kitchen"]),
     person("Keen", ["kitchen"], { preferred: [entry(MONDAY, null, null)] }),
-    person("Ana", ["kitchen"]),
+    person("Ana", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] }), // on it now, even though off
   ];
   const list = [spot, makeShift(2, MONDAY, { assignedTo: "Busy" })];
   assert.deepStrictEqual(rankForShift(people, spot, list, makePeriods()[1]).map((r) => [r.person.name, r.group]),

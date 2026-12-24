@@ -115,9 +115,9 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   The approval setting applies to swaps too.
 
 ## Availability
-- Employees mark days, or times within days, they can't work, ahead of time. They can select
-  several days at once, or enter a From/To date range (at most 92 days; an empty To means one
-  day), and give them the same choice: all day, or a From/To time window.
+- Employees mark days, or times within days, they can't work, ahead of time. They pick
+  a date, or a date range with To date (at most 92 days; an empty To date means one day), and choose
+  all day or a start and end time.
 - They can also mark days or times they'd **prefer** to work, the same way. Preferred is optional
   and only a hint for the manager: it never blocks a claim or a save, and never shows a warning.
 - Either kind can **repeat weekly** until a date, at most a year ahead (e.g. every Tuesday 9–12,
@@ -256,8 +256,8 @@ Manager:
 2. **Requests**: claims waiting for approval (later also swaps and time off), each with Approve and Decline.
 3. **Staff**: the Staff page above.
 4. **Settings**: opening hours, period length, availability due date and "Allow changes after the due
-   date", schedule release date, shift templates and role names (add, rename, remove); approval on/off
-   comes later. Renaming a role updates employees, shifts and templates. A role can't be removed while
+   date", schedule release date, shift templates, role names (add, rename, remove) and approval
+   on/off. Renaming a role updates employees, shifts and templates. A role can't be removed while
    an employee, a template or an upcoming shift uses it.
 
 ## Notifications (phone and email)
@@ -276,7 +276,7 @@ Phase 6 also adds a **Changed** label on a shift that was edited after its perio
 to the affected people. (To decide in phase 6: when the label goes away.)
 
 ## Design
-- Follow [DESIGN.md](DESIGN.md). Every color and size is a CSS variable in `css/styles.css`.
+- Follow [DESIGN.md](DESIGN.md). Its colors, text sizes and corners are CSS variables in `css/styles.css`.
 - Never rely on color alone: preferred is blue with a ✓, unavailable gray with a ✕. Red is only for
   shifts that need someone.
 - Each page keeps its last view (e.g. List or Month) while the app is open.

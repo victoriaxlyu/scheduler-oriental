@@ -168,6 +168,18 @@ function pickStartDate() {
   return parseDate(first);
 }
 
+// Someone may already be waiting for an answer. Says so, with an Approve button, before the manager
+// picks anyone else. Returns a list of elements, empty when nobody has claimed the shift.
+function claimNotice(shift, onApprove) {
+  if (!shift.claimedBy) {
+    return [];
+  }
+  const button = make("button", "btn-primary btn-wide", `Approve ${shift.claimedBy}`);
+  button.type = "button";
+  button.addEventListener("click", onApprove);
+  return [make("p", "form-warning", `${shift.claimedBy} has claimed this and is waiting for your answer. Picking someone else cancels the claim.`), button];
+}
+
 // The "who" part of a card, e.g. "Amy" or "Nobody assigned". Coworkers never see who called in
 // sick: droppedByFor (js/schedule.js) decides which names this viewer may see.
 function whoText(shift) {
@@ -184,6 +196,15 @@ function whoText(shift) {
 
 
 // ===== Building pieces of the page =====
+
+// render() replaces the buttons it draws, so the one you just pressed is gone and the keyboard would
+// start again from the top of the page. This puts the focus on the new one.
+function focusOn(selector) {
+  const element = document.querySelector(selector);
+  if (element) {
+    element.focus({ preventScroll: true });
+  }
+}
 
 // Makes an element, e.g. make("p", "empty", "No shifts"). The text goes in with textContent, so
 // names and notes people typed are never read as HTML.
@@ -668,6 +689,8 @@ function renderSchedule() {
   document.getElementById("my-schedule").hidden = scheduleScope !== "mine";
   document.getElementById("everyone-schedule").hidden = scheduleScope !== "everyone";
   if (scheduleScope === "mine") {
+    // Someone else's cards could still be here from before "Viewing as" changed.
+    document.getElementById("schedule-view").replaceChildren();
     renderMySchedule(); // js/my-pages.js
     return;
   }
@@ -868,6 +891,7 @@ function openAvailabilityForm() {
   document.getElementById("avail-from").value = availDay || "";
   render();
   document.getElementById("avail-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  focusOn("#avail-form input:checked");
 }
 
 // Edit: fills the form in from an entry. Saving goes to handleEditAvailabilitySubmit.
@@ -891,6 +915,7 @@ function startAvailabilityEdit(entry, kind) {
   document.getElementById("avail-note").value = entry.note || "";
   render();
   document.getElementById("avail-form").scrollIntoView({ behavior: "smooth", block: "center" });
+  focusOn("#avail-form input:checked");
 }
 
 // Written by Claude. Like handleMarkAvailabilitySubmit, but the plan replaces the entry being edited.
@@ -1112,10 +1137,13 @@ function renderAvailabilityDay(person) {
   }
   const entries = entriesOn(person, availDay);
   const head = make("div", "card-head");
-  head.appendChild(make("h2", "card-title", parseDate(availDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })));
+  const title = make("h2", "card-title", parseDate(availDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }));
+  title.tabIndex = -1; // lets focusOn reach a heading, without adding it to the Tab order
+  head.appendChild(title);
   addLinkButton(head, "Show all", () => {
     availDay = null;
     render();
+    focusOn("#avail-add");
   });
   card.replaceChildren(head);
 
@@ -1274,6 +1302,7 @@ function handleAvailabilityDayClick(dateText) {
   myAvailView = "list";
   render();
   window.scrollTo(0, 0);
+  focusOn("#avail-day-card .card-title");
 }
 
 // "Mar 30", with the year added if it isn't the same year as the entry starts.
@@ -1903,6 +1932,7 @@ function setUpAvailability() {
   document.getElementById("avail-clear").addEventListener("click", () => {
     resetAvailabilityForm();
     render();
+    focusOn("#avail-add");
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault(); // stop the page from reloading
@@ -2082,14 +2112,16 @@ function rankedPeople(people, details, dates) {
     return ranked.map((row) => ({ ...row, detail: matchText(row.person, row.group, details) }));
   }
   const groups = { preferred: "preferred", none: "available", off: "off" };
-  return sortedPeople(people, dates, details.start, details.end).map((row) => ({
-    person: row.person,
-    group: groups[row.preference],
-    hours: hoursOf(row.person),
-    detail: dates.length === 1
-      ? matchText(row.person, isOneShift && hasOverlap(row.person.name, details, shifts) ? "busy" : groups[row.preference], details)
-      : severalDaysText(row, dates.length),
-  }));
+  return sortedPeople(people, dates, details.start, details.end).map((row) => {
+    const isBusy = isOneShift && row.preference !== "off" && hasOverlap(row.person.name, details, shifts);
+    const group = isBusy ? "busy" : groups[row.preference];
+    return {
+      person: row.person,
+      group,
+      hours: hoursOf(row.person),
+      detail: dates.length === 1 ? matchText(row.person, group, details) : severalDaysText(row, dates.length),
+    };
+  });
 }
 
 // Why someone is where they are in the list, e.g. "✕ Off 9–12 · Class".
@@ -2280,7 +2312,11 @@ function openEditShiftForm(shiftId) {
     parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   // Who dropped it and why, if someone did. The manager needs that to decide who takes it.
   const dropped = dropDetails(shift);
-  document.getElementById("shift-drop-info").replaceChildren(...(dropped ? [dropped] : []));
+  const claim = claimNotice(shift, () => {
+    closeShiftForm();
+    handleApproveClick(shift.id);
+  });
+  document.getElementById("shift-drop-info").replaceChildren(...(dropped ? [dropped] : []), ...claim);
   document.getElementById("shift-remove").hidden = false;
   document.getElementById("shift-date-label").textContent = "Date";
   document.getElementById("shift-to-field").hidden = true;
@@ -2832,7 +2868,10 @@ function setUp() {
       hideShiftFormError();
       // Everything except picking a person can change who's preferred or off, so sort again.
       // .closest() looks for a matching parent: here, "was this a row in the person list?"
-      if (!event.target.closest("#shift-person-list")) {
+      // Leaving a box also fires "change". Redrawing then would swap the list out in the middle of
+      // a click on it, so "input" does the work. Only the date needs both: its "change" ticks a weekday.
+      const isNews = event.type === "input" || event.target.type === "date";
+      if (isNews && !event.target.closest("#shift-person-list")) {
         refreshPersonList();
         renderShiftDay();
       }

@@ -591,11 +591,7 @@ function openPersonList(shiftId) {
   if (dropped) {
     choices.appendChild(dropped);
   }
-  // Someone may already be waiting for an answer. Say so before the manager picks anyone else.
-  if (shift.claimedBy) {
-    choices.appendChild(make("p", "form-warning", `${shift.claimedBy} has claimed this and is waiting for your answer. Picking someone else cancels the claim.`));
-    addButton(choices, `Approve ${shift.claimedBy}`, () => handleApproveInBuilderClick(shift.id), true);
-  }
+  choices.append(...claimNotice(shift, () => handleApproveInBuilderClick(shift.id))); // js/app.js
   choices.appendChild(make("p", "field-label", "Suggested · best matches first"));
   // Whoever dropped it is still on it, so picking them again would change nothing.
   const people = employees.filter((e) => e.roles.includes(shift.role) && e.name !== shift.assignedTo);
