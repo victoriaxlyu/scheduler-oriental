@@ -407,11 +407,6 @@ button:disabled {
   font-size: var(--size-label);
 }
 
-/* In a week column the whole day is already highlighted, so today's number needs no ring. */
-.my-day .date-block.is-today .date-block-number {
-  box-shadow: none;
-}
-
 .legend:empty {
   display: none;
 }
@@ -1248,15 +1243,25 @@ main {
   font-weight: 600;
 }
 
-/* Today's number: green, bold, in a gold ring. It's on the number, so a tinted day keeps it. */
+/* Today: a gold outline around the whole day, and a green number. */
+.month-day.is-today {
+  outline: 2px solid var(--today-ring);
+}
+
+/* A day with a colored border (Can't work, Prefer, unfilled) keeps it, with the gold just outside. */
+.month-day.is-today:is(.is-off, .is-preferred, .has-unfilled) {
+  outline-offset: 2px;
+}
+
+/* The keyboard ring still has to show on today. */
+.month-day.is-today:focus-visible {
+  outline: 3px solid var(--prefer);
+}
+
 .month-day.is-today .day-number,
 .date-block.is-today .date-block-number {
-  min-width: 24px;
-  border-radius: var(--radius-pill);
-  box-shadow: 0 0 0 2px var(--today-ring);
   color: var(--accent);
   font-weight: 700;
-  text-align: center;
 }
 
 .dots {

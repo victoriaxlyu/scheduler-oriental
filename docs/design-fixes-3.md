@@ -6,9 +6,9 @@ Don't change my functions (dayBarSegments, rankForShift, groupFor, and the rules
 call them.
 
 ## 1. Today marker (phone and laptop)
-- [ ] Remove the ring around today's number. Instead the whole day cell gets a 2px #E6CF8F outline,
+- [x] Remove the ring around today's number. Instead the whole day cell gets a 2px #E6CF8F outline,
       and the number stays accent green and bold. Applies to every month and availability calendar.
-- [ ] If today's cell also has a Can't work / Prefer outline, keep that colored border
+- [x] If today's cell also has a Can't work / Prefer outline, keep that colored border
       and add the gold outline just outside it (outline-offset: 2px), so both show.
 
 ## 2. Availability List view (match the canvas, "Availability" artboard)
