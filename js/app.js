@@ -27,7 +27,7 @@ let isLaptop = laptopQuery.matches;
 let currentView = "week";        // "list" (laptop only), "week" or "month"
 
 let focusDate = pickStartDate(); // which day, week or month to show
-let scrollListToFocus = true;    // List and phone Week: jump to focusDate on the next render
+let scrollListToFocus = true;    // List view: jump to focusDate on the next render
 let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
 let shiftIdBeingEdited = null;   // which shift the Edit panel is open for
@@ -235,6 +235,12 @@ function avatar(name) {
   return badge;
 }
 
+// A day's heading: "Fri, Dec 25", or "Today · Thu, Dec 24".
+function headingDay(dateText) {
+  const text = formatDay(parseDate(dateText));
+  return dateText === todayText() ? `Today · ${text}` : text;
+}
+
 // "Dec 21"
 function shortDate(date) {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -415,10 +421,7 @@ function renderDayGroups(container, list) {
     group.dataset.date = date; // becomes data-date="2026-12-22" in the HTML
 
     const heading = document.createElement("h2");
-    heading.textContent = formatDay(parseDate(date));
-    if (date === todayText()) {
-      heading.textContent += " · Today";
-    }
+    heading.textContent = headingDay(date);
     const draft = draftTag(date);
     if (draft) {
       heading.append(" ", draft);
@@ -450,11 +453,9 @@ function renderList() {
   }
 }
 
-// The same columns as My shifts on a laptop, with everyone in them. A phone can't fit seven, so
-// the box scrolls sideways.
+// Laptop: the same columns as My shifts, with everyone in them.
 function renderWeek() {
   const view = document.getElementById("schedule-view");
-  const { scrollLeft } = view; // redrawing would jump back to Monday, so remember the spot
   view.className = "everyone-week";
   view.replaceChildren();
 
@@ -462,23 +463,35 @@ function renderWeek() {
   for (let i = 0; i < 7; i++) {
     const dateText = toDateText(addDays(monday, i));
     const column = make("section", "card my-day");
-    column.dataset.date = dateText;
     if (dateText === todayText()) {
       column.classList.add("is-today");
     }
     column.append(dateBlock(dateText), ...shiftsOn(dateText).map(weekShiftBlock)); // dateBlock: js/my-pages.js
     view.appendChild(column);
   }
+}
 
-  view.scrollLeft = scrollLeft;
-  if (scrollListToFocus) {
-    scrollListToFocus = false;
-    const column = view.querySelector(`[data-date="${toDateText(focusDate)}"]`);
-    view.scrollLeft = column.offsetLeft - view.offsetLeft;
+// Phone: the week as one list to scroll down, a heading per day.
+function renderPhoneWeek() {
+  const view = document.getElementById("schedule-view");
+  view.className = "day-list";
+  view.replaceChildren();
+
+  const monday = startOfWeek(focusDate);
+  for (let i = 0; i < 7; i++) {
+    const dateText = toDateText(addDays(monday, i));
+    const day = make("section", dateText === todayText() ? "day-group is-today" : "day-group");
+    day.appendChild(make("h2", "", headingDay(dateText)));
+    const dayShifts = shiftsOn(dateText);
+    if (dayShifts.length === 0) {
+      day.appendChild(make("p", "empty", "No shifts"));
+    }
+    day.append(...dayShifts.map(weekShiftBlock));
+    view.appendChild(day);
   }
 }
 
-// One person's shift in a week column. Yours opens to show Drop shift or Cancel drop.
+// One person's shift in a week. Yours opens to show Drop shift or Cancel drop.
 function weekShiftBlock(shift) {
   const isMine = shift.assignedTo === currentUser || shift.droppedBy === currentUser;
   const block = make(isMine ? "details" : "div", `shift-block status-${shift.status} ${roleClass(shift.role)}`);
@@ -506,22 +519,13 @@ function renderMonth(view) {
     view.insertAdjacentHTML("beforeend", `<div class="month-weekday">${name}</div>`);
   }
 
-  const year = focusDate.getFullYear();
-  const month = focusDate.getMonth();
-  const firstOfMonth = new Date(year, month, 1);
-  const lastOfMonth = new Date(year, month + 1, 0); // "day 0" of next month = last day of this one
-
-  // Fill whole weeks, Monday to Sunday, so the grid has no gaps.
-  let date = startOfWeek(firstOfMonth);
-  const end = addDays(startOfWeek(lastOfMonth), 6);
-  while (date <= end) {
-    view.appendChild(monthDayCell(date, month));
-    date = addDays(date, 1);
+  for (const date of monthGridDates(focusDate)) {
+    view.appendChild(monthDayCell(date, focusDate.getMonth()));
   }
 }
 
 // One day in the month grid. Phones see colored dots; laptops see short chips.
-// Tapping a day opens List (laptop) or Week (phone) there, or, for the manager, the Add shift panel.
+// Tapping a day opens List there, or, for the manager, the Add shift panel.
 function monthDayCell(date, month) {
   const dateText = toDateText(date);
   const dayShifts = shiftsOn(dateText);
@@ -590,7 +594,7 @@ function monthDayCell(date, month) {
       return;
     }
     focusDate = date;
-    currentView = isLaptop ? "list" : "week";
+    currentView = "list"; // only laptops show Everyone's Month
     scrollListToFocus = true;
     render();
   });
@@ -712,27 +716,62 @@ function renderSchedule() {
   for (const button of document.querySelectorAll("[data-view]")) {
     button.setAttribute("aria-pressed", button.dataset.view === currentView);
   }
-  document.getElementById("date-nav").hidden = currentView === "list";
-  if (currentView === "list") {
+  const view = everyoneView();
+  document.getElementById("date-nav").hidden = view === "list";
+  if (view === "list") {
     renderList();
-  } else if (currentView === "week") {
+  } else if (view === "month") {
+    renderMonth(document.getElementById("schedule-view"));
+  } else if (isLaptop) {
     renderWeek();
   } else {
-    renderMonth(document.getElementById("schedule-view"));
+    renderPhoneWeek();
   }
   updateRangeLabel();
+  renderEveryoneLegend();
+}
+
+// Which of Everyone's views is showing. A phone only has the week.
+function everyoneView() {
+  return isLaptop ? currentView : "week";
+}
+
+// The legend covers only the shifts this view shows.
+function renderEveryoneLegend() {
+  const view = everyoneView();
+  let dates = null; // List shows every date
+  if (view === "week") {
+    const monday = startOfWeek(focusDate);
+    dates = [0, 1, 2, 3, 4, 5, 6].map((i) => toDateText(addDays(monday, i)));
+  } else if (view === "month") {
+    dates = monthGridDates(focusDate).map(toDateText);
+  }
+  const shown = dates === null ? shiftsForViewer() : shiftsForViewer().filter((s) => dates.includes(s.date));
+  fillShiftLegend(document.getElementById("schedule-legend"), shown); // js/my-pages.js
+}
+
+// Every day in a month calendar: whole weeks, Monday to Sunday, so the grid has no gaps.
+function monthGridDates(monthDate) {
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const end = addDays(startOfWeek(new Date(year, month + 1, 0)), 6); // "day 0" of next month = last day of this one
+  const dates = [];
+  for (let date = startOfWeek(new Date(year, month, 1)); date <= end; date = addDays(date, 1)) {
+    dates.push(date);
+  }
+  return dates;
 }
 
 function updateRangeLabel() {
   const monday = startOfWeek(focusDate);
-  document.getElementById("range-label").textContent = currentView === "week"
+  document.getElementById("range-label").textContent = everyoneView() === "week"
     ? dateRangeText(monday, addDays(monday, 6))
     : focusDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
 // Prev (-1) and Next (+1) move one week or one month.
 function moveFocus(step) {
-  if (currentView === "week") {
+  if (everyoneView() === "week") {
     focusDate = addDays(focusDate, 7 * step);
   } else {
     focusDate = new Date(focusDate.getFullYear(), focusDate.getMonth() + step, 1);
@@ -2840,9 +2879,6 @@ function setUp() {
   // Crossing 768px (resizing, or turning a tablet) switches between the two layouts.
   laptopQuery.addEventListener("change", () => {
     isLaptop = laptopQuery.matches;
-    if (!isLaptop && currentView === "list") {
-      currentView = "week"; // phones have no List
-    }
     render();
   });
 

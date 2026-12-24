@@ -37,16 +37,16 @@ js/hours.js, `rankForShift` and `groupFor` in js/schedule.js. Wire them in, don'
       only the end, and a 12–4 shift on a day with prefer 4–8:30 PM shows green then blue.
 
 ## 3. Employee My schedule
-- [ ] **Everyone view on phone (under 768px): Week only.** No Month, no List, no week strip, and no
+- [x] **Everyone view on phone (under 768px): Week only.** No Month, no List, no week strip, and no
       sideways scrolling. Show a vertical list you scroll down: one heading per day, Monday to
       Sunday ("Today · Thu, Dec 24", "Fri, Dec 25"), then that day's shift cards (time, role chip,
       name, status tag), or "No shifts". Prev/next week arrows and a Today button at the top.
-- [ ] Laptop Everyone keeps List, Week (7 columns) and Month.
-- [ ] My shifts on phone keeps Week and Month.
-- [ ] **A legend on every view** (My shifts and Everyone; List, Week, Month), showing only what that
+- [x] Laptop Everyone keeps List, Week (7 columns) and Month.
+- [x] My shifts on phone keeps Week and Month.
+- [x] **A legend on every view** (My shifts and Everyone; List, Week, Month), showing only what that
       view uses. Month dots: green Kitchen, gold Cashier, orange Needs cover / Open. One or two
       short lines.
-- [ ] Privacy check: in Everyone, employees never see drop reasons, sick notes or time-off reasons.
+- [x] Privacy check: in Everyone, employees never see drop reasons, sick notes or time-off reasons.
 
 ## 4. Today, everywhere
 - [ ] Every view with dates marks today, following "Today" in DESIGN.md:

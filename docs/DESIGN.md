@@ -76,8 +76,9 @@ Every date view marks today the same way: today's number in accent green, bold, 
    card linking to open shifts with a red count.
    Laptop: 7 day columns on the left, sidebar with next shift, open shifts to claim, availability status.
    **Everyone:** Week uses the same day columns, one card per shift (time, role chip, name, status tag).
-   On phone, Everyone is Week only (no Month): a vertical list of days, each with its shift cards.
-   Laptop has List, Week and Month.
+   On phone, My shifts has Week and Month (dots: role colors, orange for needs cover). Everyone is
+   Week only (no Month): a vertical list of days, each with its shift cards.
+   Laptop has List, Week and Month. Every view has a one or two line legend of what it uses.
 2. **Open shifts:** one card per shift: date, time, role chip, tag ("Needs cover" orange, "Open spot"
    orange outline), note, Claim button. If the person marked that time unavailable, show a light red
    "✕ You marked this time unavailable" instead of Claim. "Your drops" section with Cancel drop.

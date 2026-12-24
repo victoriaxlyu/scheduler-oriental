@@ -407,6 +407,22 @@ button:disabled {
   font-size: var(--size-label);
 }
 
+.legend:empty {
+  display: none;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--role-border);
+}
+
+.legend-dot.dot-need {
+  background: var(--need);
+}
+
 .legend-swatch {
   display: inline-block;
   width: 14px;
@@ -739,6 +755,10 @@ main {
   flex: 1;
 }
 
+.week-head + .month-grid {
+  margin: 8px 0 0;
+}
+
 .week-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1005,15 +1025,27 @@ main {
   white-space: normal;
 }
 
-/* Everyone, Week. Phone: the seven columns scroll sideways inside this box. */
+/* Everyone, Week: seven columns on a laptop, a list of days on a phone. */
 .everyone-week {
   display: grid;
-  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 8px;
 }
 
+.day-list .shift-block {
+  margin-bottom: 8px;
+}
+
+.day-list .shift-block-time {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.day-list .day-group h2 {
+  margin: 16px 0 8px;
+}
+
+.day-list .role-chip,
 .everyone-week .role-chip {
   margin-top: 4px;
   background: var(--card);
@@ -1028,19 +1060,18 @@ main {
 }
 
 .everyone-week .status-offered,
-.everyone-week .status-open {
+.everyone-week .status-open,
+.day-list .status-offered,
+.day-list .status-open {
   border-color: var(--need);
 }
 
-.everyone-week .card-actions button {
+.everyone-week .card-actions button,
+.day-list .card-actions button {
   flex-basis: 100%;
 }
 
 @media (min-width: 768px) {
-  .everyone-week {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-
   #my-schedule {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;

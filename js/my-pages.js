@@ -6,6 +6,7 @@
 
 let scheduleScope = "mine";  // "mine" is My schedule, "everyone" is the whole team's shifts
 let mySelectedDate = null;   // the day picked in the week strip, or null to pick for you
+let myShiftsView = "week";   // phone only: "week" or "month"
 
 // The time now, like "14:05", in the same shape as shift times.
 function nowTimeText() {
@@ -43,15 +44,105 @@ function renderMySchedule() {
   if (isLaptop) {
     const main = make("div", "my-week");
     const head = weekHead(monday);
-    main.append(head, weekColumns(week), make("p", "page-help", weekTotalText(week)));
+    main.append(head, weekColumns(week), shiftLegend(week.flatMap((day) => day.shifts)),
+      make("p", "page-help", weekTotalText(week)));
     const side = make("aside", "my-side");
     side.append(nextShiftCard(), openShiftsCard(), availabilityCard());
     page.replaceChildren(main, side);
+  } else if (myShiftsView === "month") {
+    page.replaceChildren(myViewToggle(), ...myMonth());
   } else {
-    page.replaceChildren(weekHead(monday), weekStrip(week), nextShiftCard(),
+    page.replaceChildren(myViewToggle(), weekHead(monday), weekStrip(week),
+      shiftLegend(week.flatMap((day) => day.shifts), { youWork: true }), nextShiftCard(),
       make("h2", "section-label", isThisWeek(monday) ? "This week" : `Week of ${shortDate(monday)}`),
       weekList(week), openShiftsLink());
   }
+}
+
+// The colors this view uses, and nothing else. Returns an empty line if there's nothing to explain.
+function shiftLegend(shown, options) {
+  const legend = make("div", "legend");
+  fillShiftLegend(legend, shown, options);
+  return legend;
+}
+
+// options.youWork: the gold dot of the week strip. options.dots: a month's dots, where a shift that
+// needs someone shows orange instead of its role's color.
+function fillShiftLegend(legend, shown, { youWork = false, dots = false } = {}) {
+  const colored = dots ? shown.filter((s) => !needsCover(s)) : shown;
+  const items = roles
+    .filter((role) => colored.some((s) => s.role === role))
+    .map((role) => [`legend-dot ${roleClass(role)}`, capitalize(role)]);
+  const needs = ["offered", "open"].filter((status) => shown.some((s) => s.status === status));
+  if (needs.length > 0) {
+    items.push(["legend-dot dot-need", needs.map((status) => STATUS_LABELS[status]).join(" / ")]);
+  }
+  if (youWork && shown.length > 0) {
+    items.push(["work-dot", "You work"]);
+  }
+  legend.replaceChildren(...items.map(([mark, words]) => {
+    const item = make("span", "legend-item");
+    item.append(make("span", mark), ` ${words}`);
+    return item;
+  }));
+}
+
+function myViewToggle() {
+  const toggle = make("div", "segmented segmented-wide");
+  toggle.setAttribute("role", "group");
+  toggle.setAttribute("aria-label", "My shifts view");
+  for (const [view, words] of [["week", "Week"], ["month", "Month"]]) {
+    const button = make("button", "", words);
+    button.type = "button";
+    button.setAttribute("aria-pressed", view === myShiftsView);
+    button.addEventListener("click", () => {
+      myShiftsView = view;
+      render();
+      focusOn('#my-schedule .segmented [aria-pressed="true"]');
+    });
+    toggle.appendChild(button);
+  }
+  return toggle;
+}
+
+// A month of your shifts, a dot for each. Returns the pieces to put on the page.
+function myMonth() {
+  const shown = parseDate(shownDate());
+  const head = periodHead(shown.toLocaleDateString("en-US", { month: "long", year: "numeric" }), "month", (step) => {
+    mySelectedDate = toDateText(new Date(shown.getFullYear(), shown.getMonth() + step, 1));
+  });
+  const grid = make("div", "month-grid card");
+  for (const name of WEEKDAY_NAMES) {
+    grid.appendChild(make("div", "month-weekday", name[0]));
+  }
+  const inGrid = [];
+  for (const date of monthGridDates(shown)) {
+    const dayShifts = myShiftsOn(toDateText(date));
+    inGrid.push(...dayShifts);
+    grid.appendChild(myMonthCell(date, shown.getMonth(), dayShifts));
+  }
+  return [head, grid, shiftLegend(inGrid, { dots: true })];
+}
+
+// Tapping a day shows its week.
+function myMonthCell(date, month, dayShifts) {
+  const dateText = toDateText(date);
+  const cell = make("button", "month-day");
+  cell.type = "button";
+  if (date.getMonth() !== month) cell.classList.add("other-month");
+  if (dateText === todayText()) cell.classList.add("is-today");
+  const times = dayShifts.map((s) => `${s.role} ${timeRangeText(s.start, s.end)}`).join(", ");
+  cell.setAttribute("aria-label", `${formatDay(date)}: ${times || "you don't work"}`);
+  const dots = make("span", "dots");
+  for (const shift of dayShifts) {
+    dots.appendChild(make("span", `dot status-${shift.status} ${roleClass(shift.role)}`));
+  }
+  cell.append(make("span", "day-number", date.getDate()), dots);
+  cell.addEventListener("click", () => {
+    myShiftsView = "week";
+    handleStripDayClick(dateText);
+  });
+  return cell;
 }
 
 function isThisWeek(monday) {
@@ -60,24 +151,27 @@ function isThisWeek(monday) {
 
 // "‹ Dec 21 – 27 ›"
 function weekHead(monday) {
+  return periodHead(dateRangeText(monday, addDays(monday, 6)), "week", (step) => {
+    mySelectedDate = toDateText(addDays(parseDate(shownDate()), 7 * step));
+  });
+}
+
+// Arrows around the dates, for a week or a month. move(-1 or 1) changes what's shown.
+function periodHead(words, unit, move) {
   const head = make("div", "week-head");
-  const step = (text, label, days) => {
+  const arrow = (text, label, step) => {
     const button = make("button", "icon-btn", text);
     button.type = "button";
     button.setAttribute("aria-label", label);
     button.addEventListener("click", () => {
-      handleMyWeekStep(days);
+      move(step);
+      render();
       focusOn(`.week-head [aria-label="${label}"]`); // js/app.js
     });
     return button;
   };
-  head.append(step("‹", "Previous week", -7), make("span", "range-label", dateRangeText(monday, addDays(monday, 6))), step("›", "Next week", 7));
+  head.append(arrow("‹", `Previous ${unit}`, -1), make("span", "range-label", words), arrow("›", `Next ${unit}`, 1));
   return head;
-}
-
-function handleMyWeekStep(days) {
-  mySelectedDate = toDateText(addDays(parseDate(shownDate()), days));
-  render();
 }
 
 // M T W T F S S, with the picked day filled in and a dot under days you work.

@@ -195,8 +195,11 @@ Employees:
 1. **Schedule**: a switch between **My shifts** and **Everyone**.
    - **My shifts**: the week, a **Next shift** card with Drop shift, and the week's shifts. On laptop, a
      sidebar also has open shifts to claim and the availability reminder.
-   - **Everyone**: the whole team's published shifts as Week or Month, plus List on laptop (date, time,
-     role, who is working). Week is a column per day with a card per shift. Shifts that need cover
+   - **My shifts** on a phone is **Week** or **Month** (a dot per shift; tapping a day shows its week).
+   - **Everyone**: the whole team's published shifts (date, time, role, who is working). Laptop has
+     List, Week (a column per day with a card per shift) and Month. A phone has only the week, as a
+     list of days to scroll down.
+   - Every view has a short legend of the colors it uses. Shifts that need cover
      stand out with both a color and a label.
    - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and
      (once time off exists) time-off reasons. Until logins exist, this only hides them on screen.
