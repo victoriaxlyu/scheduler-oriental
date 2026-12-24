@@ -764,6 +764,14 @@ main {
   margin: 8px 0 0;
 }
 
+/* My shifts, Month (phone): the date and one row of dots, every row the same height. */
+#my-schedule .month-day {
+  gap: 4px;
+  height: 48px;
+  min-height: 48px;
+  padding: 4px;
+}
+
 .week-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

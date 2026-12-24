@@ -28,7 +28,7 @@ call them.
 - [x] Empty state: "Nothing marked. You're available every day." with the Add preference button.
 
 ## 3. My schedule Month on phone (employee)
-- [ ] Day cells are too tall. Make them about 48px: the date number plus one row of dots, with
+- [x] Day cells are too tall. Make them about 48px: the date number plus one row of dots, with
       small padding. Same height for every row.
 
 ## 3b. My schedule Week on phone (employee)
