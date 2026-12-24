@@ -18,7 +18,7 @@ Double-click `index.html`, or on a Mac run this from the project folder:
 open index.html
 ```
 
-Use **Viewing as** at the top to switch between the manager and an employee.
+Use **Viewing as** (top right on a laptop, under **More** on a phone) to switch between the manager and an employee.
 
 ## Run the tests
 
@@ -39,6 +39,6 @@ Each test prints `PASS` or `FAIL`. Tests named "YOUR TURN" fail until that rule 
 | Folder | What's in it |
 | --- | --- |
 | `css/` | Styles |
-| `js/` | Shift and staff rules, text helpers, sample data and the page code (`app.js`, and `builder.js` for the Schedule Builder) |
+| `js/` | Shift and staff rules, text helpers, sample data and the page code (`app.js`, `my-pages.js` for the employee's own pages, and `builder.js` for the manager's Schedule) |
 | `tests/` | Tests for the rules and text helpers |
-| `docs/` | The spec, plus earlier design notes and plans |
+| `docs/` | The spec, the design (`DESIGN.md`), plus earlier design notes and plans |

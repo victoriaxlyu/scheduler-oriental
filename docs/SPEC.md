@@ -12,7 +12,7 @@ Items marked (assumed) are defaults to confirm with the manager.
   app reads the list from there.
 
 ## Staff and invites
-- **Now (sample data):** a manager-only **Staff** panel lists every employee with their roles and a
+- **Now (sample data):** a manager-only **Staff** page lists every employee with their roles and a
   status, **Invited** or **Active**. Sample employees are Active.
   - **Add employee**: name, email and roles. Saving creates the employee as Invited and shows a
     placeholder invite link with a Copy button. Nothing is sent.
@@ -25,12 +25,27 @@ Items marked (assumed) are defaults to confirm with the manager.
   their roles and shifts. Invite links expire and work only once. The invite email and account
   linking are left as TODOs in the code until then.
 
+## Opening hours
+- Set in Settings, per weekday, with a **Closed** option. Sample data: Monday to Saturday
+  10:30 AM–8:30 PM, Sunday 11:30 AM–8:30 PM.
+- **First run:** while no hours are set, the manager must enter them before anything else. The panel
+  can't be closed until they're saved.
+- Stored as `cafeSettings.openingHours`: `null` until set, then one item per weekday (0 is Sunday):
+  `{ open: "HH:MM", close: "HH:MM" }`, or `null` for closed.
+- Staff may work before opening or after closing. Shifts outside opening hours never show a warning.
+- **Day bar:** a thin bar on each day of Availability, with a colored piece for each marked time. It runs
+  from opening time or the earliest shift start, whichever is earlier, to closing time or the latest
+  shift end, whichever is later. A closed day has no bar, even if someone works it. An employee's bar
+  ignores draft shifts, so it can't hint at an unpublished schedule.
+- **Later:** special dates in Settings (closed, or different hours, for a single date), with a warning
+  when adding a shift on a closed day.
+
 ## Schedule periods
 - Default length is 2 weeks. The manager can change it.
 - A period is a **draft** until the manager publishes it. Employees only see published periods. (assumed)
 - Publishing notifies all employees.
 - The manager sets how many days before a period starts the schedule comes out. From that day until
-  it's published, a banner on every manager tab reminds them; the manager still presses Publish.
+  it's published, a banner on every manager page reminds them; the manager still presses Publish.
   (assumed: reminder, not automatic)
 - Length is 1 to 8 whole weeks. A new period starts the day after the last one ends, as a draft. A new
   length applies to periods started afterwards.
@@ -76,8 +91,8 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   cancelled. (assumed)
 - **Claim**: only an employee with the matching role, who is available and has no overlapping
   shift, can claim. `claimShift` refuses anyone without the shift's role, and anyone who marked
-  that time unavailable (`isUnavailableFor`). On Available Shifts, such a shift shows "You marked
-  this time unavailable" instead of a Claim button.
+  that time unavailable (`isUnavailableFor`). On Open shifts, such a shift says
+  why instead of showing a Claim button.
 - **Approval setting** (manager chooses):
   - On: a claim becomes `pending` until the manager approves or declines it. If declined, the shift
     goes back to `offered` (someone is still assigned) or `open` (nobody is).
@@ -85,8 +100,8 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - **Edit** (manager): changing the assigned employee clears any drop or claim; the shift becomes
   `scheduled`, or `open` if nobody. If a role change means a pending claimer no longer matches, the
   claim is cleared.
-- **Add** (manager): one dropdown per person needed. Each lists only employees with that role, plus
-  "Leave open". `details.assignedTo` is an array, with `null` for each open spot; the same person
+- **Add** (manager): a list of the employees with that role, best matches first. For one person, pick a
+  name or "Leave open". For several, tick up to that many; the rest stay open. `details.assignedTo` is an array, with `null` for each open spot; the same person
   can't be picked twice. The data keeps one shift per person. The form can add the same shift to
   several days at once (From/To dates plus weekday checkboxes, at most 92 days); `addShift` handles
   one date and is called once per date, after every date has been checked.
@@ -117,7 +132,7 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   dates were skipped. If every date is closed, the change is refused.
 - **Edit** (employee): each entry in the list has Edit, which loads it into the form.
 - **Confirming:** each employee presses **Confirm availability for [period dates]** by the due date,
-  even with nothing to mark. A reminder shows on every tab until they do. Confirming after the due
+  even with nothing to mark. A reminder shows on every page until they do. Confirming after the due
   date is allowed, even when changes are closed, and is marked **Late**. Later changes don't undo it.
   Stored as `employee.confirmations`: `[{ periodStart, confirmedOn, late }]`.
 - Any entry can have a short **note** (e.g. "out of town"), shown only to the manager and the
@@ -158,7 +173,7 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
 - The manager sees a warning when placing someone who is unavailable, and an unavailable employee
   can't claim the shift (see Shift rules).
 - Marking a date unavailable does not remove a shift already assigned. The employee must drop it
-  using the normal rules, and My Availability tells them so (on the selected days and in their
+  using the normal rules, and Availability tells them so (in the form and in their
   list of unavailable times).
 - Rules in `js/shifts.js` written by the user: `checkUnavailableEntry`, `addUnavailable`,
   `removeUnavailable`, `isUnavailableFor`, `entryCoversDate`, `entriesOverlap`, `preferenceFor`
@@ -173,76 +188,77 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   `isAvailabilityClosed`.
 
 ## Screens
-Everyone:
-1. **Schedule**: toggle between calendar view and list view (date, time, role, who is working).
-   Shifts that need cover stand out with both a color and a label.
+The look (colors, sizes, components and copy) is in [DESIGN.md](DESIGN.md).
+
+Employees:
+1. **Schedule**: a switch between **My shifts** and **Everyone**.
+   - **My shifts**: the week, a **Next shift** card with Drop shift, and the week's shifts. On laptop, a
+     sidebar also has open shifts to claim and the availability reminder.
+   - **Everyone**: the whole team's published shifts as List, Week or Month (date, time, role, who is
+     working). Shifts that need cover stand out with both a color and a label.
+   - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and
+     (once time off exists) time-off reasons. Until logins exist, this only hides them on screen.
    - **Drop form**: Drop opens a panel on the page (a bottom sheet on iPhone, a centered dialog on
      laptop), never a browser pop-up. It shows the shift's date, time and role; a required reason
-     box; a "This is sickness or an emergency" checkbox with a note not to include medical details;
+     box; an "I'm sick or it's an emergency" checkbox with a note that no medical details are needed;
      a message about what happens next that changes with the checkbox (a normal drop stays your
      responsibility until covered; an emergency drop alerts the manager); and "Drop shift" and
      "Keep my shift" buttons. Errors appear inside the form.
    - **Cancel drop**: a button on shifts the current user dropped that nobody has claimed yet.
-   - **Drop details** (manager only): on `offered`, `open` and `pending` shifts the manager sees who
-     dropped it, the reason, and Emergency or Regular drop. Other employees never see the reason.
-   - **Add, Edit, Remove shifts** (manager only): an Add shift button, and Edit and Remove on every
-     shift. Add has From/To dates and weekday checkboxes, start, end, role, number of people needed
-     and one dropdown per person (see Shift rules). Edit changes one shift: date, times, role and
-     one person. Clicking a day in the calendar opens Add with that date filled in. Remove asks for
-     confirmation on the page and names the assigned person, if there is one, then offers Undo. A
-     shift with nobody assigned is `open`. The top of the Add panel shows that day's shifts and
-     who is working, preferred, off or has no preference.
-   - **Person dropdowns** (Add and Edit) list preferred people first, then no preference, then
-     unavailable, with labels such as "Amy (preferred)" and "Ben (off 9–12)".
-   - **Grouped shifts**: shifts with the same date, times and role show as one card, e.g.
+   - **Grouped shifts**: in Everyone, shifts with the same date, times and role show as one card, e.g.
      "Kitchen 10:30 AM – 3:30 PM · 2 of 3 filled" ("filled" means someone is assigned). It is
-     collapsed, with "Needs cover" if any spot needs it, and opens to show each person with their
-     own buttons. It starts open if it involves you. Available Shifts still lists each spot.
-2. **Available Shifts**: a separate tab with every dropped or open shift and a Claim button.
-3. **My Availability** (employees only): a **List / Month** toggle, with the form below both.
-   - **Month** (the default): the upcoming period and days with a shift are marked. Unavailable days
-     have a red outline and preferred days a green one; a day with both is red. Text on the day
-     gives the full time, e.g. "✕ Off all day", "✕ Off 1:25–3:00 PM" or
-     "✓ Prefers 9:00 AM–1:00 PM". Selected days have a filled background and say "Selected".
-   - **List**: upcoming unavailable and preferred times, each with Edit and Remove (or a Closed
-     label) and a Late label if late.
-   - **Confirm**: a box at the top with the Confirm button, or the day they confirmed.
-   - **Form**: an **Unavailable / Preferred** toggle; tapped days or From/To dates (using one clears
-     the other); All day or Part of the day; Repeat weekly until a date; a note; then
-     **Mark unavailable** or **Mark preferred**. Errors appear inside the form.
+     collapsed, with "Needs cover" if any spot needs it, and opens to show each person.
+2. **Open shifts**: upcoming dropped or open shifts that match the employee's roles, each with Claim, or
+   the reason they can't claim it. Their own claims waiting for approval are listed below.
+3. **Availability**: a **Month / List** toggle.
+   - **Month** (the default): a day bar on each day. Can't work is gray with a ✕, prefer is blue with a
+     ✓, and a dot marks a day with a shift. Tapping a day opens it in List.
+   - **List**: the tapped day with its large bar, then all upcoming times, each with a ⋯ menu for Edit
+     and Remove (or a Closed label) and a Late label if late.
+   - **Confirm**: a box with the Confirm button until they confirm, then a pill by the title.
+   - **Form** (+ Add time): **Can't work / Prefer**; a date and an optional To date; All day or a start
+     and end time; repeat weekly until a date; a note. Errors appear inside the form.
    - **Preview**: a panel listing every change, with **Go back** (keeps the form filled in) and
      **Confirm changes**. If nothing would change, it says so and has no Confirm button.
 
-Manager only:
-4. **Schedule Builder**: a grid of one week, people down the side and days across, with each person's
-   shifts and availability in their row, on iPhone and laptop.
-   - An **Open** row at the top counts unfilled spots. It and the day headers stay pinned while scrolling.
-   - On iPhone, cells use short codes and symbols. A legend under the grid explains every one.
-   - Tapping an open spot lists everyone with the role: preferred, then no preference, then off, with
-     their hours in the period. One tap assigns.
-   - The page also starts periods, runs Auto-fill and publishes (see Schedule periods).
-5. **Team Availability** (in place of My Availability): each day's shifts next to its people, grouped
-   as **Working / Preferred / Off / No preference**, so the manager can staff a day without switching
-   pages.
-   - **Confirmed** box: who hasn't confirmed yet, who confirmed late and who confirmed on time.
-     It lists everyone, whatever the filters say.
-   - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks
-     everyone with it; only the people checkboxes decide who shows. Shifts always show.
-   - Each shift shows "2 of 3 filled". Days with unfilled spots are highlighted, with a text label.
-   - Toggle between **List** (each day of the period, then other upcoming dates with a shift or an
-     entry) and **Month** (shifts and names on laptop, counts on iPhone). Preferred people have a ✓
-     and a green outline, unavailable people a ✕ and a red one.
-   - Tapping a day opens Add shift with that date filled in. In Month on iPhone it opens a list of
-     the day instead, with an Add shift button. Tapping a shift opens Edit; if it has several spots,
-     the day's list opens so the manager can pick one.
-   - Late entries show a Late label and color. Notes show here.
-6. **Manage**: one tab holding the manager-only pages:
-   - **Staff**: the Staff panel above.
-   - **Requests**: claims and swaps waiting for approval, each with Approve and Decline.
-   - **Settings**: period length, availability due date and "Allow changes after the due date",
-     schedule release date, shift templates, role names (add, rename, remove), approval on/off.
-     Renaming a role updates employees, shifts and templates. A role can't be removed while an employee,
-     a template or an upcoming shift uses it.
+Manager:
+1. **Schedule**: a **Week / Month / Availability** toggle.
+   - **Week**: a grid with people down the side and days across, with each person's shifts and
+     availability in their row, on iPhone and laptop.
+     - An **Open** row at the top shows spots to fill, including shifts that need cover. On laptop it
+       and the day headers stay pinned while scrolling. The last row totals hours and open spots.
+     - On iPhone, cells use short codes and symbols. A legend under the grid explains every one.
+     - Tapping an open spot lists everyone with the role, best matches first, with their hours in the
+       period. One tap assigns. Tapping a shift opens Edit. Tapping an empty cell opens Add with
+       that date and person filled in.
+     - It also starts periods, runs Auto-fill and publishes (see Schedule periods).
+   - **Month**: every shift on a calendar. Clicking a day opens Add with that date filled in.
+   - **Availability** (Team Availability): each day's shifts next to its people, grouped as
+     **Working / Preferred / Off / No preference**.
+     - **Confirmed** box: who hasn't confirmed yet, who confirmed late and who confirmed on time.
+       It lists everyone, whatever the filters say.
+     - Filters: a checkbox per role and per person. Ticking or unticking a role ticks or unticks
+       everyone with it; only the people checkboxes decide who shows. Shifts always show.
+     - Each shift shows "2 of 3 filled". Days with unfilled spots are highlighted, with a text label.
+     - Toggle between **List** and **Month** (shifts and names on laptop, counts on iPhone).
+     - Tapping a day opens Add shift with that date filled in. In Month on iPhone it opens a list of
+       the day instead, with an Add shift button. Tapping a shift opens Edit; if it has several spots,
+       the day's list opens so the manager can pick one.
+     - Late entries show a Late label. Notes show here.
+   - **Add and Edit** open in a side panel on laptop and a bottom sheet on iPhone. Add has a date, an
+     optional To date with weekday checkboxes, start, end, role, number of people and the person list.
+     Edit changes one shift. Remove asks for confirmation and names the assigned person, if there is
+     one, then offers Undo.
+   - **Best matches first**: whoever is on the shift now, then people who prefer the time, then
+     available, then already working, then off. Within a group, fewest hours in the period first.
+   - **Drop details**: in Edit and in Requests, the manager sees who dropped a shift, the reason, and
+     Emergency or Regular drop.
+2. **Requests**: claims waiting for approval (later also swaps and time off), each with Approve and Decline.
+3. **Staff**: the Staff page above.
+4. **Settings**: opening hours, period length, availability due date and "Allow changes after the due
+   date", schedule release date, shift templates and role names (add, rename, remove); approval on/off
+   comes later. Renaming a role updates employees, shifts and templates. A role can't be removed while
+   an employee, a template or an upcoming shift uses it.
 
 ## Notifications (phone and email)
 | Event | Who is told |
@@ -260,16 +276,18 @@ Phase 6 also adds a **Changed** label on a shift that was edited after its perio
 to the affected people. (To decide in phase 6: when the label goes away.)
 
 ## Design
-- Never rely on color alone: preferred has a ✓, unavailable a ✕, and every calendar has a legend.
+- Follow [DESIGN.md](DESIGN.md). Every color and size is a CSS variable in `css/styles.css`.
+- Never rely on color alone: preferred is blue with a ✓, unavailable gray with a ✕. Red is only for
+  shifts that need someone.
 - Each page keeps its last view (e.g. List or Month) while the app is open.
 - Clean, simple and easy to navigate, with large tap targets.
-- iPhone: bottom tabs, at most 5, with list view as the default, except My Availability, which opens
-  in Month. (assumed)
-- Laptop: full calendar as the default. (assumed)
+- iPhone (under 768px): bottom tabs, at most 4, the last being **More**, which holds "Viewing as" and, for
+  the manager, Settings.
+- Laptop: the same pages in a top bar, without More.
 
 ## Build order
 1. Shift rules in `js/shifts.js`
-2. Schedule page with sample data: calendar and list views, Available Shifts tab
+2. Schedule page with sample data: calendar and list views, Open shifts tab
 3. Working Drop, Claim and Approve buttons
 4. Availability and Schedule Builder
 5. Database and logins, with permissions enforced in the database as well as on screen; invite
@@ -281,7 +299,9 @@ to the affected people. (To decide in phase 6: when the label goes away.)
 Only build the phase I ask for. Do not start later phases early.
 
 ## How we work together
-- I'm relearning JavaScript and want to write about half the code.
-- I write: shift rules and button click handlers. Leave these as TODOs with hints.
-- Claude Code writes: page layout, styling, setup, database connection.
+- I'm relearning JavaScript.
+- Claude Code writes the code, including rules and click handlers, except for at most 1–2 rule functions
+  per round that best teach how the app works. Those involve real logic, not boilerplate. Claude says
+  why it picked them, leaves them as TODOs with hints, and briefly explains the main new code.
+- This round, mine are `dayBarSegments` (`js/hours.js`) and `rankForShift` (`js/schedule.js`).
 - Use plain HTML, CSS and JavaScript for phases 1-3. Keep it beginner-readable and explain new ideas.
