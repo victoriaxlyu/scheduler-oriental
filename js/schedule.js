@@ -170,7 +170,7 @@ function startPeriod(periods, shiftList, how, data) {
     filled = copyDetails(periods[periods.length - 1], period, shiftList, employees, roles);
   } else if (how === "templates") {
     if (templates.length === 0) {
-      throw new Error("Add a template first, in Manage under Settings");
+      throw new Error("Add a template first, in Settings");
     }
     filled = shiftsFromTemplates(period, templates, employees);
   }
@@ -231,6 +231,97 @@ function shiftProblems(shift, shiftList, employees) {
     problems.push(`${shift.assignedTo} doesn't work ${shift.role}`);
   }
   return problems;
+}
+
+// ===== What each person sees =====
+
+// A person's next shift: the earliest one that hasn't ended yet, or null. A shift they dropped
+// still counts while they're assigned to it. nowTime is the time now, like "14:05".
+function nextShiftFor(name, shiftList, todayText, nowTime) {
+  const upcoming = shiftList
+    .filter((s) => s.assignedTo === name && (s.date > todayText || (s.date === todayText && s.end > nowTime)))
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  return upcoming[0] || null; // upcoming[0] is undefined when the list is empty
+}
+
+// The shifts that need someone and match this person's roles, from today on, in date order.
+// Returns [{ shift, reason }]. reason is why they can't claim it: "unavailable", "busy", or null
+// if they can.
+function openShiftsFor(person, shiftList, todayText) {
+  return shiftList
+    .filter((s) => (s.status === "offered" || s.status === "open") && s.date >= todayText &&
+      person.roles.includes(s.role) && s.assignedTo !== person.name && s.droppedBy !== person.name)
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
+    .map((shift) => {
+      let reason = null;
+      if (isUnavailableFor(person, shift)) {
+        reason = "unavailable";
+      } else if (hasOverlap(person.name, shift, shiftList)) {
+        reason = "busy";
+      }
+      return { shift, reason };
+    });
+}
+
+// The name of whoever dropped this shift, if this viewer may see it, or null.
+// Only a sick or emergency drop takes the person off the shift, so naming them would tell
+// coworkers they called in sick. The manager and the person themselves can still see it.
+function droppedByFor(shift, viewer) {
+  if (!shift.droppedBy) {
+    return null;
+  }
+  const isSickCall = shift.dropWasEmergency || shift.assignedTo === null;
+  if (isSickCall && viewer !== "Manager" && viewer !== shift.droppedBy) {
+    return null;
+  }
+  return shift.droppedBy;
+}
+
+// How many hours of work are assigned on one day.
+function hoursOnDate(shiftList, dateText) {
+  let total = 0;
+  for (const shift of shiftList) {
+    if (shift.date === dateText && shift.assignedTo !== null) {
+      total += hoursFromTime(shift.end) - hoursFromTime(shift.start);
+    }
+  }
+  return total;
+}
+
+// ----- YOUR TURN: rankForShift -----
+// tests/schedule.test.js already has tests for it. Run `node tests/schedule.test.js` until they all PASS.
+
+// Who should work this shift? Returns every person as a row, best match first:
+//   [{ person, group: "preferred", hours: 10 }, { person, group: "available", hours: 5 }, ...]
+// group is one of these, in this order:
+//   "current"    they're on this shift now (shift.assignedTo)
+//   "preferred"  they marked this time as one they'd like
+//   "available"  nothing against it
+//   "busy"       they already work another shift then
+//   "off"        they marked this time unavailable (even if they're busy too)
+// Inside a group, the fewest hours come first. If those are the same, go by name.
+
+function groupFor(person, shift, shiftList) {
+  if (shift.assignedTo === person.name) return "current";
+  if (preferenceFor(person, shift) === "off") return "off";
+  if (hasOverlap(person.name, shift, shiftList)) return "busy";
+  if (preferenceFor(person, shift) === "preferred") return "preferred";
+  return "available";
+}
+
+function rankForShift(people, shift, shiftList, period) {
+  const order = ["current", "preferred", "available", "busy", "off"];
+  const rows = people.map((person) => ({
+    person,
+    group: groupFor(person, shift, shiftList),
+    hours: hoursInPeriod(person.name, shiftList, period),
+  }));
+  rows.sort((a, b) =>
+    order.indexOf(a.group) - order.indexOf(b.group) ||
+    a.hours - b.hours ||
+    a.person.name.localeCompare(b.person.name)
+  );
+  return rows;
 }
 
 // ===== Auto-fill =====
@@ -354,5 +445,6 @@ if (typeof module !== "undefined") {
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
     hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
     releaseDate, publishReminder, publishChecklist, publishPeriod,
+    hoursFromTime, nextShiftFor, openShiftsFor, droppedByFor, hoursOnDate, rankForShift,
   };
 }

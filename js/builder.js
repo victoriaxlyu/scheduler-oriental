@@ -7,6 +7,7 @@
 
 let builderPeriodStart = null;   // the start date of the period on screen, or null to pick for you
 let builderWeek = 0;             // which week of the period: 0 is the first
+let isHoursFormTouched = false;  // has the manager typed in the Opening hours card without saving?
 let isStartPanelOpen = false;    // are the three ways to start a period showing?
 let autoFilled = [];             // the spots Auto-fill filled last time (from autoFill), for the * and Undo
 let spotDate = null;             // the spot panel: the day its open spots are listed for, or null
@@ -31,10 +32,7 @@ function showBuilderPeriod(start) {
 
 // "Jan 11 – Jan 24"
 function shortPeriodText(period) {
-  const short = { month: "short", day: "numeric" };
-  const from = parseDate(period.start).toLocaleDateString("en-US", short);
-  const to = parseDate(periodEndDate(period)).toLocaleDateString("en-US", short);
-  return `${from} – ${to}`;
+  return `${shortDate(parseDate(period.start))} – ${shortDate(parseDate(periodEndDate(period)))}`;
 }
 
 // "1 spot", "3 spots"
@@ -84,43 +82,104 @@ function hideBuilderMessages() {
 function renderBuilder() {
   const period = builderPeriod();
   const isDraft = period.status === "draft";
+  // Going to another period, or a shorter one, could leave builderWeek past the end.
+  builderWeek = Math.min(builderWeek, period.days / 7 - 1);
 
-  const select = document.getElementById("builder-period");
-  select.innerHTML = "";
-  for (const p of periods) {
-    select.append(new Option(`${shortPeriodText(p)} · ${capitalize(p.status)}`, p.start));
+  for (const button of document.querySelectorAll("[data-manager-view]")) {
+    button.setAttribute("aria-pressed", button.dataset.managerView === managerView);
   }
-  select.value = period.start;
+  document.getElementById("manager-week-view").hidden = managerView !== "week";
+  document.getElementById("manager-availability-view").hidden = managerView !== "availability";
+  // Team Availability has its own arrows and filters, so the toolbar keeps just the toggle.
+  document.getElementById("builder-nav").hidden = managerView === "availability";
+  // Under the grid: Week has every button, Availability none.
+  const isWeek = managerView === "week";
+  document.getElementById("builder-footer").hidden = managerView === "availability";
+
+  document.getElementById("builder-today").disabled = periodForDate(periods, todayText()) === null;
 
   const status = document.getElementById("builder-status");
-  const tag = document.createElement("span");
-  tag.className = isDraft ? "tag tag-draft" : "tag tag-active";
-  tag.textContent = isDraft ? "Draft" : "Published";
-  const release = dayText(releaseDate(period, scheduleSettings));
-  status.replaceChildren(tag, isDraft ? ` Due out ${release}` : ` Employees have been able to see it since ${dayText(period.publishedOn)}`);
+  status.hidden = managerView !== "week";
+  status.className = isDraft ? "pill pill-draft" : "pill pill-done";
+  status.replaceChildren(isDraft ? "Draft" : "Published");
+  if (isDraft) {
+    status.appendChild(make("span", "laptop-only", " · not visible to staff"));
+  }
+  document.getElementById("builder-status-note").hidden = !isWeek;
+  document.getElementById("builder-status-note").textContent = isDraft
+    ? `Due out ${dayText(releaseDate(period, scheduleSettings))}`
+    : `Employees have been able to see it since ${dayText(period.publishedOn)}`;
 
   const isLast = period === periods[periods.length - 1];
-  document.getElementById("builder-start-over").hidden = !isDraft || !isLast;
-  document.getElementById("builder-start-next").hidden = isStartPanelOpen;
+  document.getElementById("builder-start-over").hidden = !isWeek || !isDraft || !isLast;
+  document.getElementById("builder-start-next").hidden = !isWeek || isStartPanelOpen;
   // Auto-fill is for drafts only: in a published period, employees would see its picks at once.
-  document.getElementById("builder-auto-fill").hidden = !isDraft || isStartPanelOpen;
-  document.getElementById("builder-publish").hidden = !isDraft || isStartPanelOpen;
+  document.getElementById("builder-auto-fill").hidden = !isWeek || !isDraft || isStartPanelOpen;
+  document.getElementById("builder-publish").hidden = !isWeek || !isDraft || isStartPanelOpen;
   document.getElementById("builder-undo-fill").hidden =
-    !isDraft || !shiftsInPeriod(shifts, period).some(isAutoFilled);
+    !isWeek || !isDraft || !shiftsInPeriod(shifts, period).some(isAutoFilled);
+  if (!isWeek) {
+    hideBuilderMessages();
+  }
   renderStartPanel();
 
-  // Going to another period, or a shorter one, could leave builderWeek past the end.
-  const weeks = period.days / 7;
-  builderWeek = Math.min(builderWeek, weeks - 1);
-  document.getElementById("builder-week").textContent = `Week ${builderWeek + 1} of ${weeks}`;
-  document.getElementById("builder-prev").disabled = builderWeek === 0;
-  document.getElementById("builder-next").disabled = builderWeek === weeks - 1;
-
+  const monday = parseDate(builderDates()[0]);
+  document.getElementById("builder-week").textContent = dateRangeText(monday, addDays(monday, 6));
+  document.getElementById("builder-prev").disabled = period === periods[0] && builderWeek === 0;
+  document.getElementById("builder-next").disabled = isLast && builderWeek === period.days / 7 - 1;
   renderGrid(period);
   renderBuilderLegend();
   if (document.getElementById("publish-dialog").open) {
     renderChecklist(); // a spot may have just been fixed on top of the checklist
   }
+}
+
+// The seven dates of the week on screen.
+function builderDates() {
+  return periodDates(builderPeriod()).slice(builderWeek * 7, builderWeek * 7 + 7);
+}
+
+// Moves one week, into the next or previous period when this one runs out. step is 1 or -1.
+function stepBuilderWeek(step) {
+  const period = builderPeriod();
+  const week = builderWeek + step;
+  if (week >= 0 && week < period.days / 7) {
+    builderWeek = week;
+    return;
+  }
+  const neighbor = periods[periods.indexOf(period) + step];
+  if (neighbor) {
+    showBuilderPeriod(neighbor.start);
+    builderWeek = step > 0 ? 0 : neighbor.days / 7 - 1; // coming from the right, start at its last week
+  }
+}
+
+// The toolbar's arrows: a week at a time.
+function handleBuilderStepClick(step) {
+  stepBuilderWeek(step);
+  hideBuilderMessages();
+  render();
+}
+
+// Goes to the week today is in. The button is off if no period has today.
+function handleBuilderTodayClick() {
+  const period = periodForDate(periods, todayText());
+  showBuilderPeriod(period.start);
+  builderWeek = Math.floor(periodDates(period).indexOf(todayText()) / 7);
+  hideBuilderMessages();
+  render();
+}
+
+function handleManagerViewClick(view) {
+  managerView = view;
+  render();
+}
+
+// "+ Add shift" starts on today if it's on screen, or else the first day that is.
+function handleToolbarAddClick() {
+  const today = todayText();
+  const dates = builderDates();
+  openAddShiftForm(dates.includes(today) ? today : dates[0]);
 }
 
 // ===== Publishing =====
@@ -141,14 +200,15 @@ function renderPublishReminder() {
 // The reminder's button: goes to the period that's due, or to the ways to start it.
 function openDuePeriod() {
   const reminder = publishReminder(periods, scheduleSettings, todayText());
-  currentTab = "builder";
+  currentTab = "schedule";
+  managerView = "week";
   if (reminder.started) {
     showBuilderPeriod(reminder.period.start);
     render();
+    window.scrollTo(0, 0);
   } else {
-    openStartPanel(); // this also calls render()
+    openStartPanel(); // this also calls render(), and scrolls to the choices
   }
-  window.scrollTo(0, 0);
 }
 
 function openPublishPanel() {
@@ -230,66 +290,101 @@ function addChecklistButton(list, text, onClick) {
 const MARKS = {
   preferred: "✓",
   off: "✕",
-  partOff: "◪",
   auto: "*",
   problem: "⚠\uFE0E", // \uFE0E asks for the plain symbol instead of the colored emoji
 };
 
 function renderGrid(period) {
-  const dates = periodDates(period).slice(builderWeek * 7, builderWeek * 7 + 7);
-  const table = document.createElement("table");
-  table.className = "builder-table";
-
-  const head = document.createElement("thead");
-  const dayRow = document.createElement("tr");
-  dayRow.className = "builder-days";
-  dayRow.appendChild(headerCell("Person", "col"));
-  for (const date of dates) {
-    const cell = headerCell("", "col");
-    const day = parseDate(date);
-    const weekday = document.createElement("span");
-    weekday.textContent = day.toLocaleDateString("en-US", { weekday: "short" });
-    const number = document.createElement("span");
-    number.className = "builder-date";
-    number.textContent = day.getDate();
-    cell.replaceChildren(weekday, number);
-    cell.setAttribute("aria-label", dayText(date));
+  const dates = builderDates();
+  const staff = availabilityStaff();
+  const table = make("table", period.status === "draft" ? "builder-table is-draft" : "builder-table");
+  const addDayClass = (cell, date) => {
     if (date === todayText()) {
       cell.classList.add("is-today");
     }
+    return cell;
+  };
+
+  const head = document.createElement("thead");
+  const dayRow = make("tr", "builder-days");
+  const corner = headerCell("", "col");
+  corner.appendChild(make("span", "laptop-only", countText(staff.length, "employee")));
+  corner.setAttribute("aria-label", "Person");
+  dayRow.appendChild(corner);
+  for (const date of dates) {
+    const cell = addDayClass(headerCell("", "col"), date);
+    const day = parseDate(date);
+    cell.append(make("span", "builder-weekday laptop-only", day.toLocaleDateString("en-US", { weekday: "short" })),
+      make("span", "builder-weekday phone-only", day.toLocaleDateString("en-US", { weekday: "narrow" })),
+      make("span", "builder-date", day.getDate()));
+    cell.setAttribute("aria-label", dayText(date));
     dayRow.appendChild(cell);
   }
-  const openRow = document.createElement("tr");
-  openRow.className = "builder-open";
-  openRow.appendChild(headerCell("Open", "row"));
+  const openRow = make("tr", "builder-open");
+  const openCount = dates.reduce((sum, date) => sum + openSpotsOn(date).length, 0); // adds up the week
+  openRow.appendChild(rowHeader(openCount > 0 ? "+" : "✓", "Open", openCount > 0 ? `${openCount} to fill` : "All filled"));
   for (const date of dates) {
-    openRow.appendChild(openCell(date));
+    openRow.appendChild(addDayClass(openCell(date), date));
   }
-  // Both rows go in the <thead>, so they can stay at the top together while the page scrolls.
+  // Both rows go in the <thead>, so they can stay at the top together while the grid scrolls.
   head.append(dayRow, openRow);
 
   const body = document.createElement("tbody");
-  for (const person of availabilityStaff()) {
+  for (const person of staff) {
     const row = document.createElement("tr");
-    const name = headerCell(person.name + (person.status === "invited" ? " ?" : ""), "row");
-    const hours = document.createElement("span");
-    hours.className = "builder-hours";
-    hours.textContent = hoursText(hoursInPeriod(person.name, shifts, period));
-    name.appendChild(hours);
+    const hours = hoursText(hoursInPeriod(person.name, shifts, period));
+    const name = rowHeader(initials(person.name), person.name + (person.status === "invited" ? " ?" : ""), hours);
+    name.querySelector(".builder-sub").appendChild(make("span", "laptop-only role", ` · ${person.roles.map(capitalize).join(", ")}`));
     row.appendChild(name);
     for (const date of dates) {
-      row.appendChild(personCell(person, date));
+      row.appendChild(addDayClass(personCell(person, date), date));
     }
     body.appendChild(row);
   }
-  table.append(head, body);
-  document.getElementById("builder-grid").replaceChildren(table);
+
+  const foot = document.createElement("tfoot");
+  const totals = document.createElement("tr");
+  const label = headerCell("", "row");
+  label.append(make("span", "builder-total laptop-only", "Hours scheduled"), make("span", "builder-total laptop-only", "Open spots"),
+    make("span", "builder-total phone-only", "Hours"), make("span", "builder-total phone-only", "Open"));
+  totals.appendChild(label);
+  for (const date of dates) {
+    const open = openSpotsOn(date).length;
+    const cell = addDayClass(document.createElement("td"), date);
+    cell.append(make("span", "builder-total", hoursText(hoursOnDate(shifts, date))),
+      make("span", open > 0 ? "builder-total has-open" : "builder-total", open > 0 ? open : "–"));
+    if (open > 0) {
+      cell.lastChild.appendChild(make("span", "laptop-only", " open"));
+    }
+    totals.appendChild(cell);
+  }
+  foot.appendChild(totals);
+
+  table.append(head, body, foot);
+  // Redrawing would jump back to the start of a grid that's scrolled, so put it back after.
+  const box = document.getElementById("builder-grid");
+  const { scrollLeft, scrollTop } = box;
+  box.replaceChildren(table);
+  box.scrollLeft = scrollLeft;
+  box.scrollTop = scrollTop;
 }
 
 function headerCell(text, scope) {
-  const cell = document.createElement("th");
+  const cell = make("th", "", text);
   cell.scope = scope; // "col" heads a column, "row" heads a row
-  cell.textContent = text;
+  return cell;
+}
+
+// The start of a row: a round badge (laptop), a name, and a smaller line under it.
+function rowHeader(badge, title, detail) {
+  const cell = headerCell("", "row");
+  const box = make("div", "builder-person");
+  const mark = make("span", "avatar laptop-only", badge);
+  mark.setAttribute("aria-hidden", "true");
+  const words = make("div", "builder-person-words");
+  words.append(make("span", "builder-name", title), make("span", "builder-sub", detail));
+  box.append(mark, words);
+  cell.appendChild(box);
   return cell;
 }
 
@@ -318,9 +413,10 @@ function isAutoFilled(shift) {
   return autoFilled.some((item) => isStillAutoFilled(shift, item));
 }
 
+// The day's spots that need someone: nobody is on them, or whoever is has dropped the shift.
 // Spots nobody has claimed come first, so they're the ones offered first.
 function openSpotsOn(date) {
-  const open = shiftsOn(date).filter((s) => s.assignedTo === null);
+  const open = shiftsOn(date).filter((s) => s.assignedTo === null || s.status === "offered");
   return [...open.filter((s) => !s.claimedBy), ...open.filter((s) => s.claimedBy)];
 }
 
@@ -335,44 +431,49 @@ function spotToFill(group) {
   return group.shifts.find((s) => !s.claimedBy) || group.shifts[0];
 }
 
-// The Open row: "2!" when two spots are open that day.
+// The Open row. Phone: "2!" when two spots are open that day. Laptop: a block for each shift.
 function openCell(date) {
-  const count = openSpotsOn(date).length;
-  if (count === 0) {
-    const cell = document.createElement("td");
-    cell.className = "builder-none";
-    cell.textContent = "·";
-    cell.setAttribute("aria-label", `${dayText(date)}: no open spots`);
+  const spots = openSpotsOn(date);
+  if (spots.length === 0) {
+    const { cell, button } = buttonCell(`${dayText(date)}: no open spots. Add a shift`, () => openAddShiftForm(date));
+    addEmptyWords(button, "");
     return cell;
   }
-  // Phone: one count for the day. It lists the day's open spots, or goes straight to the people
-  // when they're all the same shift.
-  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(count, "open spot")}${claimedText(openSpotsOn(date))}`, () => openSpotPanel(date));
-  button.classList.add("has-open", "phone-only");
-  addLine(button, "builder-count", `${count}!`);
-  // Laptop: a button for each shift with open spots, e.g. "10:30 AM–3:30 PM Kitchen 2!".
-  for (const group of groupShifts(openSpotsOn(date))) {
-    const spot = document.createElement("button");
+  const { cell, button } = buttonCell(`${dayText(date)}: ${countText(spots.length, "open spot")}${claimedText(spots)}`, () => openSpotPanel(date));
+  button.classList.add("phone-only");
+  addLine(button, "cell-block block-open", `${spots.length}!`);
+  for (const group of groupShifts(spots)) {
+    const first = group.shifts[0];
+    const spot = make("button", "builder-cell laptop-only");
     spot.type = "button";
-    spot.className = "builder-cell has-open laptop-only";
-    spot.setAttribute("aria-label", `${dayText(date)}: ${countText(group.shifts.length, "open spot")}, ${spotText(group.shifts[0])}${claimedText(group.shifts)}`);
+    const isOffered = group.shifts.every((s) => s.status === "offered");
+    const words = `${group.shifts.length}! ${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}${claimedText(group.shifts)}`;
+    spot.setAttribute("aria-label", `${dayText(date)}: ${timeRangeText(first.start, first.end)}, ${words}`);
     spot.addEventListener("click", () => openPersonList(spotToFill(group).id));
-    addLine(spot, "builder-spot-time", timeRangeText(group.shifts[0].start, group.shifts[0].end));
-    addLine(spot, "role", group.shifts[0].role);
-    addLine(spot, "builder-count", `${group.shifts.length}!${claimedText(group.shifts)}`);
+    const block = addLine(spot, "cell-block block-open", "");
+    addLine(block, "shift-block-time", plainTimeRange(first.start, first.end));
+    addLine(block, "shift-block-role", words);
     cell.appendChild(spot);
   }
   return cell;
 }
 
-// What someone marked for a day: "✓", "✕", "◪", "✓◪", or "" for nothing.
+// What an empty cell says: a faint word (laptop) or a dot (phone), and "+ Add" on hover.
+function addEmptyWords(button, words) {
+  button.classList.add("is-empty");
+  addLine(button, "empty-word laptop-only", words);
+  addLine(button, "empty-word phone-only", "·");
+  addLine(button, "add-word laptop-only", "+ Add");
+}
+
+// What someone marked for a day: "✓", "✕", "✓✕", or "" for nothing.
 function availabilityMark(entries) {
   let mark = "";
   if (entries.preferred.length > 0) {
     mark += MARKS.preferred;
   }
   if (entries.off.length > 0) {
-    mark += entries.off.some((e) => e.start === null) ? MARKS.off : MARKS.partOff;
+    mark += MARKS.off;
   }
   return mark;
 }
@@ -393,37 +494,59 @@ function personCell(person, date) {
     }
   }
   words.push(...uniqueTimes(entries.preferred).map((e) => `prefers ${entryTimeText(e)}`));
-  words.push(...uniqueTimes(entries.off).map((e) => `off ${entryTimeText(e)}`));
+  words.push(...uniqueTimes(entries.off).map((e) => `can't work ${entryTimeText(e)}`));
   if (words.length === 0) {
     words.push("nothing marked");
   }
 
-  // One shift opens Edit. Anything else opens the day's list, which has every shift and Add shift.
-  const { cell, button } = buttonCell(`${person.name}, ${dayText(date)}: ${words.join(", ")}`, () => {
+  // One shift opens Edit, several open the day's list, and none opens Add with this person picked.
+  const action = myShifts.length === 0 ? ". Add a shift" : "";
+  const { cell, button } = buttonCell(`${person.name}, ${dayText(date)}: ${words.join(", ")}${action}`, () => {
     if (myShifts.length === 1) {
       openEditShiftForm(myShifts[0].id);
-    } else {
+    } else if (myShifts.length > 1) {
       openDayList(date);
+    } else {
+      openAddShiftForm(date, person.name);
     }
   });
 
   for (const shift of myShifts) {
     const hasProblem = shiftProblems(shift, shifts, employees).length > 0;
-    const line = addLine(button, hasProblem ? "builder-shift has-problem" : "builder-shift", "");
     const flags = (hasProblem ? MARKS.problem : "") + (isAutoFilled(shift) ? MARKS.auto : "");
-    addLine(line, "phone-only", codes[shift.role] || shift.role.slice(0, 2).toUpperCase());
-    addLine(line, "laptop-only", timeRangeText(shift.start, shift.end));
-    addLine(line, "laptop-only role", shift.role);
-    addLine(line, "builder-flag", flags);
+    const block = addLine(button, `cell-block ${roleClass(shift.role)}${hasProblem ? " has-problem" : ""}`, "");
+    addLine(block, "phone-only", codes[shift.role] || shift.role.slice(0, 2).toUpperCase());
+    addLine(block, "shift-block-time laptop-only", plainTimeRange(shift.start, shift.end));
+    addLine(block, "shift-block-role laptop-only role", shift.role);
+    if (shift.status === "offered" || shift.status === "pending") {
+      addLine(block, shift.status === "offered" ? "shift-block-note is-need laptop-only" : "shift-block-note laptop-only", STATUS_LABELS[shift.status]);
+    }
+    if (flags) {
+      addLine(block, "builder-flag", flags);
+    }
   }
   const mark = availabilityMark(entries);
   if (mark !== "") {
     const isOff = entries.off.length > 0;
-    addLine(button, isOff ? "builder-mark off-label" : "builder-mark preferred-label", mark);
+    const block = addLine(button, `cell-block ${isOff ? "block-off" : "block-preferred"}${myShifts.length > 0 ? " is-small" : ""}`, "");
+    addLine(block, "phone-only", mark);
+    addLine(block, "laptop-only", availabilityWords(entries));
+    if (myShifts.length === 0) {
+      addLine(button, "add-word laptop-only", "+ Add");
+    }
   } else if (myShifts.length === 0) {
-    addLine(button, "builder-mark builder-none", "·");
+    addEmptyWords(button, "Available");
   }
   return cell;
+}
+
+// "✓ Prefers all day", "✕ 9–12 · Class", or both.
+function availabilityWords(entries) {
+  const short = (e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end));
+  return [
+    ...uniqueTimes(entries.off).map((e) => `${MARKS.off} ${short(e)}${e.note ? ` · ${e.note}` : ""}`),
+    ...uniqueTimes(entries.preferred).map((e) => `${MARKS.preferred} Prefers ${short(e)}`),
+  ].join(", ");
 }
 
 // ===== Filling a spot by hand =====
@@ -447,52 +570,35 @@ function openSpotPanel(date) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "spot-choice";
-    addLine(button, "spot-name role", group.shifts[0].role);
+    button.appendChild(roleChip(group.shifts[0].role));
     addLine(button, "spot-detail", `${timeRangeText(group.shifts[0].start, group.shifts[0].end)} · ${group.shifts.length} open${claimedText(group.shifts)}`);
     button.addEventListener("click", () => openPersonList(spotToFill(group).id));
     choices.appendChild(button);
   }
 }
 
-// Everyone with the role: preferred first, then no preference, then off (sortedPeople).
+// Everyone with the role, best matches first (rankedPeople in js/app.js). One tap assigns.
 function openPersonList(shiftId) {
   const shift = findShift(shiftId);
-  showSpotPanel("Who works this?", true);
+  showSpotPanel("Fill open spot", true);
   fillShiftPreview(document.getElementById("spot-preview"), shift);
-  const period = periodForDate(periods, shift.date);
   const choices = document.getElementById("spot-choices");
-  // Someone may already be waiting for an answer. Say so before the manager picks anyone else.
-  if (shift.claimedBy) {
-    const note = document.createElement("p");
-    note.className = "form-warning";
-    note.textContent = `${shift.claimedBy} has claimed this and is waiting for your answer. Picking someone else cancels the claim.`;
-    choices.appendChild(note);
-    addButton(choices, `Approve ${shift.claimedBy}`, () => handleApproveInBuilderClick(shift.id), true);
+  const dropped = dropDetails(shift);
+  if (dropped) {
+    choices.appendChild(dropped);
   }
-  const people = employees.filter((e) => e.roles.includes(shift.role));
+  choices.append(...claimNotice(shift, () => handleApproveInBuilderClick(shift.id))); // js/app.js
+  choices.appendChild(make("p", "field-label", "Suggested · best matches first"));
+  // Whoever dropped it is still on it, so picking them again would change nothing.
+  const people = employees.filter((e) => e.roles.includes(shift.role) && e.name !== shift.assignedTo);
   if (people.length === 0) {
-    choices.insertAdjacentHTML("beforeend", `<p class="empty">Nobody has this role yet.</p>`);
+    choices.appendChild(make("p", "empty", "Nobody else has this role yet."));
   }
-  for (const row of sortedPeople(people, [shift.date], shift.start, shift.end)) {
-    const { person } = row;
-    const button = document.createElement("button");
+  for (const row of rankedPeople(people, shift, [shift.date])) {
+    const button = make("button", "person-row");
     button.type = "button";
-    button.className = "spot-choice";
-    const mark = { preferred: `${MARKS.preferred} `, off: `${MARKS.off} `, none: "" }[row.preference];
-    addLine(button, "spot-name", mark + personLabel(row, entriesOn(person, shift.date), 1));
-    const details = [];
-    if (period) {
-      details.push(`${hoursText(hoursInPeriod(person.name, shifts, period))} this period`);
-    }
-    if (person.status === "invited") {
-      details.push("invite pending");
-    }
-    addLine(button, "spot-detail", details.join(" · "));
-    if (hasOverlap(person.name, shift, shifts)) {
-      const busy = shiftsOn(shift.date).filter((s) => s.assignedTo === person.name && s.start < shift.end && shift.start < s.end);
-      addLine(button, "spot-detail spot-busy", `${MARKS.problem} Already works ${busy.map(spotText).join(", ")}`);
-    }
-    button.addEventListener("click", () => handlePickPersonClick(shift.id, person.name));
+    button.append(...personRowParts(row));
+    button.addEventListener("click", () => handlePickPersonClick(shift.id, row.person.name));
     choices.appendChild(button);
   }
 }
@@ -523,34 +629,37 @@ function showSpotError(message) {
   error.hidden = false;
 }
 
-// Every code and symbol, explained. Role codes follow the roles in Settings.
+// What the colors, letters and symbols mean. Role colors and letters follow the roles in Settings.
+// Auto-filled, Invite pending and Dashed = draft are only listed while the grid can show them.
 function renderBuilderLegend() {
-  const legend = document.getElementById("builder-legend");
-  legend.innerHTML = "";
   const codes = roleCodes(roles);
   const items = [
-    ...roles.map((role) => [codes[role], capitalize(role)]),
-    ["2!", "Open spots that day"],
-    [MARKS.preferred, "Prefers to work"],
-    [MARKS.off, "Off all day"],
-    [MARKS.partOff, "Off part of the day"],
-    [MARKS.problem, "Problem: off, double-booked or wrong role"],
-    [MARKS.auto, "Auto-filled: check it"],
-    ["·", "Nothing marked"],
-    ["10h", "Hours in this period"],
-    ["?", "Invite pending (after a name)"],
+    ...roles.map((role) => [codes[role], capitalize(role), roleClass(role)]),
+    ["1!", "Open", "block-open"],
+    [MARKS.off, "Can't work", "block-off"],
+    [MARKS.preferred, "Prefers", "block-preferred"],
+    [MARKS.problem, "Problem", ""],
   ];
-  for (const [code, meaning] of items) {
-    const item = document.createElement("span");
-    addLine(item, "legend-code", code);
-    item.append(` ${meaning}`);
-    legend.appendChild(item);
+  if (shiftsInPeriod(shifts, builderPeriod()).some(isAutoFilled)) {
+    items.push([MARKS.auto, "Auto-filled", ""]);
   }
+  if (availabilityStaff().some((person) => person.status === "invited")) {
+    items.push(["?", "Invite pending", ""]);
+  }
+  if (builderPeriod().status === "draft" && builderDates().some((date) => shiftsOn(date).length > 0)) {
+    items.push(["", "Dashed = draft", "is-dashed"]);
+  }
+  const legend = document.getElementById("builder-legend");
+  legend.replaceChildren(...items.map(([code, meaning, colors]) => {
+    const item = make("span", "legend-item");
+    item.append(make("span", `legend-code ${colors}`, code), ` ${meaning}`);
+    return item;
+  }));
 }
 
 // The three ways to start the next period.
 function renderStartPanel() {
-  document.getElementById("start-form").hidden = !isStartPanelOpen;
+  document.getElementById("start-form").hidden = !isStartPanelOpen || managerView !== "week";
   const last = periods[periods.length - 1];
   document.getElementById("start-title").textContent = `Start ${shortPeriodText(nextPeriod(periods, scheduleSettings))}`;
   document.getElementById("start-copy-note").textContent =
@@ -562,6 +671,8 @@ function openStartPanel() {
   isStartPanelOpen = true;
   hideBuilderMessages();
   render();
+  // It opens under the grid, which can be off screen.
+  document.getElementById("start-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // ----- Start over -----
@@ -578,9 +689,93 @@ function closeClearPanel() {
   document.getElementById("clear-dialog").close();
 }
 
-// ===== Settings: period length, release date and templates (in Manage) =====
+// ===== Settings: opening hours =====
+
+const HOURS_DAYS = [1, 2, 3, 4, 5, 6, 0]; // Monday first. The numbers are the ones getDay() gives.
+
+// One row per weekday: opening and closing times, and a Closed box. hours is null for empty rows.
+// Used by the Settings card and the first-run panel.
+function fillHoursRows(box, hours) {
+  box.replaceChildren();
+  for (const day of HOURS_DAYS) {
+    const name = FULL_WEEKDAY_NAMES[day];
+    const row = make("div", "hours-row");
+    row.dataset.day = day;
+    const times = make("div", "hours-times");
+    const addTime = (key, label) => {
+      const input = document.createElement("input");
+      input.type = "time";
+      input.dataset.key = key; // "open" or "close", for readHoursRows
+      input.value = hours && hours[day] ? hours[day][key] : "";
+      input.setAttribute("aria-label", `${name}, ${label}`);
+      times.appendChild(input);
+    };
+    addTime("open", "opens");
+    times.appendChild(make("span", "", "–"));
+    addTime("close", "closes");
+
+    const label = make("label", "hours-closed");
+    const closed = document.createElement("input");
+    closed.type = "checkbox";
+    closed.checked = hours !== null && hours[day] === null;
+    closed.setAttribute("aria-label", `${name}, closed`);
+    closed.addEventListener("change", () => {
+      times.hidden = closed.checked;
+    });
+    times.hidden = closed.checked;
+    label.append(closed, " Closed");
+    row.append(make("span", "hours-day", name), times, label);
+    box.appendChild(row);
+  }
+}
+
+// What the rows say now, in the shape setOpeningHours expects.
+function readHoursRows(box) {
+  const hours = {};
+  for (const row of box.querySelectorAll(".hours-row")) {
+    const isClosed = row.querySelector('input[type="checkbox"]').checked;
+    hours[row.dataset.day] = isClosed ? null : {
+      open: row.querySelector('[data-key="open"]').value,
+      close: row.querySelector('[data-key="close"]').value,
+    };
+  }
+  return hours;
+}
+
+// First run: no hours yet, so ask the manager before anything else. render() calls this every time.
+function askForOpeningHours() {
+  const dialog = document.getElementById("hours-dialog");
+  if (isManager() && cafeSettings.openingHours === null && !dialog.open) {
+    fillHoursRows(dialog.querySelector(".hours-rows"), null);
+    dialog.showModal();
+  }
+}
+
+// Save, in the Settings card or the first-run panel. event.target is whichever form it was.
+function handleOpeningHoursSubmit(event) {
+  event.preventDefault(); // stop the page from reloading
+  const form = event.target;
+  const error = form.querySelector(".form-error");
+  try {
+    setOpeningHours(cafeSettings, readHoursRows(form.querySelector(".hours-rows")));
+    error.hidden = true;
+    isHoursFormTouched = false;
+    document.getElementById("hours-dialog").close(); // does nothing if it isn't open
+    render();
+    document.getElementById("hours-saved").textContent = form.id === "hours-form" ? "✓ Saved" : "";
+  } catch (problem) {
+    error.textContent = problem.message;
+    error.hidden = false;
+  }
+}
+
+// ===== Settings: period length, release date and templates =====
 
 function renderScheduleSettings() {
+  // Don't replace times the manager is still typing.
+  if (!isHoursFormTouched) {
+    fillHoursRows(document.querySelector("#hours-form .hours-rows"), cafeSettings.openingHours);
+  }
   // Leave the numbers alone while an error is showing, so the typo stays visible.
   if (document.getElementById("period-settings-error").hidden) {
     document.getElementById("period-weeks").value = scheduleSettings.periodDays / 7;
@@ -737,7 +932,9 @@ function renderUsualPeople(keepNames) {
     }
     const kept = keepNames[i];
     select.value = kept && hasRole(kept, role) ? kept : "";
-    box.append(label, select);
+    const field = make("div", "field");
+    field.append(label, select);
+    box.appendChild(field);
   }
 }
 
@@ -771,19 +968,13 @@ function hideTemplateError() {
 // ===== Set up the controls once (called from setUp in js/app.js) =====
 
 function setUpBuilder() {
-  document.getElementById("builder-period").addEventListener("change", (event) => {
-    showBuilderPeriod(event.target.value);
-    hideBuilderMessages();
-    render();
-  });
-  document.getElementById("builder-prev").addEventListener("click", () => {
-    builderWeek--;
-    render();
-  });
-  document.getElementById("builder-next").addEventListener("click", () => {
-    builderWeek++;
-    render();
-  });
+  document.getElementById("builder-prev").addEventListener("click", () => handleBuilderStepClick(-1));
+  document.getElementById("builder-next").addEventListener("click", () => handleBuilderStepClick(1));
+  document.getElementById("builder-today").addEventListener("click", handleBuilderTodayClick);
+  document.getElementById("add-shift-btn").addEventListener("click", handleToolbarAddClick);
+  for (const button of document.querySelectorAll("[data-manager-view]")) {
+    button.addEventListener("click", () => handleManagerViewClick(button.dataset.managerView));
+  }
 
   // Filling spots
   document.getElementById("builder-auto-fill").addEventListener("click", handleAutoFillClick);
@@ -818,6 +1009,20 @@ function setUpBuilder() {
   document.getElementById("clear-keep").addEventListener("click", closeClearPanel);
   document.getElementById("clear-confirm").addEventListener("click", handleStartOverConfirm);
   closeOnBackdropClick(document.getElementById("clear-dialog"), closeClearPanel);
+
+  // Opening hours. Escape sends "cancel", which we stop. Pressing it twice closes the panel anyway
+  // in Chrome, so "close" opens it again until the hours are saved.
+  const hoursDialog = document.getElementById("hours-dialog");
+  hoursDialog.addEventListener("cancel", (event) => event.preventDefault());
+  hoursDialog.addEventListener("close", askForOpeningHours);
+  document.getElementById("first-hours-form").addEventListener("submit", handleOpeningHoursSubmit);
+  document.getElementById("hours-form").addEventListener("submit", handleOpeningHoursSubmit);
+  document.getElementById("hours-form").addEventListener("input", () => {
+    isHoursFormTouched = true;
+    document.getElementById("hours-saved").textContent = "";
+  });
+  // The tab links on phones
+  document.getElementById("more-settings").addEventListener("click", () => goToTab("settings"));
 
   // Settings
   document.getElementById("period-weeks").addEventListener("change", handlePeriodSettingsChange);

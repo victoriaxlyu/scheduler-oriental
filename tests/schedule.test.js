@@ -5,6 +5,7 @@ const {
   shiftsFromTemplates, copyDetails, startPeriod, startOver, setPeriodSettings,
   hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
   releaseDate, publishReminder, publishChecklist, publishPeriod,
+  nextShiftFor, openShiftsFor, droppedByFor, hoursOnDate, rankForShift,
 } = require("../js/schedule.js");
 const { canWork, hasOverlap, visibleShifts } = require("../js/shifts.js");
 const assert = require("node:assert");
@@ -553,6 +554,98 @@ test("publishPeriod lets employees see its shifts", () => {
 
 test("publishPeriod refuses a period that's already out", () => {
   assert.throws(() => publishPeriod(makePeriods()[0], TODAY), /This period is already published/);
+});
+
+// ===== What each person sees =====
+
+test("nextShiftFor returns the earliest shift that hasn't ended", () => {
+  const list = [makeShift(2, "2027-01-13"), makeShift(1, MONDAY)];
+  assert.strictEqual(nextShiftFor("Amy", list, MONDAY, "12:00").id, 1); // still working
+  assert.strictEqual(nextShiftFor("Amy", list, MONDAY, "15:30").id, 2); // just finished
+});
+
+test("nextShiftFor counts a dropped shift that's still yours", () => {
+  assert.strictEqual(nextShiftFor("Amy", [makeShift(1, MONDAY, { status: "offered", droppedBy: "Amy" })], MONDAY, "08:00").id, 1);
+});
+
+test("nextShiftFor is null when there's nothing coming up", () => {
+  const list = [makeShift(1, "2027-01-10"), makeShift(2, "2027-01-12", { assignedTo: "Ben" })];
+  assert.strictEqual(nextShiftFor("Amy", list, MONDAY, "08:00"), null);
+});
+
+const vacantSpot = (id, date, changes) => makeShift(id, date, { assignedTo: null, status: "open", ...changes });
+
+test("openShiftsFor lists shifts that need someone with your role, from today on, in order", () => {
+  const list = [
+    vacantSpot(1, "2027-01-13"),
+    makeShift(2, "2027-01-12", { assignedTo: "Ben", status: "offered", droppedBy: "Ben" }),
+    vacantSpot(3, "2027-01-12", { role: "cashier" }),                                 // another role
+    vacantSpot(4, "2027-01-10"),                                                      // past
+    vacantSpot(5, "2027-01-14", { status: "pending", claimedBy: "Ben" }),             // already claimed
+    makeShift(6, "2027-01-15"),                                                     // Amy's own
+    vacantSpot(7, "2027-01-16", { droppedBy: "Amy" }),                                // Amy dropped it
+    makeShift(8, "2027-01-17", { status: "offered", droppedBy: "Amy" }),            // still Amy's
+  ];
+  assert.deepStrictEqual(openShiftsFor(person("Amy", ["kitchen"]), list, MONDAY).map((r) => [r.shift.id, r.reason]), [[2, null], [1, null]]);
+});
+
+test("openShiftsFor says why you can't claim one: unavailable first, then busy", () => {
+  const amy = person("Amy", ["kitchen"], { unavailable: [entry("2027-01-12", null, null)] });
+  const list = [vacantSpot(1, "2027-01-12"), makeShift(2, "2027-01-12"), vacantSpot(3, "2027-01-13"), makeShift(4, "2027-01-13")];
+  assert.deepStrictEqual(openShiftsFor(amy, list, MONDAY).map((r) => r.reason), ["unavailable", "busy"]);
+});
+
+test("droppedByFor hides who called in sick from coworkers", () => {
+  const sick = vacantSpot(1, MONDAY, { droppedBy: "Carla", dropWasEmergency: true });
+  assert.strictEqual(droppedByFor(sick, "Amy"), null);
+  assert.strictEqual(droppedByFor({ ...sick, status: "pending", claimedBy: "Eli" }, "Amy"), null);
+  assert.strictEqual(droppedByFor(sick, "Manager"), "Carla");
+  assert.strictEqual(droppedByFor(sick, "Carla"), "Carla");
+});
+
+test("droppedByFor shows an ordinary drop to everyone", () => {
+  const offered = makeShift(1, MONDAY, { assignedTo: "Ben", status: "offered", droppedBy: "Ben" });
+  assert.strictEqual(droppedByFor(offered, "Amy"), "Ben");
+  assert.strictEqual(droppedByFor(makeShift(2, MONDAY), "Amy"), null);
+});
+
+test("hoursOnDate adds up the shifts that have someone", () => {
+  const list = [makeShift(1, MONDAY), makeShift(2, MONDAY, { assignedTo: "Ben" }), vacantSpot(3, MONDAY), makeShift(4, "2027-01-12")];
+  assert.strictEqual(hoursOnDate(list, MONDAY), 10);
+});
+
+// ----- YOUR TURN: these FAIL until you write rankForShift in js/schedule.js -----
+
+test("YOUR TURN (rankForShift): the groups come in the right order", () => {
+  const spot = makeShift(1, MONDAY, { assignedTo: "Ana" });
+  const people = [
+    person("Off", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] }),
+    person("Busy", ["kitchen"]),
+    person("Free", ["kitchen"]),
+    person("Keen", ["kitchen"], { preferred: [entry(MONDAY, null, null)] }),
+    person("Ana", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] }), // on it now, even though off
+  ];
+  const list = [spot, makeShift(2, MONDAY, { assignedTo: "Busy" })];
+  assert.deepStrictEqual(rankForShift(people, spot, list, makePeriods()[1]).map((r) => [r.person.name, r.group]),
+    [["Ana", "current"], ["Keen", "preferred"], ["Free", "available"], ["Busy", "busy"], ["Off", "off"]]);
+});
+
+test("YOUR TURN (rankForShift): busy and off counts as off, and busy beats preferred", () => {
+  const people = [
+    person("Both", ["kitchen"], { unavailable: [entry(MONDAY, null, null)] }),
+    person("Keen", ["kitchen"], { preferred: [entry(MONDAY, null, null)] }),
+  ];
+  const list = [makeShift(2, MONDAY, { assignedTo: "Both" }), makeShift(3, MONDAY, { assignedTo: "Keen" })];
+  assert.deepStrictEqual(rankForShift(people, vacantSpot(1, MONDAY), list, makePeriods()[1]).map((r) => [r.person.name, r.group]),
+    [["Keen", "busy"], ["Both", "off"]]);
+});
+
+test("YOUR TURN (rankForShift): fewest hours first, then by name", () => {
+  const people = [person("Cy", ["kitchen"]), person("Bo", ["kitchen"]), person("Al", ["kitchen"])];
+  const list = [makeShift(2, "2027-01-12", { assignedTo: "Al" })];
+  const rows = rankForShift(people, vacantSpot(1, MONDAY), list, makePeriods()[1]);
+  assert.deepStrictEqual(rows.map((r) => [r.person.name, r.hours]), [["Bo", 0], ["Cy", 0], ["Al", 5]]);
+  assert.deepStrictEqual(people.map((p) => p.name), ["Cy", "Bo", "Al"]); // the list passed in keeps its order
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

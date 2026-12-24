@@ -7,297 +7,374 @@
        (css/styles.css adds padding so nothing important is hidden there). -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Oriental Cafe Scheduler</title>
+  <!-- Inter, the design's font. Without internet the page falls back to the system font. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <!-- The icons. <symbol> draws nothing by itself: <use href="#icon-calendar"> puts a copy on the page. -->
+  <svg class="icon-defs" aria-hidden="true">
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="icon-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+    <symbol id="icon-inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 3h5L16 13h5"/></symbol>
+    <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 2.9-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 15c1.9.8 3 2.6 3 5"/></symbol>
+    <symbol id="icon-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></symbol>
+  </svg>
+
   <header class="top-bar">
-    <h1>Oriental Cafe</h1>
-    <label class="user-picker">
-      Viewing as
-      <select id="user-select"></select>
+    <p class="brand">Oriental Cafe</p>
+
+    <!-- One set of tabs: a bar at the bottom on phones, links at the top on laptops (css/styles.css).
+         js/app.js shows the ones each person has. -->
+    <nav class="tabs" aria-label="Main">
+      <button type="button" class="tab" data-tab="schedule">
+        <svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>
+        <span id="schedule-tab-label">Schedule</span>
+      </button>
+      <button type="button" class="tab" data-tab="open-shifts">
+        <svg class="icon" aria-hidden="true"><use href="#icon-plus-circle"/></svg>
+        <span>Open shifts</span> <span id="open-shifts-count" class="count"></span>
+      </button>
+      <button type="button" class="tab" data-tab="my-availability">
+        <svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg>
+        <span>Availability</span>
+      </button>
+      <button type="button" class="tab tab-staff" data-tab="staff">
+        <svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>
+        <span>Staff</span>
+      </button>
+      <button type="button" class="tab" data-tab="requests">
+        <svg class="icon" aria-hidden="true"><use href="#icon-inbox"/></svg>
+        <span>Requests</span> <span id="requests-count" class="count"></span>
+      </button>
+      <button type="button" class="tab tab-last" data-tab="settings">
+        <svg class="icon" aria-hidden="true"><use href="#icon-gear"/></svg>
+        <span>Settings</span>
+      </button>
+      <button type="button" class="tab tab-last" data-tab="more">
+        <svg class="icon" aria-hidden="true"><use href="#icon-more"/></svg>
+        <span>More</span>
+      </button>
+    </nav>
+
+    <!-- On phones, js/app.js moves this into the More page. -->
+    <label class="user-picker" id="user-picker">
+      <span id="user-avatar" class="avatar" aria-hidden="true"></span>
+      <span class="user-picker-label">Viewing as</span>
+      <select id="user-select" aria-label="Viewing as"></select>
     </label>
   </header>
 
-  <!-- Tabs: at the bottom on iPhone, across the top on laptop (see css/styles.css). -->
-  <nav class="tabs" aria-label="Main">
-    <button type="button" class="tab" data-tab="schedule">Schedule</button>
-    <button type="button" class="tab" data-tab="available">
-      Available Shifts <span id="available-count" class="count"></span>
-    </button>
-    <!-- js/app.js shows My Availability to employees, and the last three to the manager. -->
-    <button type="button" class="tab" data-tab="my-availability">My Availability</button>
-    <button type="button" class="tab" data-tab="team-availability">Team Availability</button>
-    <button type="button" class="tab" data-tab="builder">Builder</button>
-    <button type="button" class="tab" data-tab="manage">Manage</button>
-  </nav>
-
   <main>
     <!-- Employees see this on the other tabs until they confirm. -->
-    <div id="confirm-reminder" class="avail-banner confirm-reminder" role="status" hidden>
+    <div id="confirm-reminder" class="note reminder" role="status" hidden>
       <span id="confirm-reminder-text"></span>
       <button type="button" id="confirm-reminder-btn">Review and confirm</button>
     </div>
 
     <!-- The manager sees this on every tab once a schedule is due out. -->
-    <div id="publish-reminder" class="avail-banner confirm-reminder" role="status" hidden>
+    <div id="publish-reminder" class="note reminder" role="status" hidden>
       <span id="publish-reminder-text"></span>
-      <button type="button" id="publish-reminder-btn">Open Builder</button>
+      <button type="button" id="publish-reminder-btn">Open schedule</button>
     </div>
 
+    <!-- ===== My schedule (employees): js/my-pages.js draws it ===== -->
     <section id="schedule-tab">
-      <div class="controls">
-        <div class="view-toggle" role="group" aria-label="View">
-          <button type="button" data-view="list">List</button>
-          <button type="button" data-view="week">Week</button>
-          <button type="button" data-view="month">Month</button>
+      <div class="page-head">
+        <h1 class="page-title">My schedule</h1>
+        <div class="segmented" role="group" aria-label="Whose shifts">
+          <button type="button" data-scope="mine">My shifts</button>
+          <button type="button" data-scope="everyone">Everyone</button>
         </div>
-
-        <div class="date-nav" id="date-nav">
-          <button type="button" id="prev-btn">‹ Prev</button>
-          <span id="range-label"></span>
-          <button type="button" id="today-btn">Today</button>
-          <button type="button" id="next-btn">Next ›</button>
-        </div>
-
-        <!-- Manager only: js/app.js shows it when "Viewing as" is Manager. -->
-        <button type="button" id="add-shift-btn" class="btn-primary" hidden>+ Add shift</button>
       </div>
 
-      <!-- js/app.js fills this in with the list, week or month view. -->
-      <div id="schedule-view"></div>
-      <p id="schedule-legend" class="avail-legend">
-        <span><span class="legend-swatch swatch-scheduled"></span> Scheduled</span>
-        <span><span class="legend-swatch swatch-offered"></span> Needs cover: still assigned</span>
-        <span><span class="legend-swatch swatch-open"></span> Open: nobody assigned</span>
-        <span><span class="legend-swatch swatch-pending"></span> Pending approval</span>
-      </p>
+      <div id="my-schedule"></div>
+
+      <div id="everyone-schedule" hidden>
+        <div class="controls">
+          <!-- Laptop only: on a phone, Everyone is always the week, as a list of days. -->
+          <div class="segmented laptop-only" role="group" aria-label="View">
+            <button type="button" data-view="list">List</button>
+            <button type="button" data-view="week">Week</button>
+            <button type="button" data-view="month">Month</button>
+          </div>
+          <div class="date-nav" id="date-nav">
+            <button type="button" id="prev-btn" class="icon-btn" aria-label="Previous">‹</button>
+            <span id="range-label" class="range-label"></span>
+            <button type="button" id="next-btn" class="icon-btn" aria-label="Next">›</button>
+            <button type="button" id="today-btn">Today</button>
+          </div>
+        </div>
+        <!-- js/app.js fills this in with the list, week or month view. -->
+        <div id="schedule-legend" class="legend"></div>
+        <div id="schedule-view"></div>
+      </div>
     </section>
 
-    <section id="available-tab" hidden>
-      <h2 class="tab-title">Available Shifts</h2>
-      <p class="tab-help">Shifts that need cover, plus claims waiting for approval.</p>
-      <div id="available-list"></div>
+    <!-- ===== Open shifts (employees): js/my-pages.js draws it ===== -->
+    <section id="open-shifts-tab" class="narrow-page" hidden>
+      <h1 class="page-title">Open shifts</h1>
+      <p class="page-help">Shifts that match your roles.</p>
+      <div id="open-shifts-list"></div>
     </section>
 
-    <!-- ===== My Availability (employees) ===== -->
-    <section id="my-availability-tab" hidden>
-      <h2 class="tab-title">My Availability</h2>
+    <!-- ===== Availability (employees) ===== -->
+    <section id="my-availability-tab" class="narrow-page" hidden>
+      <div class="page-head">
+        <h1 class="page-title">Availability</h1>
+        <span id="avail-status" class="pill"></span>
+      </div>
       <p id="my-avail-banner" class="avail-banner"></p>
-      <div id="confirm-box" class="confirm-box">
+      <div id="confirm-box" class="card confirm-box">
         <p id="confirm-text"></p>
         <!-- Calls handleConfirmAvailabilityClick (bottom of js/app.js). -->
         <button type="button" id="confirm-btn" class="btn-primary"></button>
       </div>
-      <p class="tab-help">
-        Mark when you can't work, or when you'd prefer to. Preferred is only a hint for the manager.
-        This doesn't remove shifts you already have: to get out of one, use Drop on the Schedule tab.
-      </p>
 
-      <div class="controls">
-        <div class="view-toggle avail-view-toggle" role="group" aria-label="View">
-          <button type="button" data-my-view="list">List</button>
-          <button type="button" data-my-view="month">Month</button>
-        </div>
-        <div class="date-nav month-nav" id="my-avail-nav">
-          <button type="button" id="my-avail-prev">‹ Prev</button>
-          <span id="my-avail-month" class="month-label"></span>
-          <button type="button" id="my-avail-next">Next ›</button>
-        </div>
+      <div class="segmented segmented-wide" role="group" aria-label="View">
+        <button type="button" data-my-view="month">Month</button>
+        <button type="button" data-my-view="list">List</button>
       </div>
-
       <p id="avail-skipped" class="form-warning" role="status" hidden></p>
+
       <div id="my-avail-month-view">
-        <div id="my-avail-calendar" class="month-grid avail-grid"></div>
-        <p class="avail-legend">
-        <span><span class="legend-swatch swatch-off"></span> ✕ Off</span>
-        <span><span class="legend-swatch swatch-preferred"></span> ✓ Preferred</span>
-        <span><span class="legend-swatch swatch-period"></span> Upcoming period</span>
-        <span><span class="shift-mark">Shift</span> You work</span>
-        <span><span class="legend-swatch swatch-selected"></span> Selected</span>
-        </p>
-      </div>
-      <div id="my-avail-list-view">
-        <h3 class="avail-heading">My times</h3>
-        <p id="avail-list-error" class="form-error" role="alert" hidden></p>
-        <ul id="my-avail-list" class="avail-list"></ul>
-      </div>
-
-      <!-- novalidate: errors show inside the form, not as browser bubbles. -->
-      <form id="avail-form" class="avail-form" novalidate>
-        <p id="avail-editing" class="avail-selected" hidden></p>
-        <fieldset class="avail-when">
-          <legend class="field-label">Mark this time as</legend>
-          <div class="kind-row">
-            <label class="filter-chip"><input type="radio" name="avail-kind" value="unavailable" id="avail-kind-off" checked> ✕ Unavailable</label>
-            <label class="filter-chip"><input type="radio" name="avail-kind" value="preferred" id="avail-kind-preferred"> ✓ Preferred</label>
+        <div class="card month-card">
+          <div class="month-head">
+            <h2 id="my-avail-month" class="card-title"></h2>
+            <span class="month-hint laptop-only">Tap a day</span>
+            <button type="button" id="my-avail-today">Today</button>
+            <button type="button" id="my-avail-prev" class="icon-btn" aria-label="Previous month">‹</button>
+            <button type="button" id="my-avail-next" class="icon-btn" aria-label="Next month">›</button>
           </div>
-        </fieldset>
-
-        <p id="avail-selected" class="avail-selected" aria-live="polite"></p>
-        <div class="field-grid">
-          <div class="field">
-            <label for="avail-from" class="field-label">From date</label>
-            <input type="date" id="avail-from">
-          </div>
-          <div class="field" id="avail-to-field">
-            <label for="avail-to" class="field-label">To date <span class="required">(optional)</span></label>
-            <input type="date" id="avail-to">
-          </div>
+          <div id="my-avail-calendar" class="month-grid bar-month"></div>
         </div>
+        <p class="legend">
+          <span><span class="legend-bar bar-off"></span> Can't work</span>
+          <span><span class="legend-bar bar-preferred"></span> Prefer</span>
+          <span><span class="legend-bar bar-work"></span> You work</span>
+        </p>
+        <p class="page-help">The bar is that day's hours. A shaded day means all day.</p>
+      </div>
 
-        <fieldset class="avail-when avail-times-of-day">
-          <legend class="field-label">What time?</legend>
-          <label class="checkbox-row">
-            <input type="radio" name="avail-when" value="all-day" id="avail-all-day" checked>
-            All day
-          </label>
-          <label class="checkbox-row">
-            <input type="radio" name="avail-when" value="times" id="avail-part-day">
-            Part of the day
-          </label>
-          <div id="avail-times" class="field-grid avail-times" hidden>
+      <p id="avail-list-error" class="form-error" role="alert" hidden></p>
+
+      <!-- Month view: under the calendar, for the day that was tapped. List view: above the list. -->
+      <div id="avail-panel">
+        <!-- Month view only: js/app.js fills it in. -->
+        <div id="avail-day-card" class="card" hidden></div>
+        <button type="button" id="avail-add" class="btn-outline btn-wide">+ Add preference</button>
+
+        <!-- novalidate: errors show inside the form, not as browser bubbles. -->
+        <form id="avail-form" class="card avail-form" novalidate hidden>
+          <p id="avail-editing" class="avail-editing" hidden></p>
+          <fieldset class="plain-fieldset">
+            <legend class="field-label">Mark this time as</legend>
+            <div class="kind-row">
+              <label class="choice-chip choice-off"><input type="radio" name="avail-kind" value="unavailable" id="avail-kind-off" checked> ✕ Can't work</label>
+              <label class="choice-chip choice-preferred"><input type="radio" name="avail-kind" value="preferred" id="avail-kind-preferred"> ✓ Prefer</label>
+            </div>
+          </fieldset>
+
+          <div class="field-grid">
             <div class="field">
-              <label for="avail-start" class="field-label">Start time</label>
+              <label for="avail-from" class="field-label">Date</label>
+              <input type="date" id="avail-from">
+            </div>
+            <div class="field" id="avail-to-field">
+              <label for="avail-to" class="field-label">To date <span class="required">(optional)</span></label>
+              <input type="date" id="avail-to">
+            </div>
+          </div>
+
+          <label class="checkbox-row"><input type="checkbox" id="avail-all-day" checked> All day</label>
+          <div id="avail-times" class="field-grid two-columns" hidden>
+            <div class="field">
+              <label for="avail-start" class="field-label">From</label>
               <input type="time" id="avail-start">
             </div>
             <div class="field">
-              <label for="avail-end" class="field-label">End time</label>
+              <label for="avail-end" class="field-label">To</label>
               <input type="time" id="avail-end">
             </div>
           </div>
-        </fieldset>
 
-        <label class="checkbox-row">
-          <input type="checkbox" id="avail-repeat">
-          Repeat weekly
-        </label>
-        <div class="field" id="avail-until-field" hidden>
-          <label for="avail-until" class="field-label">Until</label>
-          <input type="date" id="avail-until">
-        </div>
+          <label class="checkbox-row"><input type="checkbox" id="avail-repeat"> <span id="avail-repeat-label">Every week</span></label>
+          <div class="field" id="avail-until-field" hidden>
+            <label for="avail-until" class="field-label">Until</label>
+            <input type="date" id="avail-until">
+          </div>
 
-        <div class="field avail-note-field">
-          <label for="avail-note" class="field-label">Note <span class="required">(optional)</span></label>
-          <input type="text" id="avail-note" maxlength="100" autocomplete="off" placeholder="e.g. out of town" aria-describedby="avail-note-help">
-          <p id="avail-note-help" class="field-note">Only you and the manager see this. Please don't include medical details.</p>
-        </div>
+          <div class="field">
+            <label for="avail-note" class="field-label">Note <span class="required">(optional)</span></label>
+            <input type="text" id="avail-note" maxlength="100" autocomplete="off" placeholder="e.g. out of town" aria-describedby="avail-note-help">
+            <p id="avail-note-help" class="field-note">Only you and the manager see this. No medical details needed.</p>
+          </div>
 
-        <p id="avail-shift-note" class="next-step" hidden></p>
-        <p id="avail-error" class="form-error" role="alert" hidden></p>
-        <div class="avail-actions">
-          <button type="button" id="avail-clear">Clear</button>
-          <button type="submit" id="avail-submit" class="btn-primary">Mark unavailable</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- ===== Team Availability (manager) ===== -->
-    <section id="team-availability-tab" hidden>
-      <h2 class="tab-title">Team Availability</h2>
-      <p id="team-avail-banner" class="avail-banner"></p>
-      <p class="tab-help">Tap a day to staff it, or a shift to edit it.</p>
-
-      <div id="team-confirmed" class="avail-box"></div>
-
-      <details class="avail-box avail-filters" id="team-filters" open>
-        <summary>Show whose availability <span id="team-filter-count" class="filter-count"></span></summary>
-        <fieldset class="filter-group">
-          <legend class="field-label">Roles</legend>
-          <div id="team-role-filters" class="filter-row"></div>
-        </fieldset>
-        <fieldset class="filter-group">
-          <legend class="field-label">People</legend>
-          <div id="team-people-filters" class="filter-row"></div>
-        </fieldset>
-        <div class="filter-actions">
-          <button type="button" id="team-show-all">Show everyone</button>
-          <button type="button" id="team-show-none">Hide everyone</button>
-        </div>
-      </details>
-
-      <div class="controls">
-        <div class="view-toggle" id="team-view-toggle" role="group" aria-label="View">
-          <button type="button" data-team-view="list">List</button>
-          <button type="button" data-team-view="month">Month</button>
-        </div>
-        <div class="date-nav" id="team-month-nav">
-          <button type="button" id="team-prev">‹ Prev</button>
-          <span id="team-month" class="month-label"></span>
-          <button type="button" id="team-next">Next ›</button>
-        </div>
+          <p id="avail-selected" class="field-note" aria-live="polite"></p>
+          <p id="avail-shift-note" class="note" hidden></p>
+          <p id="avail-error" class="form-error" role="alert" hidden></p>
+          <div class="sheet-actions">
+            <button type="button" id="avail-clear">Cancel</button>
+            <button type="submit" id="avail-submit" class="btn-primary">Save</button>
+          </div>
+        </form>
       </div>
-      <div id="team-avail-view"></div>
-      <p id="team-legend" class="avail-legend">
-        <span><span class="legend-swatch swatch-off"></span> ✕ Off</span>
-        <span><span class="legend-swatch swatch-preferred"></span> ✓ Preferred</span>
-        <span><span class="legend-swatch swatch-unfilled"></span> Unfilled spots</span>
-        <span><span class="legend-swatch swatch-period"></span> Upcoming period</span>
-        <span><span class="late-flag">Late</span> Marked after the due date</span>
-      </p>
+
+      <div id="my-avail-list-view">
+        <div id="my-avail-list"></div>
+        <p class="legend">
+          <span><span class="legend-bar bar-off"></span> Can't work</span>
+          <span><span class="legend-bar bar-preferred"></span> Prefer</span>
+          <span><span class="legend-bar bar-work"></span> You work</span>
+        </p>
+        <p class="page-help">The bar is that day's hours.</p>
+      </div>
     </section>
 
-    <!-- ===== Schedule Builder (manager): js/builder.js draws it ===== -->
+    <!-- ===== Schedule (manager): js/builder.js draws it ===== -->
     <section id="builder-tab" hidden>
-      <h2 class="tab-title">Schedule Builder</h2>
-      <div class="builder-top">
-        <div class="field">
-          <label for="builder-period" class="field-label">Period</label>
-          <select id="builder-period"></select>
-        </div>
-        <p id="builder-status" class="builder-status"></p>
+      <div class="page-head phone-only-block">
+        <h1 class="page-title">Schedule</h1>
       </div>
-      <div class="builder-actions">
-        <button type="button" id="builder-auto-fill" class="btn-primary">Auto-fill open spots</button>
-        <button type="button" id="builder-undo-fill">Undo auto-fill</button>
-        <button type="button" id="builder-publish">Publish…</button>
-        <button type="button" id="builder-start-next">Start next period</button>
-        <button type="button" id="builder-start-over">Start over</button>
+      <div class="schedule-toolbar">
+        <div class="date-nav" id="builder-nav">
+          <button type="button" id="builder-prev" class="icon-btn" aria-label="Previous">‹</button>
+          <h2 id="builder-week" class="range-title"></h2>
+          <button type="button" id="builder-next" class="icon-btn" aria-label="Next">›</button>
+          <button type="button" id="builder-today">Today</button>
+        </div>
+        <span id="builder-status" class="pill"></span>
+        <span class="toolbar-space"></span>
+        <div class="segmented" role="group" aria-label="View">
+          <button type="button" data-manager-view="week">Week</button>
+          <button type="button" data-manager-view="availability">Availability</button>
+        </div>
       </div>
 
-      <!-- The three ways to start a period. -->
-      <form id="start-form" class="avail-box" novalidate hidden>
-        <h3 id="start-title"></h3>
-        <label class="checkbox-row"><input type="radio" name="start-how" value="copy" checked> Copy the last period</label>
-        <p id="start-copy-note" class="field-note"></p>
-        <label class="checkbox-row"><input type="radio" name="start-how" value="templates"> Fill from templates</label>
-        <p class="field-note">Your usual week, with each spot's usual person. Edit templates in Manage.</p>
-        <label class="checkbox-row"><input type="radio" name="start-how" value="empty"> Start empty</label>
-        <p class="field-note">No shifts. You add each one.</p>
-        <div class="avail-actions">
-          <button type="button" id="start-cancel">Cancel</button>
-          <button type="submit" class="btn-primary">Start period</button>
+      <div id="manager-week-view">
+        <div id="builder-grid"></div>
+        <div id="builder-legend" class="legend builder-legend"></div>
+      </div>
+
+
+      <!-- The buttons sit under the grid (js/builder.js shows the ones that fit). -->
+      <div id="builder-footer">
+        <div class="builder-actions">
+          <button type="button" id="add-shift-btn" class="btn-outline">+ Add shift</button>
+          <button type="button" id="builder-publish" class="btn-primary">Publish…</button>
+          <button type="button" id="builder-auto-fill">Auto-fill open spots</button>
+          <button type="button" id="builder-undo-fill">Undo auto-fill</button>
+          <button type="button" id="builder-start-next">Start next period</button>
+          <button type="button" id="builder-start-over">Start over</button>
+          <span id="builder-status-note" class="toolbar-note"></span>
+        </div>
+
+        <!-- The three ways to start a period. -->
+        <form id="start-form" class="card start-form" novalidate hidden>
+          <h2 id="start-title" class="card-title"></h2>
+          <label class="checkbox-row"><input type="radio" name="start-how" value="copy" checked> Copy the last period</label>
+          <p id="start-copy-note" class="field-note"></p>
+          <label class="checkbox-row"><input type="radio" name="start-how" value="templates"> Fill from templates</label>
+          <p class="field-note">Your usual week, with each spot's usual person. Edit templates in Settings.</p>
+          <label class="checkbox-row"><input type="radio" name="start-how" value="empty"> Start empty</label>
+          <p class="field-note">No shifts. You add each one.</p>
+          <div class="sheet-actions">
+            <button type="button" id="start-cancel">Cancel</button>
+            <button type="submit" class="btn-primary">Start period</button>
+          </div>
+        </form>
+
+        <p id="builder-message" class="builder-message" role="status" hidden></p>
+        <p id="builder-error" class="form-error" role="alert" hidden></p>
+      </div>
+
+      <!-- Team Availability: each day's shifts next to its people. -->
+      <div id="manager-availability-view" hidden>
+        <p id="team-avail-banner" class="avail-banner"></p>
+        <p class="page-help">Tap a day to see who marked what and add a shift. Tap a shift to edit it.</p>
+
+        <div id="team-confirmed" class="card"></div>
+
+        <details class="card avail-filters" id="team-filters" open>
+          <summary>Show whose availability <span id="team-filter-count" class="filter-count"></span></summary>
+          <fieldset class="filter-group">
+            <legend class="field-label">Roles</legend>
+            <div id="team-role-filters" class="filter-row"></div>
+          </fieldset>
+          <fieldset class="filter-group">
+            <legend class="field-label">People</legend>
+            <div id="team-people-filters" class="filter-row"></div>
+          </fieldset>
+          <div class="filter-actions">
+            <button type="button" id="team-show-all">Show everyone</button>
+            <button type="button" id="team-show-none">Hide everyone</button>
+          </div>
+        </details>
+
+        <div class="controls">
+          <div class="segmented" id="team-view-toggle" role="group" aria-label="View">
+            <button type="button" data-team-view="list">List</button>
+            <button type="button" data-team-view="month">Month</button>
+          </div>
+          <div class="date-nav" id="team-month-nav">
+            <button type="button" id="team-prev" class="icon-btn" aria-label="Previous month">‹</button>
+            <span id="team-month" class="range-label"></span>
+            <button type="button" id="team-next" class="icon-btn" aria-label="Next month">›</button>
+            <button type="button" id="team-today">Today</button>
+          </div>
+        </div>
+        <div id="team-avail-view"></div>
+        <p id="team-legend" class="legend">
+          <span><span class="legend-bar bar-off"></span> ✕ Can't work</span>
+          <span><span class="legend-bar bar-preferred"></span> ✓ Prefer</span>
+          <span id="team-legend-work"><span class="legend-bar bar-work"></span> Works</span>
+          <span><span class="legend-swatch swatch-unfilled"></span> Unfilled spots</span>
+          <span><span class="legend-swatch swatch-period"></span> Upcoming period</span>
+          <span><span class="late-flag">Late</span> Marked after the due date</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ===== Staff (manager) ===== -->
+    <section id="staff-tab" class="narrow-page" hidden>
+      <div class="page-head">
+        <h1 class="page-title">Staff</h1>
+        <button type="button" id="staff-add" class="btn-primary">+ Add employee</button>
+      </div>
+      <p id="staff-count" class="page-help"></p>
+      <ul id="staff-list" class="staff-cards"></ul>
+    </section>
+
+    <!-- ===== Requests (manager) ===== -->
+    <section id="requests-tab" class="narrow-page" hidden>
+      <h1 class="page-title">Requests</h1>
+      <p class="page-help">Claims waiting for your approval.</p>
+      <div id="requests-list"></div>
+    </section>
+
+    <!-- ===== Settings (manager) ===== -->
+    <section id="settings-tab" class="narrow-page" hidden>
+      <h1 class="page-title">Settings</h1>
+
+      <form id="hours-form" class="card" novalidate>
+        <h2 class="card-title">Opening hours</h2>
+        <p class="page-help">The day bars on Availability use these. Staff can still work before opening or after closing.</p>
+        <!-- js/builder.js adds one row per weekday. -->
+        <div class="hours-rows"></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="card-actions">
+          <button type="submit" class="btn-primary">Save hours</button>
+          <span id="hours-saved" class="saved-note" role="status"></span>
         </div>
       </form>
 
-      <p id="builder-message" class="builder-message" role="status" hidden></p>
-      <p id="builder-error" class="form-error" role="alert" hidden></p>
-
-      <div class="date-nav builder-nav">
-        <button type="button" id="builder-prev">‹ Prev</button>
-        <span id="builder-week"></span>
-        <button type="button" id="builder-next">Next ›</button>
-      </div>
-      <div id="builder-grid"></div>
-      <div id="builder-legend" class="avail-legend builder-legend"></div>
-    </section>
-
-    <!-- ===== Manage (manager): Staff, Requests and Settings in one tab ===== -->
-    <section id="manage-tab" hidden>
-      <h2 class="tab-title">Manage</h2>
-
-      <div class="avail-box">
-        <h3>Staff</h3>
-        <p id="manage-staff-count" class="tab-help"></p>
-        <button type="button" id="staff-btn">Open staff list</button>
-      </div>
-
-      <h3 class="avail-heading">Requests</h3>
-      <p class="tab-help">Claims waiting for your approval.</p>
-      <div id="requests-list"></div>
-
-      <h3 class="avail-heading">Settings</h3>
-      <form id="period-settings-form" class="avail-box" novalidate>
-        <h3>Schedule periods</h3>
+      <form id="period-settings-form" class="card" novalidate>
+        <h2 class="card-title">Schedule periods</h2>
         <div class="field">
           <label for="period-weeks" class="field-label">How many weeks is a period?</label>
           <input type="number" id="period-weeks" min="1" max="8" step="1" inputmode="numeric">
@@ -310,16 +387,16 @@
         <p id="period-settings-error" class="form-error" role="alert" hidden></p>
       </form>
 
-      <div class="avail-box">
-        <h3>Shift templates</h3>
-        <p class="tab-help">Your usual week. Changing one doesn't change periods you've already started.</p>
-        <ul id="template-list" class="staff-list"></ul>
+      <div class="card">
+        <h2 class="card-title">Shift templates</h2>
+        <p class="page-help">Your usual week. Changing one doesn't change periods you've already started.</p>
+        <ul id="template-list" class="row-list"></ul>
         <button type="button" id="template-add">+ Add template</button>
       </div>
 
-      <div class="avail-box">
-        <h3>Roles</h3>
-        <ul id="role-list" class="staff-list"></ul>
+      <div class="card">
+        <h2 class="card-title">Roles</h2>
+        <ul id="role-list" class="row-list"></ul>
         <form id="role-form" class="role-form" novalidate>
           <label for="role-new" class="field-label">New role</label>
           <div class="copy-row">
@@ -330,8 +407,8 @@
         <p id="role-error" class="form-error" role="alert" hidden></p>
       </div>
 
-      <div class="avail-box">
-        <h3>Claims</h3>
+      <div class="card">
+        <h2 class="card-title">Claims</h2>
         <label class="checkbox-row">
           <input type="checkbox" id="claims-need-approval">
           Claims need my approval
@@ -339,8 +416,8 @@
         <p class="field-note">When this is off, a claim is confirmed right away. Claims already waiting still need you.</p>
       </div>
 
-      <form id="avail-settings-form" class="avail-box" novalidate>
-        <h3>Availability settings</h3>
+      <form id="avail-settings-form" class="card" novalidate>
+        <h2 class="card-title">Availability settings</h2>
         <div class="field">
           <label for="avail-due-days" class="field-label">Due how many days before the period starts?</label>
           <input type="number" id="avail-due-days" min="0" step="1" inputmode="numeric">
@@ -353,6 +430,17 @@
         <p id="avail-settings-error" class="form-error" role="alert" hidden></p>
       </form>
     </section>
+
+    <!-- ===== More (phones only) ===== -->
+    <section id="more-tab" class="narrow-page" hidden>
+      <h1 class="page-title">More</h1>
+      <div id="more-user" class="card"></div>
+      <button type="button" id="more-settings" class="card more-link" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-gear"/></svg>
+        <span>Settings</span>
+        <span class="chevron" aria-hidden="true">›</span>
+      </button>
+    </section>
   </main>
 
   <!-- Drop panel. <dialog> is a built-in pop-up box that lives inside the page:
@@ -364,16 +452,22 @@
       <h2 id="drop-title">Drop this shift?</h2>
       <div id="drop-preview" class="drop-preview"></div>
 
-      <label for="drop-reason" class="field-label">Reason <span class="required">(required)</span></label>
-      <textarea id="drop-reason" rows="3" aria-required="true" aria-describedby="drop-error"></textarea>
+      <label for="drop-reason" class="field-label">Why are you dropping it? <span class="required">(required)</span></label>
+      <textarea id="drop-reason" rows="2" aria-required="true" aria-describedby="drop-error"></textarea>
 
-      <label class="checkbox-row">
-        <input type="checkbox" id="drop-emergency" aria-describedby="drop-medical-note">
-        This is sickness or an emergency
+      <label class="checkbox-card">
+        <input type="checkbox" id="drop-emergency">
+        <span><strong>I'm sick or it's an emergency</strong>
+          <span class="checkbox-card-note">No medical details needed.</span></span>
       </label>
-      <p id="drop-medical-note" class="field-note">Please don't include medical details. "Sick" is enough.</p>
 
-      <p id="drop-next" class="next-step" aria-live="polite"></p>
+      <div class="note next-step" id="drop-next-box">
+        <svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg>
+        <div>
+          <strong>What happens next</strong>
+          <p id="drop-next" aria-live="polite"></p>
+        </div>
+      </div>
 
       <p id="drop-error" class="form-error" role="alert" hidden></p>
 
@@ -387,17 +481,25 @@
   <!-- Add / Edit shift panel (manager only). Same look as the Drop panel.
        js/app.js switches the title, the button text and the "People needed" field
        between Add and Edit. -->
-  <dialog id="shift-dialog" class="sheet" aria-labelledby="shift-title">
+  <dialog id="shift-dialog" class="sheet side-panel" aria-labelledby="shift-title">
     <form id="shift-form" novalidate>
-      <h2 id="shift-title">Add shift</h2>
+      <div class="sheet-head">
+        <div>
+          <h2 id="shift-title">Add shift</h2>
+          <p id="shift-subtitle" class="sheet-subtitle"></p>
+        </div>
+        <button type="button" id="shift-close" class="round-btn" aria-label="Close">✕</button>
+      </div>
+      <!-- Edit only: who dropped this shift, and why. -->
+      <div id="shift-drop-info"></div>
 
       <!-- Add only: that day's shifts and people. Tap the title to fold it away. -->
-      <details id="shift-day" class="shift-day" open>
+      <details id="shift-day" class="shift-day">
         <summary id="shift-day-title"></summary>
         <div id="shift-day-summary"></div>
       </details>
 
-      <div class="field-grid">
+      <div class="field-grid two-columns">
         <div class="field">
           <label for="shift-date" class="field-label" id="shift-date-label">From</label>
           <input type="date" id="shift-date">
@@ -421,11 +523,11 @@
           </div>
         </fieldset>
         <div class="field">
-          <label for="shift-start" class="field-label">Start time</label>
+          <label for="shift-start" class="field-label">Start</label>
           <input type="time" id="shift-start">
         </div>
         <div class="field">
-          <label for="shift-end" class="field-label">End time</label>
+          <label for="shift-end" class="field-label">End</label>
           <input type="time" id="shift-end">
         </div>
         <div class="field">
@@ -436,9 +538,14 @@
           <label for="shift-people" class="field-label">People needed</label>
           <input type="number" id="shift-people" min="1" max="20" step="1" value="1" inputmode="numeric">
         </div>
-        <!-- js/app.js puts one dropdown here per person needed. -->
-        <div class="field-wide person-picks" id="shift-person-list"></div>
       </div>
+
+      <!-- js/app.js lists everyone with the role here, best matches first. -->
+      <fieldset class="plain-fieldset person-field">
+        <legend class="field-label">Suggested · best matches first</legend>
+        <p id="shift-person-help" class="field-note" hidden></p>
+        <div id="shift-person-list" class="person-rows"></div>
+      </fieldset>
 
       <p id="shift-draft-note" class="field-note" hidden>Employees won't see this until the period is published.</p>
       <p id="shift-dates-summary" class="field-note dates-summary" hidden></p>
@@ -446,13 +553,14 @@
       <p id="shift-error" class="form-error" role="alert" hidden></p>
 
       <div class="sheet-actions">
+        <button type="button" id="shift-remove" class="btn-remove">Remove</button>
         <button type="button" id="shift-cancel">Cancel</button>
         <button type="submit" id="shift-submit" class="btn-primary">Add shift</button>
       </div>
     </form>
   </dialog>
 
-  <!-- One day's shifts and people (manager only): opened from Team Availability.
+  <!-- One day's shifts and people (manager only): opened from the Schedule page.
        Add and Edit open on top of it. -->
   <dialog id="day-dialog" class="sheet" aria-labelledby="day-title">
     <form id="day-form" novalidate>
@@ -488,7 +596,7 @@
   </dialog>
 
   <!-- Filling an open spot (manager only): that day's open spots, then the people for one of them. -->
-  <dialog id="spot-dialog" class="sheet" aria-labelledby="spot-title">
+  <dialog id="spot-dialog" class="sheet side-panel" aria-labelledby="spot-title">
     <form id="spot-form" novalidate>
       <h2 id="spot-title"></h2>
       <div id="spot-preview" class="drop-preview"></div>
@@ -584,19 +692,11 @@
     </form>
   </dialog>
 
-  <!-- Staff panel (manager only). One panel with three views that js/app.js switches between:
-       the staff list, the Add/Edit employee form, and the invite link after adding someone. -->
-  <dialog id="staff-dialog" class="sheet" aria-labelledby="staff-title">
+  <!-- Staff panel (manager only). Two views that js/app.js switches between: the Add/Edit
+       employee form, and the invite link after adding someone. -->
+  <dialog id="staff-dialog" class="sheet side-panel" aria-labelledby="staff-title">
     <form id="staff-form" novalidate>
       <h2 id="staff-title">Staff</h2>
-
-      <div id="staff-list-view">
-        <ul id="staff-list" class="staff-list"></ul>
-        <div class="sheet-actions">
-          <button type="button" id="staff-close">Close</button>
-          <button type="button" id="staff-add" class="btn-primary">+ Add employee</button>
-        </div>
-      </div>
 
       <div id="staff-form-view" hidden>
         <div id="staff-new-fields">
@@ -620,7 +720,7 @@
         <p id="staff-error" class="form-error" role="alert" hidden></p>
 
         <div class="sheet-actions">
-          <button type="button" id="staff-back">Back</button>
+          <button type="button" id="staff-back">Cancel</button>
           <button type="submit" id="staff-save" class="btn-primary">Save</button>
         </div>
       </div>
@@ -635,8 +735,22 @@
         <p id="staff-copy-status" class="field-note" role="status"></p>
         <p class="field-note">Placeholder: not sent and doesn't work yet. Sending invites by email comes in phase 5.</p>
         <div class="sheet-actions">
-          <button type="button" id="staff-done" class="btn-primary">Back to staff</button>
+          <button type="button" id="staff-done" class="btn-primary">Done</button>
         </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- First run (manager only): asks for the opening hours before anything else. js/builder.js keeps
+       it open until they're saved. -->
+  <dialog id="hours-dialog" class="sheet" aria-labelledby="hours-title">
+    <form id="first-hours-form" novalidate>
+      <h2 id="hours-title">When is the cafe open?</h2>
+      <p class="page-help">Set your opening hours to get started. You can change them later in Settings.</p>
+      <div class="hours-rows"></div>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="submit" class="btn-primary">Save and continue</button>
       </div>
     </form>
   </dialog>
@@ -646,8 +760,10 @@
   <script src="js/staff.js"></script>
   <script src="js/labels.js"></script>
   <script src="js/schedule.js"></script>
+  <script src="js/hours.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/builder.js"></script>
+  <script src="js/my-pages.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

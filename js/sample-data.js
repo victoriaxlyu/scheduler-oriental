@@ -7,7 +7,7 @@ const roles = ["kitchen", "cashier"];
 
 // Each employee can have several roles (a list). The manager has none.
 // status is "active" (has an account) or "invited" (added in the Staff panel, no account yet).
-// unavailable: times they can't work, from the My Availability tab. Each entry is one day, or one weekly repeat:
+// unavailable: times they can't work, from the Availability tab. Each entry is one day, or one weekly repeat:
 //   start and end are null for the whole day, or times like "09:00" for part of it.
 //   late is true if it was added after the availability due date (the manager sees a Late label).
 //   repeatUntil is null, or the last date of a weekly repeat (Ben has class every Tuesday).
@@ -25,7 +25,7 @@ const employees = [
 ];
 
 // The schedule periods, in date order with no gaps. Employees only see published ones.
-// The manager starts and publishes them on the Builder tab.
+// The manager starts and publishes them on the Schedule tab.
 const periods = [
   { start: "2026-12-14", days: 14, status: "published", publishedOn: "2026-12-07" },
   { start: "2026-12-28", days: 14, status: "published", publishedOn: "2026-12-21" },
@@ -46,10 +46,25 @@ const templates = [
 // its schedule should be published. claimsNeedApproval: false means a claim is confirmed at once.
 const scheduleSettings = { periodDays: 14, releaseDaysBefore: 5, claimsNeedApproval: true };
 
-// The manager changes these on the Manage tab, under Settings.
+// The manager changes these in Settings.
 // allowLateChanges: after the due date, true = changes are saved and marked Late,
 // false = changes to dates in the period are refused.
 const availabilitySettings = { dueDaysBefore: 7, allowLateChanges: true };
+
+// The cafe's opening hours, by weekday (Sunday 0 ... Saturday 6). null for a day means closed.
+// To see what a new manager sees, change this to { openingHours: null } and reload: the app then
+// asks for the hours before anything else.
+const cafeSettings = {
+  openingHours: {
+    1: { open: "10:30", close: "20:30" },
+    2: { open: "10:30", close: "20:30" },
+    3: { open: "10:30", close: "20:30" },
+    4: { open: "10:30", close: "20:30" },
+    5: { open: "10:30", close: "20:30" },
+    6: { open: "10:30", close: "20:30" },
+    0: { open: "11:30", close: "20:30" },
+  },
+};
 
 // Same shape as the shift in tests/shifts.test.js, plus role and droppedBy.
 // droppedBy remembers who dropped a shift, even after assignedTo becomes null.
