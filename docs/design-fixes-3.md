@@ -46,13 +46,13 @@ call them.
       someone must have off is an all-day Can't work, added before the availability due date."
 
 ## 4. Claim from the Everyone view
-- [ ] In My schedule > Everyone (phone day list, laptop List and Week), an open shift card can be
+- [x] In My schedule > Everyone (phone day list, laptop List and Week), an open shift card can be
       tapped to open it, like your own shift opens to Drop / Cancel drop.
-- [ ] If the shift's role is one of mine: show a "Claim shift" button that uses claimShift (and
+- [x] If the shift's role is one of mine: show a "Claim shift" button that uses claimShift (and
       the manager-approval setting, so it may show "Waiting for approval").
-- [ ] If I can't take it, say why instead of a button: "Kitchen only", "You already work then",
+- [x] If I can't take it, say why instead of a button: "Kitchen only", "You already work then",
       or "You marked this time as Can't work". Use the same rules as claimShift / canWork.
-- [ ] After claiming, the card updates right away and the Open shifts badge count goes down.
+- [x] After claiming, the card updates right away and the Open shifts badge count goes down.
 
 ## 5. Manager Staff
 - [ ] Put the "Active" / "Invited" tag on the same line as the name, right after it

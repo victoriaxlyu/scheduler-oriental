@@ -76,6 +76,7 @@ Every date view marks today the same way: the whole day cell (month and availabi
    card linking to open shifts with a red count.
    Laptop: 7 day columns on the left, sidebar with next shift, open shifts to claim, availability status.
    **Everyone:** Week uses the same day columns, one card per shift (time, role chip, name, status tag).
+   Tapping an open shift card opens it: "Claim shift", or the reason you can't take it.
    On phone, My shifts has Week and Month (dots: role colors, orange for needs cover). Everyone is
    Week only (no Month): a vertical list of days, each with its shift cards.
    Laptop has List, Week and Month. Every view has a one or two line legend of what it uses.

@@ -199,6 +199,9 @@ Employees:
    - **Everyone**: the whole team's published shifts (date, time, role, who is working). Laptop has
      List, Week (a column per day with a card per shift) and Month. A phone has only the week, as a
      list of days to scroll down.
+   - Tapping an open or dropped shift in Everyone shows **Claim shift** if you can take it, or why not
+     ("Kitchen only", "You already work then", "You marked this time as Can't work"). Your own
+     waiting claim is tagged "Waiting for approval".
    - Every view has a short legend of the colors it uses. Shifts that need cover
      stand out with both a color and a label.
    - **What coworkers can't see**: drop reasons, that a shift was a sick call, who called in sick, and Until logins exist, this only hides them on screen.

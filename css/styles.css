@@ -412,6 +412,23 @@ button:disabled {
   font-size: var(--size-label);
 }
 
+details.shift-card > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.shift-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Inside a narrow week column the reason wraps, so it needs less padding. */
+.shift-block .cant-claim,
+.shift-card .cant-claim {
+  margin-top: 8px;
+  padding: 6px;
+  text-align: center;
+}
+
 .legend:empty {
   display: none;
 }
@@ -990,7 +1007,11 @@ main {
   display: none;
 }
 
-.shift-block .card-actions button {
+.shift-block .card-actions .btn-primary {
+  color: var(--card);
+}
+
+.shift-block .card-actions button:not(.btn-primary) {
   padding: 0 4px;
   color: var(--text);
   font-size: var(--size-label);
@@ -1363,10 +1384,15 @@ main {
   margin-top: 12px;
   padding: 8px 12px;
   border-radius: var(--radius-row);
-  background: var(--off-bg);
+  background: var(--tint);
   color: var(--text);
   font-size: var(--size-small);
   font-weight: 600;
+}
+
+/* Red only when the reason is "Can't work". */
+.cant-claim.is-off {
+  background: var(--off-bg);
 }
 
 /* ===== Availability ===== */

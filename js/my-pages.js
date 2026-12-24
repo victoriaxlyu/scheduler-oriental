@@ -468,7 +468,7 @@ function openShiftCard(shift, reason) {
     addButton(actions, "Claim shift", () => handleClaimClick(shift.id), true);
     card.appendChild(actions);
   } else {
-    card.appendChild(make("p", "cant-claim", reason === "unavailable" ? "✕ You marked this time unavailable" : "You already work at that time"));
+    card.appendChild(make("p", reason === "unavailable" ? "cant-claim is-off" : "cant-claim", reason === "unavailable" ? "✕ You marked this time unavailable" : "You already work at that time"));
   }
   return card;
 }

@@ -281,22 +281,27 @@ function menuButton(label, items) {
   return menu;
 }
 
-// One shift as a card in the Everyone view, with Drop or Cancel drop if it's yours.
+// One shift as a card in the Everyone view, with Drop or Cancel drop if it's yours. An open one
+// taps open to Claim.
 function shiftCard(shift) {
-  const card = make("div", `shift-card status-${shift.status} ${roleClass(shift.role)}`);
+  const opens = canOpenToClaim(shift);
+  const card = make(opens ? "details" : "div", `shift-card status-${shift.status} ${roleClass(shift.role)}`);
+  const head = opens ? card.appendChild(make("summary", "")) : card;
   const top = make("div", "shift-top");
   top.appendChild(make("span", "shift-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`));
   if (STATUS_LABELS[shift.status]) {
-    top.appendChild(make("span", `tag tag-${shift.status}`, STATUS_LABELS[shift.status]));
+    top.appendChild(make("span", `tag tag-${shift.status}`, statusLabel(shift)));
   }
   const meta = make("div", "shift-meta");
   meta.append(roleChip(shift.role), ` ${whoText(shift)}`);
   if (isInvited(shift.assignedTo)) {
     meta.append(" ", make("span", "tag tag-invited", "Invite pending"));
   }
-  card.append(top, meta);
-  if (shift.assignedTo === currentUser || shift.droppedBy === currentUser) {
+  head.append(top, meta);
+  if (isMyShift(shift)) {
     addMyShiftButtons(card, shift); // js/my-pages.js
+  } else if (opens) {
+    card.appendChild(claimArea(shift));
   }
   return card;
 }
@@ -491,21 +496,67 @@ function renderPhoneWeek() {
   }
 }
 
-// One person's shift in a week. Yours opens to show Drop shift or Cancel drop.
+// Is this your shift, or one you dropped?
+function isMyShift(shift) {
+  return shift.assignedTo === currentUser || shift.droppedBy === currentUser;
+}
+
+// An open or dropped shift of someone else's, still to come: tapping it shows Claim, or why not.
+function canOpenToClaim(shift) {
+  return !isMyShift(shift) && needsCover(shift) && shift.date >= todayText();
+}
+
+// Why you can't claim this shift, or null if you can. The same checks, in the same order, as
+// claimShift (js/shifts.js).
+function claimProblem(shift) {
+  const person = currentEmployee();
+  if (!person.roles.includes(shift.role)) {
+    return `${capitalize(shift.role)} only`;
+  }
+  if (isUnavailableFor(person, shift)) {
+    return "You marked this time as Can't work";
+  }
+  if (hasOverlap(person.name, shift, shifts)) {
+    return "You already work then";
+  }
+  return null;
+}
+
+function claimArea(shift) {
+  const problem = claimProblem(shift);
+  if (problem) {
+    const isCantWork = isUnavailableFor(currentEmployee(), shift) && currentEmployee().roles.includes(shift.role);
+    return make("p", isCantWork ? "cant-claim is-off" : "cant-claim", problem);
+  }
+  const actions = make("div", "card-actions");
+  addButton(actions, "Claim shift", () => handleClaimClick(shift.id), true);
+  return actions;
+}
+
+// The status tag's words. A claim of your own says what you're waiting for.
+function statusLabel(shift) {
+  return shift.status === "pending" && shift.claimedBy === currentUser ? "Waiting for approval" : STATUS_LABELS[shift.status];
+}
+
+// One person's shift in a week. Yours opens to show Drop shift or Cancel drop, and an open one
+// shows Claim.
 function weekShiftBlock(shift) {
-  const isMine = shift.assignedTo === currentUser || shift.droppedBy === currentUser;
-  const block = make(isMine ? "details" : "div", `shift-block status-${shift.status} ${roleClass(shift.role)}`);
-  const head = isMine ? block.appendChild(make("summary", "")) : block;
+  const isMine = isMyShift(shift);
+  const opens = isMine || canOpenToClaim(shift);
+  const block = make(opens ? "details" : "div", `shift-block status-${shift.status} ${roleClass(shift.role)}`);
+  const head = opens ? block.appendChild(make("summary", "")) : block;
   head.append(make("span", "shift-block-time", plainTimeRange(shift.start, shift.end)), roleChip(shift.role),
     make("span", "shift-block-name", whoText(shift)));
   if (STATUS_LABELS[shift.status]) {
-    head.appendChild(make("span", `tag tag-${shift.status}`, STATUS_LABELS[shift.status]));
+    head.appendChild(make("span", `tag tag-${shift.status}`, statusLabel(shift)));
   }
   if (isInvited(shift.assignedTo)) {
     head.appendChild(make("span", "tag tag-invited", "Invite pending"));
   }
   if (isMine) {
     addMyShiftButtons(block, shift); // js/my-pages.js
+  } else if (opens) {
+    block.appendChild(claimArea(shift));
   }
   return block;
 }
