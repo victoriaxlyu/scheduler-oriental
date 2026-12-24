@@ -55,7 +55,7 @@ call them.
 - [x] After claiming, the card updates right away and the Open shifts badge count goes down.
 
 ## 5. Manager Staff
-- [ ] Put the "Active" / "Invited" tag on the same line as the name, right after it
+- [x] Put the "Active" / "Invited" tag on the same line as the name, right after it
       ("Ben  Active"), with the role chips on the line below. Edit stays on the right, vertically
       centered. Long names wrap without pushing the tag onto its own line.
 

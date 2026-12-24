@@ -116,6 +116,8 @@ Every date view marks today the same way: the whole day cell (month and availabi
 6. **Schedule (phone):** compact grid (K / C letters, ✕, ✓, "1!" for open spots) with the same
    legend and buttons below it.
    Tapping a cell opens a bottom sheet with the same suggested list and Assign.
+   **Staff:** a card per employee: name with Active or Invited right after it, role chips below, Edit
+   centered on the right.
 7. **Requests:** filters (All, Claims, Updates) with counts. A sick call and the claim for
    that shift are ONE card: the sick notice with "Mark as seen" in the corner, a green box for the
    claim, then Decline / Approve [name].

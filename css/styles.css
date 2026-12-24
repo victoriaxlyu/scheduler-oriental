@@ -2742,6 +2742,21 @@ span.team-spot {
   overflow-wrap: anywhere;
 }
 
+/* Name, then Active or Invited. Flex keeps the tag beside the name: a long name wraps in its own box. */
+.staff-name-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.staff-name-line strong {
+  min-width: 0;
+}
+
+.staff-name-line .tag {
+  flex: none;
+}
+
 .tag-active {
   background: var(--role-1-bg);
   color: var(--accent);

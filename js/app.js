@@ -2795,9 +2795,11 @@ function renderStaffList() {
     const info = make("div", "staff-person");
     const chips = make("div", "chip-line");
     chips.append(...person.roles.map(roleChip));
-    info.append(make("strong", "", person.name), chips);
-    item.append(avatar(person.name), info,
+    const nameLine = make("div", "staff-name-line");
+    nameLine.append(make("strong", "", person.name),
       make("span", person.status === "invited" ? "tag tag-invited" : "tag tag-active", person.status === "invited" ? "Invited" : "Active"));
+    info.append(nameLine, chips);
+    item.append(avatar(person.name), info);
     addButton(item, "Edit", () => showEditEmployeeForm(person.name), false);
     list.appendChild(item);
   }
