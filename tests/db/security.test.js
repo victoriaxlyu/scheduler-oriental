@@ -12,10 +12,13 @@ const TABLES = ["employees", "employee_accounts", "invites", "settings", "period
   "shift_drops", "availability", "confirmations"];
 
 async function fill(db) {
+  // "replica" switches triggers off for a moment, so these logins don't need invites.
   await db.exec(`
+    set session_replication_role = replica;
     insert into auth.users (id, email) values
       ('${LOGIN.boss}', 'boss@example.com'), ('${LOGIN.amy}', 'amy@example.com'),
       ('${LOGIN.ben}', 'ben@example.com'), ('${LOGIN.gone}', 'gone@example.com'), ('${LOGIN.stranger}', 'x@example.com');
+    set session_replication_role = origin;
     insert into employees (id, name, roles, status, is_manager) values
       ('${STAFF.boss}', 'Olive', '{}', 'active', true),
       ('${STAFF.amy}', 'Amy', '{kitchen}', 'active', false),

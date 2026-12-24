@@ -21,6 +21,10 @@ const SUPABASE_STUB = `
     email text unique,
     raw_user_meta_data jsonb
   );
+  -- Supabase creates logins with this role, which isn't all-powerful.
+  create role supabase_auth_admin nologin;
+  grant usage on schema auth to supabase_auth_admin;
+  grant select, insert on auth.users to supabase_auth_admin;
   create function auth.uid() returns uuid language sql stable as $$
     select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
   $$;
@@ -52,6 +56,16 @@ async function runAs(db, userId, sql, params = []) {
   });
 }
 
+// Creates a login the way Supabase's sign-up does. Returns its id, or throws if the database refuses.
+async function signUp(db, email, inviteToken) {
+  return db.transaction(async (tx) => {
+    await tx.exec("set local role supabase_auth_admin");
+    const { rows } = await tx.query("insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id",
+      [email, inviteToken === undefined ? {} : { invite_token: inviteToken }]);
+    return rows[0].id;
+  });
+}
+
 // Like the tiny test runner in the other tests, but it waits for the database.
 const tests = [];
 function test(name, fn) {
@@ -72,4 +86,4 @@ async function runTests() {
   process.exitCode = failures > 0 ? 1 : 0;
 }
 
-module.exports = { makeDatabase, runAs, test, runTests };
+module.exports = { makeDatabase, runAs, signUp, test, runTests };
