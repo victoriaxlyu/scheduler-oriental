@@ -37,16 +37,20 @@ Forms: 16px between field groups, 6px between a label and its input.
 | Kitchen role | bg #EEF3E6, text #3F6212 | chip, shift block |
 | Cashier role | bg #F7EEDB, text #7A5C14, border #8A6D1F | chip, shift block |
 | Other roles (manager-defined) | pick from a soft set that avoids the colors below | chip, shift block |
-| Needs someone (open spot, needs cover, sick call, alert badges) | #B5443A, text #9A3B2E, bg #FDF3F1 | red outline or tag, red badge |
-| Can't work | #B5443A, bg #FDF3F1 | red bar; light red all-day cell; red diagonal stripes (with ✕) for the manager |
+| Needs someone (open spot, needs cover, sick call) | #C2410C, bg #FFF1E8 | orange outline or tag, orange dot |
+| Notification count badges | #B5443A | small red number badge on tabs and the bell |
+| Can't work | #B5443A, bg #FDF3F1 | red bar; light red all-day cell; light red cell with ✕ for the manager. No stripes anywhere. |
 | Prefers to work | #2F6FA3, bg #EEF4FA | blue ✓, blue outline |
 | Time off | #6D4AA8, bg #F3EFFA | purple; dashed while waiting for approval, solid once approved |
 | Draft (not published) | dashed border on shift blocks, dashed gold "Draft" pill | |
 | Late change | small gold "Late" tag | |
-| You work | accent #3F6212 | short green line under the date (Availability) |
+| You work | accent #3F6212 | green piece on the day bar at the shift's times, drawn on top (Availability) |
 
 Gold is ONLY Cashier, plus the Draft and Late markers, and the dot under days you work on My schedule.
-Red is "needs someone" (solid outline or fill) or "can't work" (bar or stripes), so the two never look alike.
+Red is ONLY "can't work" (plus notification count badges). Orange is ONLY "needs someone" (open spot, needs cover, sick call).
+
+## Today
+Every date view marks today the same way: today's number in accent green, bold, with a #E6CF8F ring (month and availability cells) or a #FFFBEF tinted column with a #E6CF8F border (week columns, manager grid). In List view, today's heading reads "Today · Thu, Dec 24". If today isn't on screen, the Today button jumps to it.
 
 ## Components
 - **Card:** white, 1px border, 16px radius, 14–18px padding.
@@ -60,7 +64,7 @@ Red is "needs someone" (solid outline or fill) or "can't work" (bar or stripes),
 - **Bottom sheet (phone):** dims the page, white top sheet with 22px top corners and a grab handle.
 - **Side panel (laptop):** 380px from the right, with a shadow, for Add/Edit shift.
 - **Dialog (laptop):** centered, max 600px wide, for Review & publish.
-- **Day bar:** a thin bar showing that day's opening hours (longer if someone works earlier or later),
+- **Day bar:** ONE thin cream bar per day showing that day's opening hours (longer if someone works earlier or later). Availability is drawn as colored segments ON this bar, placed by start and end time,
   with a segment for each marked time, placed and sized by its start and end. An all-day entry fills
   the whole bar and lightly tints the day cell.
 
@@ -70,12 +74,13 @@ Red is "needs someone" (solid outline or fill) or "can't work" (bar or stripes),
    card linking to open shifts with a red count.
    Laptop: 7 day columns on the left, sidebar with next shift, open shifts to claim, availability status.
    **Everyone:** Week uses the same day columns, one card per shift (time, role chip, name, status tag).
-   On a phone the columns scroll sideways inside their box. Phone has Week and Month; laptop also List.
+   On phone, Everyone is Week only (no Month): a vertical list of days, each with its shift cards.
+   Laptop has List, Week and Month.
 2. **Open shifts:** one card per shift: date, time, role chip, tag ("Needs cover" red, "Open spot" red
    outline), note, Claim button. If the person marked that time unavailable, show a gray
    "You marked this time unavailable" instead of Claim. "Your drops" section with Cancel drop.
 3. **Availability:** one status pill ("Jan 11–24 confirmed" or the due date). Month / List toggle.
-   - Month: calendar where each day shows a day bar, and a green line if you work. Past days faded.
+   - Month: calendar where a day shows a day bar only if it has something on it (Can't work, Prefer, Time off, or your shift as a green piece). Past days faded.
      Legend underneath: red Can't work, blue Prefer, purple Time off (dashed = waiting for approval),
      green You work, and "The bar is that day's hours."
    - Tapping a date opens it below the calendar: big day bar, its entries (each with a ⋯ menu), then
@@ -93,7 +98,7 @@ Red is "needs someone" (solid outline or fill) or "can't work" (bar or stripes),
 5. **Schedule builder (laptop):** above the grid, ‹ › date, Draft pill, Week / Month / Availability.
    Grid: Open row first, then one row per person (initials, name, hours · roles), 7 day columns,
    footer with hours and open spots per day. Below the grid: a one or two line legend (role letters,
-   1! Open, red stripes Can't work, ✓ Prefers, ⚠ Problem), then + Add shift, Publish, Auto-fill open
+   1! Open (orange), ✕ Can't work (red), ✓ Prefers, ⚠ Problem), then + Add shift, Publish, Auto-fill open
    spots, Start next period, Start over and the "Due out" date.
    Open spots are solid red outlines with a number.
    Empty cells show availability in faint text. Hovering an empty cell shows "+ Add".
