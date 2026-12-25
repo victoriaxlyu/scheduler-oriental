@@ -811,7 +811,13 @@ function moveFocus(step) {
 // Every period, for deciding which dates are late or closed: the started ones, plus the upcoming
 // one, which might not be started yet.
 function availabilityPeriods() {
-  return [...periods, upcomingPeriod];
+  return hasScheduleDates() ? [...periods, upcomingPeriod] : [];
+}
+
+// False in a new cafe until the manager picks when the first schedule starts. Until then upcomingPeriod is
+// only a guess that keeps the pages working: nothing is due, so nothing can be late.
+function hasScheduleDates() {
+  return periods.length > 0 || Boolean(scheduleSettings.firstPeriodStart);
 }
 
 // The period employees mark availability for. render() works it out again on every redraw,
@@ -841,6 +847,9 @@ function availabilityStaff() {
 // The banner at the top of both tabs: what period, when it's due, and whether it's closed.
 // Returns { text, kind } where kind is "on-time", "late" or "closed" (used for the color).
 function availabilityStatus() {
+  if (!hasScheduleDates()) {
+    return { text: "", kind: "on-time" };
+  }
   const period = periodText();
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   if (!isPastDue(upcomingPeriod, availabilitySettings, todayText())) {
@@ -863,6 +872,7 @@ function showBanner(id) {
 // The pill next to the title: "✓ Jan 11–24 confirmed", or "Due Mon, Jan 4".
 function renderAvailabilityPill() {
   const pill = document.getElementById("avail-status");
+  pill.hidden = !hasScheduleDates();
   const status = confirmationStatus(currentEmployee(), upcomingPeriod);
   const isConfirmed = status !== "missing";
   pill.className = isConfirmed ? "pill pill-done" : "pill pill-due";
@@ -891,9 +901,7 @@ function periodText() {
 // The employee's Confirm box on Availability, and the reminder on the other tabs.
 function renderConfirmation() {
   const person = currentEmployee();
-  // A new cafe has no dates to confirm until the manager picks when its first schedule starts.
-  const hasDates = periods.length > 0 || Boolean(scheduleSettings.firstPeriodStart);
-  const status = isManager() || !hasDates ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
+  const status = isManager() || !hasScheduleDates() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   const isLate = isPastDue(upcomingPeriod, availabilitySettings, todayText());
   const request = isLate

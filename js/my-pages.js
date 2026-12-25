@@ -47,7 +47,10 @@ function renderMySchedule() {
     main.append(head, weekColumns(week), shiftLegend(week.flatMap((day) => day.shifts)),
       make("p", "page-help", weekTotalText(week)));
     const side = make("aside", "my-side");
-    side.append(nextShiftCard(), openShiftsCard(), availabilityCard());
+    side.append(nextShiftCard(), openShiftsCard());
+    if (hasScheduleDates()) {
+      side.append(availabilityCard());
+    }
     page.replaceChildren(main, side);
   } else if (myShiftsView === "month") {
     page.replaceChildren(myViewToggle(), ...myMonth());
