@@ -1377,14 +1377,6 @@ function uniqueTimes(entries) {
     entries.findIndex((e) => e.start === entry.start && e.end === entry.end) === i);
 }
 
-// A person's entries on one day, repeats included: { off: [...], preferred: [...] }.
-function entriesOn(person, dateText) {
-  return {
-    off: (person.unavailable || []).filter((u) => entryCoversDate(u, dateText)),
-    preferred: (person.preferred || []).filter((p) => entryCoversDate(p, dateText)),
-  };
-}
-
 // One day on the Availability calendar. Tapping it opens the day underneath.
 function myAvailDayCell(person, date, month) {
   const dateText = toDateText(date);

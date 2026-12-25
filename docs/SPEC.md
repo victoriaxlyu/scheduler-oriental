@@ -268,7 +268,7 @@ Employees:
    the reason they can't claim it. Their own claims waiting for approval are listed below.
 3. **Availability**: a **Month / List** toggle.
    - No separate time off. A day someone must have off is an all-day Can't work, added before the availability due date.
-   - **Month** (the default): a day bar on each day. Can't work is red, prefer is blue, and your shift is
+   - **Month** (the default) shows what they've marked in any month up to a year ahead, not just the next period: a day bar on each day. Can't work is red, prefer is blue, and your shift is
      a green piece on the same bar. A day with nothing has no bar. Tapping a day shows it under the calendar, with its
      large bar, its entries and **+ Add preference**, which opens the form for that day.
    - **List**: a card for each day from today on that has something marked, under its month: weekday,

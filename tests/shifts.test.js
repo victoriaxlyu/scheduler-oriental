@@ -3,7 +3,7 @@
 const {
   dropShift, claimShift, approveClaim, checkShiftDetails, editShift, addShift, removeShift, datesInRange, shiftWarnings, groupShifts, filledCount, restoreShift,
   periodEndDate, availabilityDueDate, isLateChange, isAvailabilityClosed, addUnavailable, removeUnavailable, isUnavailableFor,
-  entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
+  entriesOn, textFromDate, entryCoversDate, entryDates, entryLastDate, entriesOverlap, checkRepeat, isEntryLate, preferenceFor, addPreferred, removePreferred, sortedPeople,
   splitDates, partOfEntry, lastMarkableDate, planAvailability, applyPlan, availabilityChanges, confirmAvailability, confirmationStatus,
   subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes,
   visibleShifts, hasOverlap, declineClaim, canWork,
@@ -1499,6 +1499,33 @@ test("YOUR TURN (canWork): a shift that only touches is true", () => {
 test("YOUR TURN (canWork): preferring the time makes no difference", () => {
   assert.strictEqual(canWork(cook({ preferred: [offAt(null, null)] }), spotAt("10:30", "15:30"), []), true);
   assert.strictEqual(canWork(cook({ roles: ["cashier"], preferred: [offAt(null, null)] }), spotAt("10:30", "15:30"), []), false);
+});
+
+// Availability's Month asks entriesOn about each day it draws. List gets its days from entryDates.
+test("entriesOn: Month finds an entry 3 months out, not just in the next period", () => {
+  const far = { date: "2027-03-25", start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [] };
+  const person = { name: "Amy", unavailable: [far], preferred: [] };
+  assert.deepStrictEqual(entriesOn(person, "2027-03-25"), { off: [far], preferred: [] });
+  assert.deepStrictEqual(entriesOn(person, "2027-03-26"), { off: [], preferred: [] });
+});
+
+test("entriesOn: Month and List agree on every day for a year ahead", () => {
+  const entry = (date, more) => ({ date, start: null, end: null, late: false, repeatUntil: null, note: "", skipDates: [], ...more });
+  const person = {
+    name: "Amy",
+    unavailable: [entry("2027-01-02", { repeatUntil: "2027-01-16" }), entry("2027-03-30", { repeatUntil: "2027-11-30", skipDates: ["2027-06-01"] })],
+    preferred: [entry("2027-01-01"), entry("2027-12-25", { start: "09:00", end: "12:00" })], // the last day that can be marked
+  };
+  const listDays = [...new Set([...person.unavailable, ...person.preferred].flatMap(entryDates))].sort();
+  const monthDays = [];
+  for (let day = new Date(2026, 11, 25); textFromDate(day) <= "2027-12-25"; day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+    const { off, preferred } = entriesOn(person, textFromDate(day));
+    if (off.length + preferred.length > 0) {
+      monthDays.push(textFromDate(day));
+    }
+  }
+  assert.deepStrictEqual(monthDays, listDays);
+  assert.ok(["2027-01-02", "2027-01-09", "2027-01-16", "2027-12-25"].every((day) => monthDays.includes(day)));
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.

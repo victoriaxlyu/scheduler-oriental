@@ -826,6 +826,14 @@ function entryCoversDate(entry, dateText) {
   );
 }
 
+// A person's entries on one day, repeats included: { off: [...], preferred: [...] }.
+function entriesOn(person, dateText) {
+  return {
+    off: (person.unavailable || []).filter((u) => entryCoversDate(u, dateText)),
+    preferred: (person.preferred || []).filter((p) => entryCoversDate(p, dateText)),
+  };
+}
+
 // Do two entries clash: at least one day in common, with times that overlap? true or false.
 // a or b can also be a shift, or { date, start: null, end: null } for a whole day.
 function entriesOverlap(a, b) {
@@ -1025,7 +1033,7 @@ if (typeof module !== "undefined") {
     checkUnavailableEntry, addUnavailable, removeUnavailable, isUnavailableFor,
     entryDates, entryLastDate, checkRepeat, isEntryLate, checkPreferredEntry, addPreferred, removePreferred, sortedPeople,
     partOfEntry, lastMarkableDate, confirmAvailability,
-    entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
+    entriesOn, entryCoversDate, entriesOverlap, preferenceFor, splitDates, confirmationStatus,
     subtractTime, mergeTimes, realTimes, tidyTimes, joinNotes, cutFromList, mergeIntoList,
     planAvailability, applyPlan, availabilityChanges,
     visibleShifts, hasOverlap, declineClaim, canWork, dateFromText, textFromDate };
