@@ -2599,6 +2599,13 @@ function updateShiftWarnings() {
       warnings.push(`${assignee} no longer works ${base.role}, so saving leaves this shift open`);
     }
   }
+  // A claim stays only if the same person stays on the shift.
+  if (shiftFormMode === "edit") {
+    const shift = findShift(shiftIdBeingEdited);
+    if (base.assignedTo[0] === shift.assignedTo) {
+      warnings.push(...claimWarnings(shift, base));
+    }
+  }
   for (const date of dates) {
     // { ...base, date } copies base with a different date.
     warnings = warnings.concat(shiftWarnings({ ...base, date }, shifts, employees, ignoreId));
@@ -3596,9 +3603,31 @@ async function handleRemoveTemplateClick(id) {
   render();
 }
 
+// Runs when Save is pressed under the people in the spot panel.
+async function handleSpotEditSubmit(event) {
+  event.preventDefault(); // stop the page from reloading
+  const id = spotShiftId;
+  const { saved } = await saveAsManager((data) => editShift(shiftIn(data, id), readSpotEdit(), data.employees, data.roles),
+    (message) => showSpotError(editErrorText(message, id)));
+  if (saved) {
+    closeSpotPanel();
+    render();
+  }
+}
+
+// Remove, in the spot panel: the same confirmation and Undo as in the Edit shift panel.
+function handleSpotRemoveClick() {
+  closeSpotPanel();
+  openRemovePanel(spotShiftId);
+}
+
 // Runs when a person is tapped in the spot panel. Someone who's off can still be picked:
 // the grid then flags it.
 async function handlePickPersonClick(shiftId, name) {
+  if (isSpotEdited()) {
+    showSpotError("Save your changes to the shift first, then pick someone.");
+    return;
+  }
   const { saved } = await saveAsManager((data) => {
     const shift = shiftIn(data, shiftId);
     // { ...shift, assignedTo: [name] } copies the shift with the new person, as the Edit form would.

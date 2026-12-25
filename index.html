@@ -725,6 +725,34 @@
       <h2 id="spot-title"></h2>
       <div id="spot-preview" class="drop-preview"></div>
       <div id="spot-choices" class="spot-choices"></div>
+      <!-- Edit the open shift itself, under the people. js/builder.js fills it in. -->
+      <div id="spot-edit" class="spot-edit">
+        <h3 class="card-title">Edit shift</h3>
+        <p id="spot-edit-note" class="field-note" hidden></p>
+        <div class="field-grid two-columns">
+          <div class="field field-wide">
+            <label for="spot-date" class="field-label">Date</label>
+            <input type="date" id="spot-date">
+          </div>
+          <div class="field">
+            <label for="spot-start" class="field-label">Start</label>
+            <input type="time" id="spot-start">
+          </div>
+          <div class="field">
+            <label for="spot-end" class="field-label">End</label>
+            <input type="time" id="spot-end">
+          </div>
+          <div class="field field-wide">
+            <label for="spot-role" class="field-label">Role</label>
+            <select id="spot-role"></select>
+          </div>
+        </div>
+        <p id="spot-warning" class="form-warning" role="status" hidden></p>
+        <div class="sheet-actions">
+          <button type="button" id="spot-remove" class="btn-remove">Remove</button>
+          <button type="submit" id="spot-save" class="btn-primary">Save</button>
+        </div>
+      </div>
       <p id="spot-error" class="form-error" role="alert" hidden></p>
       <div class="sheet-actions">
         <button type="button" id="spot-back">Back</button>

@@ -627,6 +627,85 @@ function openPersonList(shiftId) {
     button.addEventListener("click", () => handlePickPersonClick(shift.id, row.person.name));
     choices.appendChild(button);
   }
+  fillSpotEdit(shift);
+}
+
+// ----- Editing the open shift -----
+
+let spotShiftId = null; // which shift the edit boxes under the people are for
+
+// Fills the date, times and role boxes under the suggested people.
+function fillSpotEdit(shift) {
+  spotShiftId = shift.id;
+  document.getElementById("spot-date").value = shift.date;
+  document.getElementById("spot-start").value = shift.start;
+  document.getElementById("spot-end").value = shift.end;
+  const select = document.getElementById("spot-role");
+  select.replaceChildren(...roles.map((role) => new Option(role, role)));
+  select.value = shift.role;
+  // Several spots at the same time are separate shifts, so say that only one changes.
+  const twins = openSpotsOn(shift.date).filter((s) => s.start === shift.start && s.end === shift.end && s.role === shift.role);
+  const note = document.getElementById("spot-edit-note");
+  note.hidden = twins.length < 2;
+  note.textContent = `This changes one of the ${twins.length} open spots.`;
+  updateSpotWarnings();
+}
+
+// What the boxes say, in the shape editShift expects. Whoever is on the shift stays on it, unless they
+// don't work the picked role: then the spot is simply open, as in the Edit shift panel.
+function readSpotEdit() {
+  const shift = findShift(spotShiftId);
+  const role = document.getElementById("spot-role").value;
+  const keeps = shift.assignedTo !== null && hasRole(shift.assignedTo, role);
+  return {
+    date: document.getElementById("spot-date").value,
+    start: document.getElementById("spot-start").value,
+    end: document.getElementById("spot-end").value,
+    role,
+    assignedTo: [keeps ? shift.assignedTo : null],
+  };
+}
+
+// Has anything been changed but not saved?
+function isSpotEdited() {
+  const shift = findShift(spotShiftId);
+  if (!shift) {
+    return false; // removed on another device while the panel was open
+  }
+  const now = readSpotEdit();
+  return ["date", "start", "end", "role"].some((key) => now[key] !== shift[key]);
+}
+
+// Warnings never stop a save. With one showing, the button says "Save anyway".
+function updateSpotWarnings() {
+  const shift = findShift(spotShiftId);
+  if (!shift) {
+    return;
+  }
+  const details = readSpotEdit();
+  const warnings = claimWarnings(shift, details);
+  if (shift.assignedTo !== null && details.assignedTo[0] === null) {
+    warnings.push(`${shift.assignedTo} no longer works ${details.role}, so saving leaves this shift open`);
+  }
+  const box = document.getElementById("spot-warning");
+  box.hidden = warnings.length === 0;
+  box.textContent = warnings.join("\n");
+  document.getElementById("spot-save").textContent = warnings.length > 0 ? "Save anyway" : "Save";
+}
+
+// What an edit would mean for someone's waiting claim. Approving still refuses a clash (approveClaim,
+// js/shifts.js), so this says so before the manager saves one.
+function claimWarnings(shift, details) {
+  if (!shift.claimedBy) {
+    return [];
+  }
+  if (!hasRole(shift.claimedBy, details.role)) {
+    return [`${shift.claimedBy} doesn't work ${details.role}, so saving cancels their claim`];
+  }
+  if (hasOverlap(shift.claimedBy, { ...details, id: shift.id }, shifts)) {
+    return [`${shift.claimedBy} claimed this and already works then, so you couldn't approve the claim`];
+  }
+  return [];
 }
 
 // Empties the panel and opens it. isPersonList adds the shift at the top, and Back if there's a
@@ -637,6 +716,7 @@ function showSpotPanel(title, isPersonList) {
   const canGoBack = spotDate !== null && groupShifts(openSpotsOn(spotDate)).length > 1;
   document.getElementById("spot-back").hidden = !isPersonList || !canGoBack;
   document.getElementById("spot-choices").innerHTML = "";
+  document.getElementById("spot-edit").hidden = !isPersonList;
   document.getElementById("spot-error").hidden = true;
   const dialog = document.getElementById("spot-dialog");
   if (!dialog.open) {
@@ -1031,6 +1111,13 @@ function setUpBuilder() {
   document.getElementById("spot-back").addEventListener("click", () => openSpotPanel(spotDate));
   document.getElementById("spot-close").addEventListener("click", closeSpotPanel);
   closeOnBackdropClick(spotDialog, closeSpotPanel);
+  const spotForm = document.getElementById("spot-form");
+  spotForm.addEventListener("submit", handleSpotEditSubmit);
+  spotForm.addEventListener("input", () => {
+    document.getElementById("spot-error").hidden = true;
+    updateSpotWarnings();
+  });
+  document.getElementById("spot-remove").addEventListener("click", handleSpotRemoveClick);
   spotDialog.addEventListener("close", () => {
     spotDate = null;
   });

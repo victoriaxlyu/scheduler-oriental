@@ -1,5 +1,5 @@
 // Tests for the parts of signing in that don't need a browser. Run in the terminal with:  node tests/auth.test.js
-const { readPageLink, inviteProblemText, authErrorText, passwordProblem } = require("../js/auth.js");
+const { readPageLink, inviteProblemText, authErrorText, passwordProblem, isAnotherUser } = require("../js/auth.js");
 const { pickProject } = require("../js/config.js");
 const assert = require("node:assert");
 
@@ -39,6 +39,13 @@ test("inviteProblemText says what's wrong and what to do", () => {
   assert.match(inviteProblemText("used"), /already been used/);
   assert.match(inviteProblemText("used"), /sign in/i);
   assert.match(inviteProblemText("expired"), /expired/);
+});
+
+test("isAnotherUser: only when a different person is signed in than the one shown", () => {
+  assert.strictEqual(isAnotherUser("amy", { user: { id: "manager" } }), true);
+  assert.strictEqual(isAnotherUser("amy", { user: { id: "amy" } }), false); // e.g. the login was refreshed
+  assert.strictEqual(isAnotherUser(null, { user: { id: "amy" } }), false);  // still on the sign-in page
+  assert.strictEqual(isAnotherUser("amy", null), false);                    // signing out is handled on its own
 });
 
 test("authErrorText turns Supabase's errors into plain words", () => {

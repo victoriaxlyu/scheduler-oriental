@@ -310,7 +310,7 @@ Manager:
      - Late entries show a Late label. Notes show here.
    - **Add and Edit** open in a side panel on laptop and a bottom sheet on iPhone. Add has a date, an
      optional To date with weekday checkboxes, start, end, role, number of people and the person list.
-     Edit changes one shift. Remove asks for confirmation and names the assigned person, if there is
+     Edit changes one shift. Tapping an open shift in Week shows the suggested people, then the same date, time and role boxes with Save and Remove. Remove asks for confirmation and names the assigned person, if there is
      one, then offers Undo.
    - **Best matches first** (`rankForShift`): whoever is on the shift now, then people who prefer the
      time, then available, then already working, then can't work. Within a group, fewest hours in the

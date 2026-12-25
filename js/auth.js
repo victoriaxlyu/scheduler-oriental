@@ -68,9 +68,17 @@ function passwordProblem(password) {
   return password.length < 8 ? "Use at least 8 characters" : null;
 }
 
+// Is the login on this device now someone other than the person the page is showing? Tabs share one login,
+// so signing in as someone else in a second tab changes it under this one.
+// shownId is null before anyone is shown, and session is null when nobody is signed in.
+function isAnotherUser(shownId, session) {
+  return shownId !== null && Boolean(session) && session.user.id !== shownId;
+}
+
 // ===== Talking to Supabase =====
 
 let client = null; // the connection to Supabase, made the first time it's needed
+let shownUserId = null; // whose app (or new-password screen) this page is showing
 
 function getClient() {
   if (!client) {
@@ -79,9 +87,10 @@ function getClient() {
       // Give up after 20 seconds without an answer, so a bad connection shows an error instead of waiting forever.
       global: { fetch: (address, options) => fetch(address, { ...options, signal: AbortSignal.timeout(20000) }) },
     });
-    // Signed out, maybe in another tab, or by Supabase: start again at the sign-in page.
-    client.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
+    // Signed out (maybe in another tab, or by Supabase), or someone else signed in: start again, so the page
+    // never shows one person while saving as another.
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || isAnotherUser(shownUserId, session)) {
         openFreshPage();
       }
     });
@@ -280,6 +289,8 @@ function openFreshPage() {
 async function enterApp() {
   showAuthScreen("loading");
   try {
+    const { session } = await answerOf(getClient().auth.getSession());
+    shownUserId = session.user.id;
     await startApp(makeDatabaseStore(getClient())); // js/db.js
     hideAuthPage();
   } catch (error) {
@@ -358,6 +369,7 @@ async function startPage() {
     const { session } = await answerOf(getClient().auth.getSession());
     if (link.kind === "new-password" && session && !linkError) {
       clearPageLink();
+      shownUserId = session.user.id; // or a sign-in elsewhere would get the new password
       showAuthScreen("new-password");
     } else if (link.kind === "new-password" || link.kind === "bad-reset") {
       clearPageLink();
@@ -377,5 +389,5 @@ async function startPage() {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { readPageLink, inviteProblemText, authErrorText, passwordProblem };
+  module.exports = { readPageLink, inviteProblemText, authErrorText, passwordProblem, isAnotherUser };
 }

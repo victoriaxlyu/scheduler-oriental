@@ -2879,6 +2879,13 @@ span.team-spot {
   margin-bottom: 12px;
 }
 
+/* ===== Editing an open shift, under the suggested people ===== */
+.spot-edit {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
 /* ===== The checklist before publishing ===== */
 .checklist-heading {
   margin: 16px 0 6px;
