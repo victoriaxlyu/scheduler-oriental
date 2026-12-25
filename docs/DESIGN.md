@@ -46,7 +46,7 @@ Forms: 16px between field groups, 6px between a label and its input.
 | Late change | small gold "Late" tag | |
 | You work | accent #3F6212 | green piece on the day bar at the shift's times, drawn on top (Availability) |
 
-Gold is ONLY Cashier, plus the Draft and Late markers, and the dot under days you work on My schedule.
+Gold is ONLY Cashier, plus the Draft, Late and Claim markers, and the dot under days you work on My schedule.
 Red is ONLY "can't work" (plus notification count badges). Orange is ONLY "needs someone" (open spot, needs cover, sick call).
 
 ## Times
@@ -111,10 +111,12 @@ Every date view marks today the same way: the whole day cell (month and availabi
 5. **Schedule builder (laptop):** above the grid, ‹ › date, Draft pill, Week / Availability (no Month).
    Grid: Open row first, then one row per person (initials, name, hours · roles), 7 day columns,
    footer with hours and open spots per day. Below the grid: a one or two line legend (role letters,
-   1! Open (orange), ✕ Can't work (red), ✓ Prefers, ⚠ Problem), then + Add shift, Publish, Auto-fill open
+   1! Open (orange), Claim to approve (gold), ✕ Can't work (red), ✓ Prefers, ⚠ Problem), then + Add shift, Publish, Auto-fill open
    spots, Start next period, Start over and the "Due out" date.
    Open spots are solid orange outlines with a number.
-   Empty cells show availability in faint text. Hovering an empty cell shows "+ Add".
+   A claim waiting for approval has its own block: the time and a gold "Claim · [name]" tag.
+   Availability in a cell is a short summary, at most two lines and no notes ("✕ Until 3 PM", "✓ 3–5 PM");
+   the side panel has the detail and notes. Empty cells show availability in faint text. Hovering an empty cell shows "+ Add".
    Clicking a shift opens Edit, and clicking an empty cell opens Add, in the side panel:
    times, role, people needed and "Also add on" days (Add only), and a "Suggested · best matches
    first" list with no initials circles (on this shift now → prefers → available → already working →

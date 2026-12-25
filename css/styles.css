@@ -2348,6 +2348,51 @@ input[type="radio"] {
   color: var(--prefer);
 }
 
+/* A claim waiting for approval: its own look, with a gold tag. */
+.cell-block.block-claim {
+  border: 1.5px solid var(--draft-border);
+  background: var(--draft-bg);
+  color: var(--draft);
+}
+
+.is-draft .cell-block.block-claim {
+  border-style: solid;
+}
+
+/* "Claim" has to fit a phone cell, which is only about 35px wide. */
+@media (max-width: 767px) {
+  .cell-block.block-claim {
+    padding: 2px 0;
+    font-size: var(--size-tab);
+  }
+}
+
+.claim-tag {
+  display: block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--radius-chip);
+  background: var(--draft-bg);
+  color: var(--draft);
+  font-size: var(--size-tiny);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Availability in a cell never takes more than two lines. */
+.mark-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.mark-text.is-one-line {
+  -webkit-line-clamp: 1;
+  word-break: break-all;
+}
+
 .cell-block.is-small {
   flex: none;
   font-size: var(--size-tiny);
@@ -2413,6 +2458,7 @@ th .builder-total,
   text-align: center;
 }
 
+.legend-code.block-claim     { border-color: var(--draft-border); background: var(--draft-bg); color: var(--draft); }
 .legend-code.is-dashed       { border-style: dashed; height: 1.4em; vertical-align: -3px; }
 .legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need); }
 .legend-code.block-preferred { border-color: var(--prefer); color: var(--prefer); }
@@ -2486,6 +2532,11 @@ th .builder-total,
     display: block;
     padding: 6px 10px;
     font-weight: 600;
+  }
+
+  .cell-block.block-claim {
+    background: var(--card);
+    color: var(--text);
   }
 
   .cell-block.block-off,
@@ -2908,6 +2959,16 @@ span.team-spot {
 /* ===== More (phones) ===== */
 #more-tab .page-title {
   margin-bottom: 12px;
+}
+
+/* What a picked person marked, in the Add/Edit shift panel. */
+.mark-line {
+  margin-bottom: 6px;
+  font-size: var(--size-small);
+}
+
+#shift-marks > .field-label {
+  margin-top: 12px;
 }
 
 /* ===== Editing an open shift, under the suggested people ===== */

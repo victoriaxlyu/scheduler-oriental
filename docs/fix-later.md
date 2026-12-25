@@ -57,14 +57,14 @@ Each card, top to bottom, to the right of the weekday/date column:
 - [x] Same summary rules on the opened day view and in Month's day card.
 
 ## Manager week grid
-- [ ] **Availability text overflows the cells** (Saturday shows "✕ before Class, ✕ … PM · Prefers"
+- [x] **Availability text overflows the cells** (Saturday shows "✕ before Class, ✕ … PM · Prefers"
       cut off). In a grid cell show only a short summary using the same rules as the availability
       cards: "✕ Until 3 PM", "✕ All day", "✓ 3–5 PM", at most two lines, no notes. The full detail
       and notes go in the side panel when tapped.
-- [ ] **A claimed shift looks like any open shift** with a wall of orange text ("1! Kitchen · Open ·
+- [x] **A claimed shift looks like any open shift** with a wall of orange text ("1! Kitchen · Open ·
       claimed by Test Amy"). Give it its own look: the time, then a "Claim · Test Amy" tag in gold
       (#F7EEDB / #7A5C14), so the manager can spot what needs approving. Add it to the legend.
-- [ ] Use the short time format everywhere in the grid and panels ("3–5 PM", "8:30 AM–2 PM").
+- [x] Use the short time format everywhere in the grid and panels ("3–5 PM", "8:30 AM–2 PM").
 
 ## Final check
 - [ ] Run every test file; all must pass.

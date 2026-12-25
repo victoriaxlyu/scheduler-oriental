@@ -457,7 +457,8 @@ function spotToFill(group) {
   return group.shifts.find((s) => !s.claimedBy) || group.shifts[0];
 }
 
-// The Open row. Phone: "2!" when two spots are open that day. Laptop: a block for each shift.
+// The Open row. Phone: "2!" when two spots are open that day, and "Claim" when one waits for approval.
+// Laptop: an orange block for open spots, and a gold-tagged one for each claim.
 function openCell(date) {
   const spots = openSpotsOn(date);
   if (spots.length === 0) {
@@ -465,21 +466,37 @@ function openCell(date) {
     addEmptyWords(button, "");
     return cell;
   }
+  const unclaimed = spots.filter((s) => !s.claimedBy);
+  const claimed = spots.filter((s) => s.claimedBy);
   const { cell, button } = buttonCell(`${dayText(date)}: ${countText(spots.length, "open spot")}${claimedText(spots)}`, () => openSpotPanel(date));
   button.classList.add("phone-only");
-  addLine(button, "cell-block block-open", `${spots.length}!`);
-  for (const group of groupShifts(spots)) {
-    const first = group.shifts[0];
+  if (unclaimed.length > 0) {
+    addLine(button, "cell-block block-open", `${unclaimed.length}!`);
+  }
+  if (claimed.length > 0) {
+    addLine(button, "cell-block block-claim", "Claim");
+  }
+
+  // One laptop button per block, each opening the people list for its shift.
+  const addSpot = (shift, label, blockClass, fill) => {
     const spot = make("button", "builder-cell laptop-only");
     spot.type = "button";
-    const isOffered = group.shifts.every((s) => s.status === "offered");
-    const words = `${group.shifts.length}! ${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}${claimedText(group.shifts)}`;
-    spot.setAttribute("aria-label", `${dayText(date)}: ${timeRangeText(first.start, first.end)}, ${words}`);
-    spot.addEventListener("click", () => openPersonList(spotToFill(group).id));
-    const block = addLine(spot, "cell-block block-open", "");
-    addLine(block, "shift-block-time", plainTimeRange(first.start, first.end));
-    addLine(block, "shift-block-role", words);
+    spot.setAttribute("aria-label", `${dayText(date)}: ${timeRangeText(shift.start, shift.end)}, ${label}`);
+    spot.addEventListener("click", () => openPersonList(shift.id));
+    const block = addLine(spot, `cell-block ${blockClass}`, "");
+    addLine(block, "shift-block-time", timeRangeText(shift.start, shift.end));
+    fill(block);
     cell.appendChild(spot);
+  };
+  for (const group of groupShifts(unclaimed)) {
+    const first = group.shifts[0];
+    const isOffered = group.shifts.every((s) => s.status === "offered");
+    const words = `${group.shifts.length}! ${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}`;
+    addSpot(first, words, "block-open", (block) => addLine(block, "shift-block-role", words));
+  }
+  for (const shift of claimed) {
+    addSpot(shift, `${shift.role}, claimed by ${shift.claimedBy}, waiting for approval`, "block-claim",
+      (block) => addLine(block, "claim-tag", `Claim · ${shift.claimedBy}`));
   }
   return cell;
 }
@@ -490,18 +507,6 @@ function addEmptyWords(button, words) {
   addLine(button, "empty-word laptop-only", words);
   addLine(button, "empty-word phone-only", "·");
   addLine(button, "add-word laptop-only", "+ Add");
-}
-
-// What someone marked for a day: "✓", "✕", "✓✕", or "" for nothing.
-function availabilityMark(entries) {
-  let mark = "";
-  if (entries.preferred.length > 0) {
-    mark += MARKS.preferred;
-  }
-  if (entries.off.length > 0) {
-    mark += MARKS.off;
-  }
-  return mark;
 }
 
 // One person on one day: their shifts, then what they marked.
@@ -540,23 +545,38 @@ function personCell(person, date) {
   for (const shift of myShifts) {
     const hasProblem = shiftProblems(shift, shifts, employees).length > 0;
     const flags = (hasProblem ? MARKS.problem : "") + (isAutoFilled(shift) ? MARKS.auto : "");
-    const block = addLine(button, `cell-block ${roleClass(shift.role)}${hasProblem ? " has-problem" : ""}`, "");
+    const look = shift.claimedBy ? "block-claim" : roleClass(shift.role); // a waiting claim stands out
+    const block = addLine(button, `cell-block ${look}${hasProblem ? " has-problem" : ""}`, "");
     addLine(block, "phone-only", codes[shift.role] || shift.role.slice(0, 2).toUpperCase());
-    addLine(block, "shift-block-time laptop-only", plainTimeRange(shift.start, shift.end));
-    addLine(block, "shift-block-role laptop-only role", shift.role);
-    if (shift.status === "offered" || shift.status === "pending") {
-      addLine(block, shift.status === "offered" ? "shift-block-note is-need laptop-only" : "shift-block-note laptop-only", STATUS_LABELS[shift.status]);
+    addLine(block, "shift-block-time laptop-only", timeRangeText(shift.start, shift.end));
+    if (shift.claimedBy) {
+      addLine(block, "claim-tag laptop-only", `Claim · ${shift.claimedBy}`);
+    } else {
+      addLine(block, "shift-block-role laptop-only role", shift.role);
+    }
+    if (shift.status === "offered") {
+      addLine(block, "shift-block-note is-need laptop-only", STATUS_LABELS[shift.status]);
     }
     if (flags) {
       addLine(block, "builder-flag", flags);
     }
   }
-  const mark = availabilityMark(entries);
-  if (mark !== "") {
-    const isOff = entries.off.length > 0;
-    const block = addLine(button, `cell-block ${isOff ? "block-off" : "block-preferred"}${myShifts.length > 0 ? " is-small" : ""}`, "");
-    addLine(block, "phone-only", mark);
-    addLine(block, "laptop-only", availabilityWords(entries));
+  // A short summary only: the panel that opens on a tap has the full detail and notes.
+  const span = daySpan(date);
+  const off = hoursSummary(entries.off, span); // js/labels.js
+  const preferred = hoursSummary(entries.preferred, span);
+  if (off || preferred) {
+    const small = myShifts.length > 0 ? " is-small" : "";
+    const codes = (preferred ? MARKS.preferred : "") + (off ? MARKS.off : "");
+    addLine(button, `cell-block phone-only ${off ? "block-off" : "block-preferred"}${small}`, codes);
+    // Laptop: at most two lines. With both types, each gets one; alone, it may wrap onto a second.
+    const oneLine = off && preferred ? " is-one-line" : "";
+    for (const [times, mark, look] of [[off, MARKS.off, "block-off"], [preferred, MARKS.preferred, "block-preferred"]]) {
+      if (times) {
+        const block = addLine(button, `cell-block laptop-only ${look}${small}`, "");
+        addLine(block, `mark-text${oneLine}`, `${mark} ${times}`);
+      }
+    }
     if (myShifts.length === 0) {
       addLine(button, "add-word laptop-only", "+ Add");
     }
@@ -564,15 +584,6 @@ function personCell(person, date) {
     addEmptyWords(button, "Available");
   }
   return cell;
-}
-
-// "✓ Prefers all day", "✕ 9–12 · Class", or both.
-function availabilityWords(entries) {
-  const short = (e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end));
-  return [
-    ...uniqueTimes(entries.off).map((e) => `${MARKS.off} ${short(e)}${e.note ? ` · ${e.note}` : ""}`),
-    ...uniqueTimes(entries.preferred).map((e) => `${MARKS.preferred} Prefers ${short(e)}`),
-  ].join(", ");
 }
 
 // ===== Filling a spot by hand =====
@@ -584,7 +595,10 @@ function spotText(shift) {
 }
 
 function openSpotPanel(date) {
-  const groups = groupShifts(openSpotsOn(date));
+  // Unclaimed spots are grouped; a claimed one is listed by itself, so it can always be reached.
+  const spots = openSpotsOn(date);
+  const groups = [...groupShifts(spots.filter((s) => !s.claimedBy)),
+    ...spots.filter((s) => s.claimedBy).map((s) => ({ shifts: [s] }))];
   spotDate = date; // so picking someone moves on to the day's next open spot
   if (groups.length === 1) {
     openPersonList(spotToFill(groups[0]).id);
@@ -713,7 +727,8 @@ function claimWarnings(shift, details) {
 function showSpotPanel(title, isPersonList) {
   document.getElementById("spot-title").textContent = title;
   document.getElementById("spot-preview").hidden = !isPersonList;
-  const canGoBack = spotDate !== null && groupShifts(openSpotsOn(spotDate)).length > 1;
+  const canGoBack = spotDate !== null &&
+    (groupShifts(openSpotsOn(spotDate)).length > 1 || openSpotsOn(spotDate).some((s) => s.claimedBy));
   document.getElementById("spot-back").hidden = !isPersonList || !canGoBack;
   document.getElementById("spot-choices").innerHTML = "";
   document.getElementById("spot-edit").hidden = !isPersonList;
@@ -742,6 +757,7 @@ function renderBuilderLegend() {
   const items = [
     ...roles.map((role) => [codes[role], capitalize(role), roleClass(role)]),
     ["1!", "Open", "block-open"],
+    ["Claim", "Needs your approval", "block-claim"],
     [MARKS.off, "Can't work", "block-off"],
     [MARKS.preferred, "Prefers", "block-preferred"],
     [MARKS.problem, "Problem", ""],

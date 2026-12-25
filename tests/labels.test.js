@@ -1,5 +1,5 @@
 // Tests for the text helpers. Run in the terminal with:  node tests/labels.test.js
-const { clipToHours, hoursSummary, formatTime, timeRangeText, shortTimeRange, entryTimeText, changeText, weekdaysText, roleCodes, hoursText, plainTimeRange, initials } = require("../js/labels.js");
+const { clipToHours, hoursSummary, formatTime, timeRangeText, entryTimeText, changeText, weekdaysText, roleCodes, hoursText, initials } = require("../js/labels.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -27,12 +27,6 @@ test("timeRangeText writes AM or PM once when both times share it", () => {
   assert.strictEqual(timeRangeText("09:00", "12:00"), "9 AM–12 PM");
 });
 
-test("shortTimeRange drops :00, and says PM when it starts after noon", () => {
-  assert.strictEqual(shortTimeRange("09:00", "12:00"), "9–12");
-  assert.strictEqual(shortTimeRange("09:30", "15:00"), "9:30–3");
-  assert.strictEqual(shortTimeRange("13:00", "15:00"), "1–3 PM");
-});
-
 test("entryTimeText handles a whole day and a time window", () => {
   assert.strictEqual(entryTimeText({ start: null, end: null }), "all day");
   assert.strictEqual(entryTimeText({ start: "13:25", end: "15:00" }), "1:25–3 PM");
@@ -43,9 +37,6 @@ test("entryTimeText handles a whole day and a time window", () => {
 test("a time from midnight says before, and one to 23:59 says after", () => {
   assert.strictEqual(entryTimeText({ start: "00:00", end: "13:00" }), "before 1 PM");
   assert.strictEqual(entryTimeText({ start: "17:00", end: "23:59" }), "after 5 PM");
-  assert.strictEqual(shortTimeRange("00:00", "13:00"), "before 1 PM");
-  assert.strictEqual(shortTimeRange("00:00", "09:30"), "before 9:30 AM");
-  assert.strictEqual(shortTimeRange("17:00", "23:59"), "after 5 PM");
 });
 
 // ----- Times cut to the cafe's hours -----
@@ -152,11 +143,6 @@ test("roleCodes adds letters until the codes differ", () => {
 
 test("roleCodes copes with one name being the start of another", () => {
   assert.deepStrictEqual(roleCodes(["cook", "cook lead"]), { cook: "COOK", "cook lead": "COOK L" });
-});
-
-test("plainTimeRange leaves out AM and PM, for small blocks", () => {
-  assert.strictEqual(plainTimeRange("10:30", "15:30"), "10:30 – 3:30");
-  assert.strictEqual(plainTimeRange("00:15", "12:00"), "12:15 – 12");
 });
 
 test("initials are the first letters of the first two names", () => {

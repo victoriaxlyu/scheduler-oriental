@@ -286,7 +286,7 @@ function shiftCard(shift) {
   const card = make(opens ? "details" : "div", `shift-card status-${shift.status} ${roleClass(shift.role)}`);
   const head = opens ? card.appendChild(make("summary", "")) : card;
   const top = make("div", "shift-top");
-  top.appendChild(make("span", "shift-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`));
+  top.appendChild(make("span", "shift-time", timeRangeText(shift.start, shift.end)));
   if (STATUS_LABELS[shift.status]) {
     top.appendChild(make("span", `tag tag-${shift.status}`, statusLabel(shift)));
   }
@@ -369,7 +369,7 @@ function shiftGroupCard(group) {
   top.className = "shift-top";
   const time = document.createElement("span");
   time.className = "shift-time";
-  time.textContent = `${formatTime(first.start)} – ${formatTime(first.end)}`;
+  time.textContent = timeRangeText(first.start, first.end);
   top.appendChild(time);
   if (group.shifts.some(needsCover)) {
     top.appendChild(make("span", "tag tag-need", "Needs cover"));
@@ -539,7 +539,7 @@ function weekShiftBlock(shift) {
   const opens = isMine || canOpenToClaim(shift);
   const block = make(opens ? "details" : "div", `shift-block status-${shift.status} ${roleClass(shift.role)}`);
   const head = opens ? block.appendChild(make("summary", "")) : block;
-  head.append(make("span", "shift-block-time", plainTimeRange(shift.start, shift.end)), roleChip(shift.role),
+  head.append(make("span", "shift-block-time", timeRangeText(shift.start, shift.end)), roleChip(shift.role),
     make("span", "shift-block-name", whoText(shift)));
   if (STATUS_LABELS[shift.status]) {
     head.appendChild(make("span", `tag tag-${shift.status}`, statusLabel(shift)));
@@ -2055,8 +2055,8 @@ function teamDayCell(date, month) {
     const chip = document.createElement("span");
     chip.className = `chip ${className}`;
     const late = entries.some((entry) => entry.late) ? " · Late" : "";
-    const short = uniqueTimes(entries).map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))).join(", ");
-    chip.textContent = `${mark} ${p.person.name} ${short}${late}`; // "✕ Ben 9–12 · Late"
+    const short = hoursSummary(entries, daySpan(dateText)) || "outside hours";
+    chip.textContent = `${mark} ${p.person.name} ${short}${late}`; // "✕ Ben Until 3 PM · Late"
     chip.title = `${p.person.name}, ${uniqueTimes(entries).map(entryTimeText).join(", ")}${late}`; // on hover
     chips.appendChild(chip);
   };
@@ -2313,7 +2313,7 @@ const GROUP_LABELS = {
   off: "✕ Can't work",
 };
 
-// The label under a name. Can't work also says when and why: "✕ Can't work 9–12 · Class".
+// The label under a name. Can't work also says when and why: "✕ Can't work Until 3 PM · Class".
 function matchText(person, group, shift) {
   if (group !== "off") {
     return GROUP_LABELS[group];
@@ -2321,10 +2321,10 @@ function matchText(person, group, shift) {
   return `${GROUP_LABELS.off} ${cantWorkTimes(person, shift.date)}`;
 }
 
-// "9–12 · Class", "all day", or "" if they can work that day.
+// "Until 3 PM · Class", "All day", or "" if they can work that day.
 function cantWorkTimes(person, dateText) {
   return uniqueTimes(entriesOn(person, dateText).off)
-    .map((e) => `${e.start === null ? "all day" : shortTimeRange(e.start, e.end)}${e.note ? ` · ${e.note}` : ""}`)
+    .map((e) => `${panelTime(e, dateText)}${e.note ? ` · ${e.note}` : ""}`)
     .join(", ");
 }
 
@@ -2464,11 +2464,33 @@ function finishPendingRemoval() {
   }
 }
 
-// " · ✕ Can't work 9–12", or "" if nothing is marked or nobody is named.
-function cantWorkNote(name, dateText) {
-  const person = employees.find((e) => e.name === name);
-  const times = person ? cantWorkTimes(person, dateText) : "";
-  return times ? ` · ✕ Can't work ${times}` : "";
+// Everything each picked person marked on the form's date, with notes. The grid only has a short summary.
+function renderShiftMarks() {
+  const box = document.getElementById("shift-marks");
+  box.replaceChildren();
+  const date = document.getElementById("shift-date").value;
+  if (!date) {
+    return;
+  }
+  for (const name of readPersonPicks().filter(Boolean)) {
+    const person = employees.find((e) => e.name === name);
+    const entries = entriesOn(person, date);
+    const lines = [[entries.off, "tag-off", "✕ Can't work"], [entries.preferred, "tag-preferred", "✓ Prefer"]]
+      .flatMap(([list, tag, label]) => list.map((entry) => {
+        const line = make("p", "mark-line");
+        line.append(make("span", `tag ${tag}`, label),
+          ` ${[panelTime(entry, date), entry.note, entry.late ? "Late" : ""].filter(Boolean).join(" · ")}`);
+        return line;
+      }));
+    if (lines.length > 0) {
+      box.append(make("p", "field-label", `${name} marked`), ...lines);
+    }
+  }
+}
+
+// A marked time in the manager's panels: worded like the grid, or as typed if it's outside the hours.
+function panelTime(entry, dateText) {
+  return clipToHours(entry, daySpan(dateText))?.text ?? capitalize(entryTimeText(entry));
 }
 
 // Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
@@ -2479,7 +2501,7 @@ function openAddShiftForm(dateText, name = null) {
   shiftIdBeingEdited = null;
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Add shift";
-  document.getElementById("shift-subtitle").textContent = name ? `For ${name}${cantWorkNote(name, dateText)}` : "";
+  document.getElementById("shift-subtitle").textContent = name ? `For ${name}` : "";
   document.getElementById("shift-drop-info").replaceChildren();
   document.getElementById("shift-remove").hidden = true;
   document.getElementById("shift-date-label").textContent = "Date";
@@ -2513,8 +2535,7 @@ function openEditShiftForm(shiftId) {
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Edit shift";
   document.getElementById("shift-subtitle").textContent =
-    parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) +
-    cantWorkNote(shift.assignedTo, shift.date);
+    parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   // Who dropped it and why, if someone did. The manager needs that to decide who takes it.
   const dropped = dropDetails(shift);
   const claim = claimNotice(shift, () => {
@@ -2593,6 +2614,7 @@ function updateSubmitButton(hasWarnings) {
 
 function updateShiftWarnings() {
   syncPersonOptions();
+  renderShiftMarks();
   const formDate = document.getElementById("shift-date").value;
   document.getElementById("shift-draft-note").hidden = !formDate || isPublishedDate(formDate);
   const summary = document.getElementById("shift-dates-summary");
@@ -2983,7 +3005,7 @@ function handleStaffFormSubmit(event) {
 // The date, time and role at the top of a panel.
 function fillShiftPreview(container, shift) {
   const words = make("div", "week-row-words");
-  words.append(make("span", "row-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`), roleChip(shift.role));
+  words.append(make("span", "row-time", timeRangeText(shift.start, shift.end)), roleChip(shift.role));
   container.replaceChildren(dateBlock(shift.date), words); // dateBlock is in js/my-pages.js
   container.setAttribute("aria-label", dayText(shift.date));
 }

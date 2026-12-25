@@ -19,28 +19,10 @@ function timeRangeText(start, end) {
   return `${sameHalf ? from.slice(0, -3) : from}–${to}`;
 }
 
-// "10:30", "15:30" → "10:30 – 3:30". No AM or PM, for the small shift blocks in a week.
-function plainTimeRange(start, end) {
-  return `${formatTime(start).slice(0, -3)} – ${formatTime(end).slice(0, -3)}`;
-}
-
 // "Amy Chen" → "AC", "Amy" → "A". For the round badges next to names.
 function initials(name) {
   // split(/\s+/) cuts the name wherever there are spaces, however many.
   return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0].toUpperCase()).join("");
-}
-
-// The shortest version, for small spaces: "9–12", "9:30–3", "1–3 PM", "before 1 PM".
-function shortTimeRange(start, end) {
-  if (start === "00:00") {
-    return `before ${formatTime(end).replace(":00", "")}`;
-  }
-  if (end === "23:59") {
-    return `after ${formatTime(start).replace(":00", "")}`;
-  }
-  const short = (time) => formatTime(time).slice(0, -3).replace(":00", "");
-  const suffix = start >= "12:00" ? " PM" : "";
-  return `${short(start)}–${short(end)}${suffix}`;
 }
 
 // An availability entry's time: "all day", "9 AM–12 PM", or "before 1 PM" and
@@ -174,5 +156,5 @@ function roleCodes(roles) {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, clipToHours, hoursSummary, changeText, weekdaysText, roleCodes, hoursText, plainTimeRange, initials };
+  module.exports = { formatTime, timeRangeText, entryTimeText, clipToHours, hoursSummary, changeText, weekdaysText, roleCodes, hoursText, initials };
 }
