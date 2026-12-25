@@ -14,7 +14,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
-let store = null;             // where the data comes from and goes to (js/demo-store.js)
+let store = null;             // where the data comes from and goes to (js/demo-store.js or js/db.js)
 let loadedState = null;       // the data as it was last loaded, to see what the manager changed since
 let currentUser = null;       // the name of whoever is viewing
 let currentTab = "schedule"; // "schedule", "open-shifts", "my-availability", "staff", "requests", "settings" or "more"
@@ -891,7 +891,9 @@ function periodText() {
 // The employee's Confirm box on Availability, and the reminder on the other tabs.
 function renderConfirmation() {
   const person = currentEmployee();
-  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
+  // A new cafe has no dates to confirm until the manager picks when its first schedule starts.
+  const hasDates = periods.length > 0 || Boolean(scheduleSettings.firstPeriodStart);
+  const status = isManager() || !hasDates ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   const isLate = isPastDue(upcomingPeriod, availabilitySettings, todayText());
   const request = isLate
@@ -1007,7 +1009,8 @@ function handleEditAvailabilitySubmit() {
 
 // Shows a plan from planAvailability (js/shifts.js). Confirm saves it; Go back forgets it.
 function openPreview(plan) {
-  availabilityPlan = plan;
+  // Remember which version of their availability this was worked out from (see saveAvailability in js/db.js).
+  availabilityPlan = { ...plan, version: currentEmployee().availabilityVersion };
   const list = document.getElementById("preview-list");
   list.replaceChildren();
   for (const change of plan.changes) {
@@ -3075,14 +3078,16 @@ function setUp() {
 
 let isSetUp = false; // the buttons only need connecting once
 
-// Shows the app with the data from a store, as one person.
+// Shows the app with the data from a store. userName is who to view as, for the demo only: with real
+// accounts, the store knows who signed in.
 async function startApp(newStore, userName) {
   store = newStore;
-  currentUser = userName;
   if (store.isDemo) {
     store.viewAs(userName);
   }
   await reload();
+  currentUser = store.isDemo ? userName : store.userName;
+  document.getElementById("manager-unsaved-bar").hidden = store.isDemo || !isManager();
   // Now that there's data, pick the dates to start on. The calendars start on the month the upcoming
   // period starts.
   focusDate = pickStartDate();
@@ -3093,6 +3098,7 @@ async function startApp(newStore, userName) {
   fillUserPicker();
   if (!isSetUp) {
     setUp();
+    setUpRefreshing();
     isSetUp = true;
   }
   render();
@@ -3100,9 +3106,82 @@ async function startApp(newStore, userName) {
 
 // Gets the data again. It doesn't redraw: call render() afterwards.
 async function reload() {
-  replaceState(await store.load());
+  showLoadedData(await store.load());
+}
+
+let loadCount = 0;      // goes up each time new data is shown
+let lastLoaded = null;  // that data as text, to see if the next load is any different
+let lastLoadDay = null; // the page redraws after midnight even if nothing changed, because "today" moved
+
+function showLoadedData(data) {
+  loadCount++;
+  lastLoaded = JSON.stringify(data);
+  lastLoadDay = todayText();
+  replaceState(data);
   loadedState = copyState();
 }
+
+// ----- Keeping up with other people's changes -----
+
+const REFRESH_EVERY = 60 * 1000; // a minute, in milliseconds
+
+function setUpRefreshing() {
+  setInterval(refresh, REFRESH_EVERY);
+  document.addEventListener("visibilitychange", refresh); // back from another tab or app
+  document.getElementById("offline-retry").addEventListener("click", refresh);
+  // Closing the page in the middle of a save: the browser asks first.
+  window.addEventListener("beforeunload", (event) => {
+    if (isSaving) {
+      event.preventDefault();
+    }
+  });
+}
+
+// Is the person in the middle of something that new data could wipe or change under them?
+function isBusy() {
+  const isTyping = document.activeElement?.matches('main :is(textarea, select, input:not([type="checkbox"], [type="radio"]))');
+  const hasUnsavedChanges = JSON.stringify(copyState()) !== JSON.stringify(loadedState); // the manager's, until they save
+  return isSaving || isTyping || hasUnsavedChanges || document.querySelector("dialog[open]") !== null ||
+    isAvailFormOpen || isStartPanelOpen || isHoursFormTouched || undoShift !== null;
+}
+
+// Loads quietly in the background and redraws if something is different.
+async function refresh() {
+  if (store.isDemo || document.hidden || isBusy()) {
+    return;
+  }
+  const countBefore = loadCount;
+  let data;
+  try {
+    data = await store.load();
+  } catch (error) {
+    showLoadProblem(error);
+    return;
+  }
+  document.getElementById("offline-bar").hidden = true;
+  // They may have started something while it loaded, or a save may have loaded newer data. Then skip this one.
+  if (isBusy() || loadCount !== countBefore) {
+    return;
+  }
+  if (JSON.stringify(data) !== lastLoaded || lastLoadDay !== todayText()) {
+    showLoadedData(data);
+    render();
+  }
+}
+
+// No connection: keep what's on screen and say it may be old. Anything else, like a deactivated account,
+// means this person may not see it any more, so take it away.
+function showLoadProblem(error) {
+  if (isConnectionError(error)) {
+    document.getElementById("offline-text").textContent = "Can't connect. This may be out of date.";
+    document.getElementById("offline-bar").hidden = false;
+  } else {
+    showAuthProblem(error, () => location.reload());
+    document.getElementById("problem-sign-out").hidden = false;
+  }
+}
+
+// ----- Saving -----
 
 let isSaving = false;
 
@@ -3113,17 +3192,50 @@ async function saveAction(work, showError) {
   if (isSaving) {
     return false;
   }
-  isSaving = true;
+  showSaving(true);
   try {
     await work();
-    await reload();
-    return true;
   } catch (error) {
+    // The database said no, so what's on screen may be old: someone else got there first. Load it again,
+    // or trying again would go wrong the same way.
+    if (!store.isDemo && !isConnectionError(error)) {
+      await reloadAfterRefusal();
+    }
+    showSaving(false);
     showError(error.message);
     return false;
-  } finally {
-    isSaving = false; // "finally" runs either way
   }
+  // From here on it IS saved, so a problem with loading must not look like a problem with saving.
+  try {
+    await reload();
+  } catch (error) {
+    showLoadProblem(error);
+    document.getElementById("offline-text").textContent = "Saved, but the page can't load the change. It may be out of date.";
+  }
+  showSaving(false);
+  return true;
+}
+
+// While saving, css/styles.css fades the buttons and ignores taps, and a small note says "Saving…".
+function showSaving(isOn) {
+  isSaving = isOn;
+  document.body.classList.toggle("is-saving", isOn);
+  document.getElementById("saving-note").textContent = isOn ? "Saving…" : "";
+}
+
+async function reloadAfterRefusal() {
+  try {
+    await reload();
+  } catch (error) {
+    return; // the refusal is the message that matters
+  }
+  // The entry being edited is now a different object with the same contents. If it's gone, they're adding.
+  if (availabilityEdit) {
+    const { entry, kind } = availabilityEdit;
+    const same = currentEmployee()[kind].find((e) => JSON.stringify(e) === JSON.stringify(entry));
+    availabilityEdit = same ? { entry: same, kind } : null;
+  }
+  render();
 }
 
 // ----- The demo's "Viewing as" -----
@@ -3302,7 +3414,7 @@ function handleMarkAvailabilitySubmit() {
 // availabilityPlan is the plan the preview is showing: { unavailable, preferred, changes, skipped }.
 async function handleConfirmPreviewClick() {
   const plan = availabilityPlan;
-  if (await saveAction(() => store.saveAvailability(plan), showPreviewError)) {
+  if (await saveAction(() => store.saveAvailability(plan, plan.version), showPreviewError)) {
     closePreview();
     finishAvailabilityForm();
     render();
@@ -3316,7 +3428,7 @@ async function removeAvailabilityEntry(entry, remove) {
   let skipped = [];
   const saved = await saveAction(async () => {
     skipped = remove(person, entry, availabilityPeriods(), availabilitySettings, todayText());
-    await store.saveAvailability({ unavailable: person.unavailable, preferred: person.preferred });
+    await store.saveAvailability({ unavailable: person.unavailable, preferred: person.preferred }, person.availabilityVersion);
   }, showAvailListError); // shows above the list
   if (saved) {
     document.getElementById("avail-list-error").hidden = true;

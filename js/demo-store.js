@@ -80,6 +80,7 @@ function makeDemoStore(todayText) {
     },
 
     // plan is { unavailable, preferred }: both of the person's lists, as they should be from now on.
+    // (Real accounts also send a version. Only one person at a time uses the demo, so it doesn't need one.)
     async saveAvailability(plan) {
       change((copy) => applyPlan(copy.employees.find((e) => e.name === viewer), structuredClone(plan)));
     },

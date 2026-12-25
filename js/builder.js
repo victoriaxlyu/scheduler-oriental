@@ -81,6 +81,13 @@ function hideBuilderMessages() {
 
 function renderBuilder() {
   const period = builderPeriod();
+  document.getElementById("builder-start-next").textContent = period ? "Start next period" : "Start the first period";
+  if (!period) {
+    renderEmptyBuilder();
+    return;
+  }
+  document.getElementById("add-shift-btn").hidden = false;
+  document.getElementById("builder-legend").hidden = false;
   const isDraft = period.status === "draft";
   // Going to another period, or a shorter one, could leave builderWeek past the end.
   builderWeek = Math.min(builderWeek, period.days / 7 - 1);
@@ -132,6 +139,25 @@ function renderBuilder() {
   if (document.getElementById("publish-dialog").open) {
     renderChecklist(); // a spot may have just been fixed on top of the checklist
   }
+}
+
+// A new cafe has no periods, so there's no week to draw: only a way to start the first one.
+function renderEmptyBuilder() {
+  const isWeek = managerView === "week";
+  for (const button of document.querySelectorAll("[data-manager-view]")) {
+    button.setAttribute("aria-pressed", button.dataset.managerView === managerView);
+  }
+  document.getElementById("manager-week-view").hidden = !isWeek;
+  document.getElementById("manager-availability-view").hidden = isWeek;
+  document.getElementById("builder-footer").hidden = !isWeek;
+  for (const id of ["builder-nav", "builder-status", "builder-status-note", "builder-legend", "add-shift-btn",
+    "builder-publish", "builder-auto-fill", "builder-undo-fill", "builder-start-over"]) {
+    document.getElementById(id).hidden = true;
+  }
+  document.getElementById("builder-start-next").hidden = isStartPanelOpen;
+  document.getElementById("builder-grid").replaceChildren(
+    make("p", "empty builder-empty", "No schedule yet. Add your staff first, then start your first period."));
+  renderStartPanel();
 }
 
 // The seven dates of the week on screen.
@@ -662,12 +688,20 @@ function renderStartPanel() {
   document.getElementById("start-form").hidden = !isStartPanelOpen || managerView !== "week";
   const last = periods[periods.length - 1];
   document.getElementById("start-title").textContent = `Start ${shortPeriodText(nextPeriod(periods, scheduleSettings))}`;
-  document.getElementById("start-copy-note").textContent =
-    `The same shifts and people as ${shortPeriodText(last)}. Anyone unavailable is flagged.`;
+  document.getElementById("start-copy").hidden = !last; // nothing to copy yet
+  document.getElementById("start-copy-note").hidden = !last;
+  if (last) {
+    document.getElementById("start-copy-note").textContent =
+      `The same shifts and people as ${shortPeriodText(last)}. Anyone unavailable is flagged.`;
+  }
 }
 
 function openStartPanel() {
   document.getElementById("start-form").reset(); // back to "Copy the last period"
+  if (periods.length === 0) {
+    const how = templates.length > 0 ? "templates" : "empty";
+    document.querySelector(`#start-form [value="${how}"]`).checked = true;
+  }
   isStartPanelOpen = true;
   hideBuilderMessages();
   render();
@@ -747,6 +781,7 @@ function askForOpeningHours() {
   const dialog = document.getElementById("hours-dialog");
   if (isManager() && cafeSettings.openingHours === null && !dialog.open) {
     fillHoursRows(dialog.querySelector(".hours-rows"), null);
+    document.getElementById("first-start").value = nextMonday(todayText());
     dialog.showModal();
   }
 }
@@ -757,7 +792,16 @@ function handleOpeningHoursSubmit(event) {
   const form = event.target;
   const error = form.querySelector(".form-error");
   try {
-    setOpeningHours(cafeSettings, readHoursRows(form.querySelector(".hours-rows")));
+    // Check everything on copies first, so a problem changes nothing.
+    const newCafe = { ...cafeSettings };
+    const newSchedule = { ...scheduleSettings };
+    setOpeningHours(newCafe, readHoursRows(form.querySelector(".hours-rows")));
+    if (form.id === "first-hours-form") {
+      setFirstPeriodStart(newSchedule, document.getElementById("first-start").value);
+      newCafe.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; // like "America/New_York"
+    }
+    Object.assign(cafeSettings, newCafe);
+    Object.assign(scheduleSettings, newSchedule);
     error.hidden = true;
     isHoursFormTouched = false;
     document.getElementById("hours-dialog").close(); // does nothing if it isn't open

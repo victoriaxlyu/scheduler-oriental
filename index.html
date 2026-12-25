@@ -122,12 +122,6 @@
       </form>
     </section>
 
-    <section data-auth-screen="signed-in" class="card" hidden>
-      <h1 class="page-title" tabindex="-1">It worked</h1>
-      <p id="signed-in-text" class="page-help"></p>
-      <button type="button" class="btn-wide" data-sign-out>Sign out</button>
-    </section>
-
     <section data-auth-screen="problem" class="card" hidden>
       <h1 class="page-title" tabindex="-1">Something's wrong</h1>
       <p id="problem-text" class="page-help" role="alert"></p>
@@ -141,6 +135,18 @@
     <span>Demo: nothing is saved</span>
     <button type="button" id="demo-exit">Exit demo</button>
   </div>
+
+  <!-- Real accounts only: when the newest data can't be loaded. -->
+  <div id="offline-bar" class="demo-bar offline-bar" role="alert" hidden>
+    <span id="offline-text"></span>
+    <button type="button" id="offline-retry">Try again</button>
+  </div>
+  <!-- TODO (tasks 9 and 10): remove this once the manager's pages save. -->
+  <div id="manager-unsaved-bar" class="demo-bar" hidden>
+    <span>Manager changes aren't saved yet, and invite links made here won't work. That's coming next.</span>
+  </div>
+  <!-- Shows while something is being saved. -->
+  <p class="saving-note" role="status" id="saving-note"></p>
 
   <header class="top-bar">
     <p class="brand">Oriental Cafe <span class="tag tag-regular test-tag" hidden>Test data</span></p>
@@ -399,7 +405,7 @@
         <!-- The three ways to start a period. -->
         <form id="start-form" class="card start-form" novalidate hidden>
           <h2 id="start-title" class="card-title"></h2>
-          <label class="checkbox-row"><input type="radio" name="start-how" value="copy" checked> Copy the last period</label>
+          <label id="start-copy" class="checkbox-row"><input type="radio" name="start-how" value="copy" checked> Copy the last period</label>
           <p id="start-copy-note" class="field-note"></p>
           <label class="checkbox-row"><input type="radio" name="start-how" value="templates"> Fill from templates</label>
           <p class="field-note">Your usual week, with each spot's usual person. Edit templates in Settings.</p>
@@ -870,6 +876,10 @@
       <h2 id="hours-title">When is the cafe open?</h2>
       <p class="page-help">Set your opening hours to get started. You can change them later in Settings.</p>
       <div class="hours-rows"></div>
+      <div class="field">
+        <label for="first-start" class="field-label">When does your first schedule start? (a Monday)</label>
+        <input type="date" id="first-start">
+      </div>
       <p class="form-error" role="alert" hidden></p>
       <div class="sheet-actions">
         <button type="submit" class="btn-primary">Save and continue</button>
@@ -890,6 +900,7 @@
   <script src="js/demo-store.js"></script>
   <script src="js/vendor/supabase.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/builder.js"></script>
   <script src="js/my-pages.js"></script>

@@ -2,6 +2,11 @@
 // The screens are in index.html, inside #auth-page. Supabase does the real work: it checks passwords, sends
 // the reset emails and remembers who is signed in on this device.
 
+// In the browser, js/db.js is already loaded. In Node, this line loads it.
+if (typeof module !== "undefined") {
+  Object.assign(globalThis, require("./db.js"));
+}
+
 // ===== Reading links and choosing words (tests/auth.test.js) =====
 
 // What does the part of the address after # ask for? Browsers never send that part to the website's
@@ -46,8 +51,7 @@ function authErrorText(error) {
   if (words[error.code]) {
     return words[error.code];
   }
-  // Every browser has its own words for "no internet".
-  if (error.name === "AuthRetryableFetchError" || /failed to fetch|load failed|networkerror/i.test(message)) {
+  if (isConnectionError(error)) { // js/db.js
     return "Can't connect. Check your internet and try again.";
   }
   if (/error sending/i.test(message)) {
@@ -71,7 +75,16 @@ let client = null; // the connection to Supabase, made the first time it's neede
 function getClient() {
   if (!client) {
     const { url, key } = pickProject(location.hostname); // js/config.js
-    client = supabase.createClient(url, key);            // supabase comes from js/vendor/supabase.js
+    client = supabase.createClient(url, key, {           // supabase comes from js/vendor/supabase.js
+      // Give up after 20 seconds without an answer, so a bad connection shows an error instead of waiting forever.
+      global: { fetch: (address, options) => fetch(address, { ...options, signal: AbortSignal.timeout(20000) }) },
+    });
+    // Signed out, maybe in another tab, or by Supabase: start again at the sign-in page.
+    client.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        openFreshPage();
+      }
+    });
   }
   return client;
 }
@@ -87,8 +100,8 @@ async function answerOf(request) {
 
 // ===== Showing the screens =====
 
-// Shows one screen: "loading", "sign-in", "invite", "bad-invite", "forgot", "new-password", "problem" or
-// "signed-in". The app's own pages stay hidden behind it.
+// Shows one screen: "loading", "sign-in", "invite", "bad-invite", "forgot", "new-password", or "problem".
+// The app's own pages stay hidden behind it.
 function showAuthScreen(name) {
   document.body.classList.add("is-auth"); // css/styles.css hides the app
   document.getElementById("auth-page").hidden = false;
@@ -254,18 +267,21 @@ async function handleNewPassword() {
 async function signOut() {
   // "local" signs out this device only. It also works without internet.
   await getClient().auth.signOut({ scope: "local" });
-  location.replace(location.pathname + location.search); // a fresh page, so nothing of theirs is left behind
+  openFreshPage();
 }
 
-// Signed in: find out who this is and show the app.
+// Loads the page again without anything after #, so nothing of the last person is left behind.
+function openFreshPage() {
+  clearPageLink();
+  location.reload();
+}
+
+// Signed in: load what this person may see, and show the app.
 async function enterApp() {
   showAuthScreen("loading");
   try {
-    const { me } = await answerOf(getClient().rpc("load_app"));
-    // TODO (task 7): start the app with the real data. Until then, just say it worked.
-    showAuthScreen("signed-in");
-    document.getElementById("signed-in-text").textContent =
-      `You're signed in as ${me.name}${me.is_manager ? ", the manager" : ""}. The schedule isn't connected to accounts yet.`;
+    await startApp(makeDatabaseStore(getClient())); // js/db.js
+    hideAuthPage();
   } catch (error) {
     showAuthProblem(error, enterApp);
     document.getElementById("problem-sign-out").hidden = false; // e.g. their account was deactivated

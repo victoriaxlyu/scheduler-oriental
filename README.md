@@ -7,7 +7,8 @@ and JavaScript: nothing to install and no build step.
 - **The manager** builds and publishes each schedule period, approves claims, manages staff and roles, and
   sees the team's availability.
 
-Accounts are being added (phase 5): you can sign in, but the schedule itself still only works in the demo.
+Accounts are being added (phase 5): employees' drops, claims and availability are saved, but the manager's changes
+aren't yet.
 [docs/SPEC.md](docs/SPEC.md) describes the full plan, including parts not built yet.
 
 ## Open the app
@@ -37,6 +38,7 @@ node tests/privacy.test.js
 node tests/changes.test.js
 node tests/demo-store.test.js
 node tests/auth.test.js
+node tests/db-shapes.test.js
 ```
 
 The database rules have their own tests, which need `npm install` once: `cd tests/db`, then `npm test`.
