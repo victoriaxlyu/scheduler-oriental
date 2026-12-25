@@ -24,16 +24,25 @@ if (typeof module !== "undefined") {
 //               unavailable, preferred and confirmations are empty lists
 //   templates   an empty list
 //   the rest    stays as it is
-//
-// Hints:
-//   1. Two of your helpers do the hard parts: visibleShifts(shifts, periods) keeps the published ones,
-//      and droppedByFor(shift, name) gives the name this viewer may see, or null.
-//   2. Don't change the original objects: the manager still needs them. { ...shift, dropReason: null } makes
-//      a copy with one thing different. .map() builds a new list by doing that to every item.
-//   3. For each shift, first work out: did this employee drop it? (Compare shift.droppedBy with name.)
-//   4. The same copy trick works for the whole answer: { ...data, templates: [], ... }
+
 function whatEmployeeSees(data, name) {
-  throw new Error("whatEmployeeSees isn't written yet");
+  const publishedShifts = visibleShifts(data.shifts, data.periods);
+  const censoredShifts = publishedShifts.map((shift) => {
+    const isMine = shift.droppedBy === name;
+    return {
+      ...shift,
+      droppedBy: droppedByFor(shift, name),
+      dropReason: isMine ? shift.dropReason : null,
+      dropWasEmergency: isMine ? shift.dropWasEmergency : false,
+    };
+  });
+
+  const updateEmployees = data.employees.map((employee) => {
+    if (employee.name === name) return employee; // me: keep everything
+    return { ...employee, email: null, inviteToken: null, unavailable: [], preferred: [], confirmations: [] };
+  });
+
+  return { ...data, templates: [], employees: updateEmployees, shifts: censoredShifts };
 }
 
 // Lets Node's require() use these functions. Browsers skip this.
