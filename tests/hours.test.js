@@ -90,8 +90,19 @@ test("dayBarSpan is null on a closed day, even if someone works", () => {
   assert.strictEqual(dayBarSpan(week(), SUNDAY, [at("09:00", "14:00")]), null);
 });
 
-test("dayBarSpan is null until hours are set", () => {
-  assert.strictEqual(dayBarSpan(null, MONDAY, []), null);
+test("dayBarSpan is the whole day until hours are set", () => {
+  assert.deepStrictEqual(dayBarSpan(null, MONDAY, []), { start: "00:00", end: "23:59" });
+});
+
+test("with no hours set, times for part of a day still show on the bar", () => {
+  // A whole day off, split by a preference in the middle. Month once showed nothing at all for this.
+  const entries = {
+    off: [{ start: "00:00", end: "15:04" }, { start: "17:04", end: "23:59" }],
+    preferred: [{ start: "15:04", end: "17:04" }],
+  };
+  const pieces = dayBarSegments(entries, dayBarSpan(null, MONDAY, []));
+  assert.deepStrictEqual(pieces.map((p) => p.kind), ["off", "off", "preferred"]);
+  assert.ok(pieces.every((p) => p.width > 0));
 });
 
 // ----- YOUR TURN: these FAIL until you write dayBarSegments in js/hours.js -----

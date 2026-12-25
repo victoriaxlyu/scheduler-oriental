@@ -79,7 +79,7 @@ Items marked (assumed) are defaults to confirm with the manager.
 - **Day bar:** one thin bar on each day of Availability that has something on it, with a colored piece
   for each marked time and each shift. It runs
   from opening time or the earliest shift start, whichever is earlier, to closing time or the latest
-  shift end, whichever is later. A closed day has no bar, even if someone works it. An employee's bar
+  shift end, whichever is later. Until hours are set, the bar is the whole day. A closed day has no bar, even if someone works it. An employee's bar
   ignores draft shifts, so it can't hint at an unpublished schedule.
 - **Later:** special dates in Settings (closed, or different hours, for a single date), with a warning
   when adding a shift on a closed day.

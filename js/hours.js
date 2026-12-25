@@ -40,8 +40,13 @@ function setOpeningHours(settings, hours) {
 // The times a day's bar runs between: { start, end }, or null for no bar.
 // It's the opening hours, stretched if someone starts earlier or finishes later. A closed day has
 // no bar, even if someone works then. dayShifts are that day's shifts.
+// Until the manager sets the hours (openingHours is null), the bar is the whole day. Otherwise times for
+// part of a day wouldn't show on the calendar at all: only all-day ones shade the cell.
 function dayBarSpan(openingHours, dateText, dayShifts) {
-  const day = openingHours ? openingHours[dateFromText(dateText).getDay()] : null;
+  if (openingHours === null) {
+    return { start: "00:00", end: "23:59" }; // how a whole day is written elsewhere (js/shifts.js)
+  }
+  const day = openingHours[dateFromText(dateText).getDay()];
   if (!day) {
     return null;
   }

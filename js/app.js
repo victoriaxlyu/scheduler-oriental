@@ -1185,8 +1185,7 @@ function renderMyAvailability() {
 // ----- The day bar -----
 
 // A thin bar for one day, with a colored piece for each marked time and shift. entries is
-// { off, preferred, work }. Returns null for no bar: nothing is on the day, the cafe is closed, or
-// the manager hasn't set the hours yet.
+// { off, preferred, work }. Returns null for no bar: nothing is on the day, or the cafe is closed.
 // shiftsOn leaves draft shifts out for employees, so a bar can't hint at an unpublished one.
 function dayBar(dateText, entries, isLarge) {
   const span = dayBarSpan(cafeSettings.openingHours, dateText, shiftsOn(dateText));
