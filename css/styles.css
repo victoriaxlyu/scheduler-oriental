@@ -2943,18 +2943,37 @@ span.team-spot {
 /* ===== Signing in, and the demo bar ===== */
 
 /* Until someone is signed in, only #auth-page shows. */
-.is-auth > :is(.top-bar, main) {
+.is-auth > :is(.top-bar, main, .toast, .offline-bar) {
   display: none;
 }
 
 .auth-page {
-  max-width: 440px;
-  margin: 0 auto;
-  padding: max(32px, env(safe-area-inset-top)) 20px 40px;
+  padding: 0 16px 40px; /* 16px margins around the card on a phone */
 }
 
+/* Lines up with the app's header (.top-bar): 20px in, 16px down. The page already gives 16 of the 20. */
 .auth-page .brand {
+  padding: 16px 4px 0;
+  padding-top: calc(16px + env(safe-area-inset-top));
   margin-bottom: 16px;
+}
+
+/* One screen shows at a time, centered. */
+.auth-page > section {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+@media (min-width: 768px) {
+  /* The laptop header is 64px tall with 28px at the sides. */
+  .auth-page .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--top-bar-height);
+    padding: 0 12px;
+    margin-bottom: 24px;
+  }
 }
 
 .auth-page .card {

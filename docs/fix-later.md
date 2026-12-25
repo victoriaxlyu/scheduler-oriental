@@ -12,17 +12,17 @@ Do these in order, one section at a time, committing after each. Don't change my
       user id changes, reload the page (openFreshPage).
 
 ## Sign-in screens (Forgot password, Sign in, Set password)
-- [ ] **The app shows under the sign-in card.** The nav bar and "My schedule" appear below the
+- [x] **The app shows under the sign-in card.** The nav bar and "My schedule" appear below the
       Forgot password form. While signed out, show ONLY the sign-in screens: hide the app's header,
       nav and pages until someone is signed in (or chooses demo mode).
-- [ ] **The card fills the whole width on laptop.** Center it, max-width about 420px, with page
+- [x] **The card fills the whole width on laptop.** Center it, max-width about 420px, with page
       margins around it (16px on phone).
-- [ ] **The input and button touch.** Use the form spacing from DESIGN.md: 6px label to input,
+- [x] **The input and button touch.** Use the form spacing from DESIGN.md: 6px label to input,
       16px between groups, so the button sits 16px below the input.
-- [ ] "ORIENTAL CAFE · TEST DATA" header: give it the same padding as the app header instead of
+- [x] "ORIENTAL CAFE · TEST DATA" header: give it the same padding as the app header instead of
       sitting at the very edge.
 - [ ] Check every sign-in screen (Sign in, Forgot password, Set password from invite, New password
-      from the email link, Try the demo) at 375px and 1280px.
+      from the email link, Try the demo) at 375px and 1280px. (Victoria, in the browser: see the checklist.)
 
 ## Manager first-run setup ("When is the cafe open?")
 - [ ] Label: remove "(a Monday)". It should just read "When does your first schedule start?"
