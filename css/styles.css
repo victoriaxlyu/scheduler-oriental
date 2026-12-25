@@ -1715,6 +1715,7 @@ form .person-picks > * {
 
 input[type="text"],
 input[type="email"],
+input[type="password"],
 input[type="date"],
 input[type="time"],
 input[type="number"],
@@ -2930,4 +2931,66 @@ span.team-spot {
     min-width: 360px;
     transform: translateX(-50%); /* centered */
   }
+}
+
+/* ===== Signing in, and the demo bar ===== */
+
+/* Until someone is signed in, only #auth-page shows. */
+.is-auth > :is(.top-bar, main) {
+  display: none;
+}
+
+.auth-page {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) 20px 40px;
+}
+
+.auth-page .brand {
+  margin-bottom: 16px;
+}
+
+.auth-page .card {
+  padding: 20px;
+}
+
+.auth-page h1:focus {
+  outline: none; /* js/auth.js moves the focus here for screen readers; it isn't a control */
+}
+
+.auth-page h1 + form,
+.auth-page .page-help + .btn-wide {
+  margin-top: 16px;
+}
+
+.auth-page input[readonly] {
+  background: var(--page);
+  color: var(--text-muted);
+}
+
+.auth-page .form-error,
+.auth-page form .btn-wide {
+  margin-top: 16px;
+}
+
+.auth-demo {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 20px;
+  background: var(--tint);
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.account-name {
+  flex: 1;
+  font-weight: 600;
 }

@@ -701,8 +701,13 @@ function renderNavigation() {
   showCount("open-shifts-count", openCount, "you can claim");
   showCount("requests-count", requestCount, "waiting");
 
-  // The one "Viewing as" menu moves between the top bar (laptop) and the More page (phone).
-  const picker = document.getElementById("user-picker");
+  // "Viewing as" (demo) or the person's name and Sign out (real accounts) moves between the top bar
+  // (laptop) and the More page (phone).
+  document.getElementById("user-picker").hidden = !store.isDemo;
+  document.getElementById("account-box").hidden = store.isDemo;
+  document.getElementById("account-name").textContent = currentUser;
+  document.getElementById("account-avatar").textContent = initials(currentUser);
+  const picker = document.getElementById(store.isDemo ? "user-picker" : "account-box");
   const home = isLaptop ? document.querySelector(".top-bar") : document.getElementById("more-user");
   if (picker.parentElement !== home) {
     home.appendChild(picker);
@@ -3074,7 +3079,9 @@ let isSetUp = false; // the buttons only need connecting once
 async function startApp(newStore, userName) {
   store = newStore;
   currentUser = userName;
-  store.viewAs(userName);
+  if (store.isDemo) {
+    store.viewAs(userName);
+  }
   await reload();
   // Now that there's data, pick the dates to start on. The calendars start on the month the upcoming
   // period starts.
@@ -3154,7 +3161,7 @@ async function switchViewer(name) {
   render();
 }
 
-startApp(makeDemoStore(todayText()), "Amy");
+startPage(); // js/auth.js: sign in first, or try the demo
 
 
 // =====================================================================

@@ -35,6 +35,8 @@ function makeDemoStore(todayText) {
   }
 
   return {
+    isDemo: true,
+
     // The demo only: whose eyes are we looking through?
     viewAs(name) {
       viewer = name;
