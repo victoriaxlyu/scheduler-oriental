@@ -3088,12 +3088,11 @@ async function startApp(newStore, userName) {
   await reload();
   currentUser = store.isDemo ? userName : store.userName;
   document.getElementById("manager-unsaved-bar").hidden = store.isDemo || !isManager();
-  // Now that there's data, pick the dates to start on. The calendars start on the month the upcoming
-  // period starts.
+  // Now that there's data, pick the dates to start on. The calendars start on the month most of the
+  // upcoming period is in.
   focusDate = pickStartDate();
   upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
-  const start = parseDate(upcomingPeriod.start);
-  myAvailMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+  myAvailMonth = parseDate(`${mainMonth(upcomingPeriod)}-01`);
   teamMonth = myAvailMonth;
   fillUserPicker();
   if (!isSetUp) {
@@ -3415,6 +3414,9 @@ function handleMarkAvailabilitySubmit() {
 async function handleConfirmPreviewClick() {
   const plan = availabilityPlan;
   if (await saveAction(() => store.saveAvailability(plan, plan.version), showPreviewError)) {
+    // Show the month they just marked, in case the calendar was on another one.
+    const from = document.getElementById("avail-from").value;
+    myAvailMonth = parseDate(`${from.slice(0, 7)}-01`);
     closePreview();
     finishAvailabilityForm();
     render();

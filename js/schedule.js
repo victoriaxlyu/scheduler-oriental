@@ -29,6 +29,17 @@ function periodDates(period) {
   return dates;
 }
 
+// The month most of the period's days are in, like "2027-01". A tie goes to the earlier month.
+// The Availability calendars open on it: a period from Dec 28 to Jan 10 is mostly about January.
+function mainMonth(period) {
+  const counts = {}; // how many days are in each month, like { "2026-12": 4, "2027-01": 10 }
+  for (const date of periodDates(period)) {
+    const month = date.slice(0, 7);
+    counts[month] = (counts[month] || 0) + 1;
+  }
+  return Object.keys(counts).reduce((best, month) => (counts[month] > counts[best] ? month : best));
+}
+
 // The first Monday after dateText.
 function nextMonday(dateText) {
   const weekday = dateFromText(dateText).getDay(); // Sunday is 0
@@ -461,7 +472,7 @@ function publishPeriod(period, todayText) {
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
   module.exports = {
-    dateAfter, periodDates, nextMonday, setFirstPeriodStart, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
+    dateAfter, periodDates, mainMonth, nextMonday, setFirstPeriodStart, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
     checkTemplate, addTemplate, updateTemplate, removeTemplate,
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
     hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,

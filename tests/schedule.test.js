@@ -5,7 +5,7 @@ const {
   shiftsFromTemplates, copyDetails, startPeriod, startOver, setPeriodSettings,
   hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
   releaseDate, publishReminder, publishChecklist, publishPeriod,
-  nextShiftFor, openShiftsFor, droppedByFor, hoursOnDate, rankForShift,
+  nextShiftFor, openShiftsFor, droppedByFor, hoursOnDate, rankForShift, mainMonth,
 } = require("../js/schedule.js");
 const { canWork, hasOverlap, visibleShifts } = require("../js/shifts.js");
 const assert = require("node:assert");
@@ -61,6 +61,13 @@ function makeSettings() {
 }
 
 // ===== Periods =====
+
+test("mainMonth: the month most of the period is in, not the one it starts in", () => {
+  assert.strictEqual(mainMonth({ start: "2026-12-28", days: 14 }), "2027-01"); // 4 days in December, 10 in January
+  assert.strictEqual(mainMonth({ start: "2027-01-11", days: 14 }), "2027-01");
+  assert.strictEqual(mainMonth({ start: "2027-01-25", days: 14 }), "2027-01"); // 7 and 7: the earlier one
+  assert.strictEqual(mainMonth({ start: "2027-01-25", days: 56 }), "2027-02"); // three months: the full one
+});
 
 test("nextPeriod starts the day after the last one ends", () => {
   const next = nextPeriod([makePeriods()[0]], makeSettings());
