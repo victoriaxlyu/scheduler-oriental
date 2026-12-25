@@ -30,7 +30,12 @@ node tests/staff.test.js
 node tests/labels.test.js
 node tests/schedule.test.js
 node tests/hours.test.js
+node tests/privacy.test.js
+node tests/changes.test.js
+node tests/demo-store.test.js
 ```
+
+The database rules have their own tests, which need `npm install` once: `cd tests/db`, then `npm test`.
 
 Each test prints `PASS` or `FAIL`. Tests named "YOUR TURN" fail until that rule is written.
 

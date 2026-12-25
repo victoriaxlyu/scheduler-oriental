@@ -412,7 +412,7 @@ function availabilityCard() {
 
 // Dropped by someone who may be named, or just an open spot. droppedByFor hides sick calls.
 function openReasonText(shift) {
-  const name = droppedByFor(shift, currentUser);
+  const name = droppedByFor(shift, viewerName());
   return name && shift.status === "offered" ? `Dropped by ${name}` : "Open spot";
 }
 

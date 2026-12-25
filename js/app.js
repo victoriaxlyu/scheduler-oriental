@@ -1,6 +1,6 @@
 // js/app.js builds the Schedule page.
-// It loads after js/shifts.js (the rules) and js/sample-data.js, so it can use
-// dropShift, claimShift, approveClaim, employees and shifts.
+// It loads after the rules (js/shifts.js and others) and js/state.js, so it can use them and the lists
+// it draws: employees, shifts, periods and so on. startApp, near the bottom, starts everything.
 
 // ===== Labels shown next to shifts that stand out =====
 const STATUS_LABELS = {
@@ -14,7 +14,9 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
-let currentUser = employees[0].name;
+let store = null;             // where the data comes from and goes to (js/demo-store.js)
+let loadedState = null;       // the data as it was last loaded, to see what the manager changed since
+let currentUser = null;       // the name of whoever is viewing
 let currentTab = "schedule"; // "schedule", "open-shifts", "my-availability", "staff", "requests", "settings" or "more"
 let managerView = "week";    // the manager's Schedule: "week" or "availability"
 
@@ -26,7 +28,7 @@ let isLaptop = laptopQuery.matches;
 // `condition ? a : b` is a short if/else: a when true, b when false.
 let currentView = "week";        // "list" (laptop only), "week" or "month"
 
-let focusDate = pickStartDate(); // which day, week or month to show
+let focusDate = null;            // which day, week or month to show
 let scrollListToFocus = true;    // List view: jump to focusDate on the next render
 let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
@@ -131,10 +133,15 @@ function isInvited(name) {
 }
 
 function isManager() {
-  return currentUser === "Manager";
+  return Boolean(currentEmployee()?.isManager); // ?. gives undefined instead of an error if there's nobody
 }
 
-// The employee object for whoever "Viewing as" is set to.
+// Who is looking, in the way droppedByFor (js/schedule.js) asks for it: it calls any manager "Manager".
+function viewerName() {
+  return isManager() ? "Manager" : currentUser;
+}
+
+// The employee object for whoever is viewing.
 function currentEmployee() {
   return employees.find((e) => e.name === currentUser);
 }
@@ -143,9 +150,12 @@ function needsCover(shift) {
   return shift.status === "offered" || shift.status === "open";
 }
 
-// Start at today if the sample data covers it, otherwise at the first sample shift.
+// Start at today if there are shifts around it (or none at all), otherwise at the first shift.
 // (This only picks a date to show, so it can look at every shift.)
 function pickStartDate() {
+  if (shifts.length === 0) {
+    return new Date();
+  }
   const sorted = sortByDateAndTime(shifts);
   const first = sorted[0].date;
   const last = sorted[sorted.length - 1].date;
@@ -176,7 +186,7 @@ function whoText(shift) {
     return `${shift.claimedBy} claimed it${from}`;
   }
   if (shift.assignedTo === null) {
-    const name = droppedByFor(shift, currentUser);
+    const name = droppedByFor(shift, viewerName());
     return name ? `Nobody assigned (dropped by ${name})` : "Nobody assigned";
   }
   return shift.assignedTo;
@@ -298,7 +308,7 @@ function shiftCard(shift) {
 // Returns null (nothing to show) for everyone else.
 function dropDetails(shift) {
   const isDropped = needsCover(shift) || shift.status === "pending";
-  if (currentUser !== "Manager" || !shift.droppedBy || !isDropped) {
+  if (!isManager() || !shift.droppedBy || !isDropped) {
     return null;
   }
 
@@ -645,7 +655,8 @@ function render() {
 
 // A hidden page's text is still in the page. The manager's pages and panels show drop reasons, sick
 // calls and people's notes, so empty them when an employee is viewing. They're redrawn when the
-// manager comes back. (Until logins exist, the data itself is still in the browser.)
+// manager comes back. (An employee's store never
+// loads them either, so this only clears what the demo's last viewer left behind.)
 function clearManagerPages() {
   for (const id of ["requests-list", "builder-grid", "team-avail-view", "team-confirmed",
     "shift-drop-info", "shift-day-summary", "shift-person-list", "shift-warning", "day-summary",
@@ -792,7 +803,6 @@ function moveFocus(step) {
 // The rules (adding, removing, "is this person unavailable?") are in js/shifts.js.
 // This part draws the two pages: Availability (employees) and Team Availability (in the manager's Schedule).
 
-// The calendars start on the month the upcoming period starts.
 // Every period, for deciding which dates are late or closed: the started ones, plus the upcoming
 // one, which might not be started yet.
 function availabilityPeriods() {
@@ -801,14 +811,13 @@ function availabilityPeriods() {
 
 // The period employees mark availability for. render() works it out again on every redraw,
 // because the manager can start new periods.
-let upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
-const periodFirstMonth = new Date(parseDate(upcomingPeriod.start).getFullYear(), parseDate(upcomingPeriod.start).getMonth(), 1);
+let upcomingPeriod = null;
 let myAvailView = "month";              // Availability: "list" or "month"
-let myAvailMonth = periodFirstMonth;    // which month Availability shows
+let myAvailMonth = null;                // which month Availability shows
 let availDay = null;                    // the day the employee tapped, like "2027-01-12", or null
 let isAvailFormOpen = false;            // is the form for adding or editing a time showing?
 let teamView = isLaptop ? "month" : "list"; // Team Availability: "list" or "month"
-let teamMonth = periodFirstMonth;       // which month the team Month view shows
+let teamMonth = null;                   // which month the team Month view shows
 let availabilityEdit = null;            // the entry being edited, as { entry, kind }, or null
 let availabilityPlan = null;            // what the preview panel is showing (from planAvailability), or null
 let dayListDate = null;                 // the day the day list panel is open for, or null
@@ -821,7 +830,7 @@ function dayText(dateText) {
 
 // Everyone whose availability the manager can look at (all staff, not the manager).
 function availabilityStaff() {
-  return employees.filter((e) => e.name !== "Manager");
+  return employees.filter((e) => !e.isManager);
 }
 
 // The banner at the top of both tabs: what period, when it's due, and whether it's closed.
@@ -1520,15 +1529,7 @@ function noteLine(note) {
 
 // Like your handleRemoveUnavailableClick, for a preferred time.
 function handleRemovePreferredClick(entry) {
-  try {
-    const skipped = removePreferred(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
-    document.getElementById("avail-list-error").hidden = true;
-    resetAvailabilityForm(); // in case this entry was being edited
-    render();
-    showSkippedDates(skipped);
-  } catch (error) {
-    showAvailListError(error.message);
-  }
+  return removeAvailabilityEntry(entry, removePreferred);
 }
 
 // ----- Team Availability (manager) -----
@@ -2946,32 +2947,7 @@ function setUp() {
   document.addEventListener("pointerdown", () => root.classList.add("using-pointer"), true);
   document.addEventListener("keydown", () => root.classList.remove("using-pointer"), true);
 
-  const select = document.getElementById("user-select");
-  // Only Active employees can be picked: Invited ones have no account yet.
-  for (const person of employees.filter((e) => e.status === "active")) {
-    const option = document.createElement("option");
-    option.value = person.name;
-    option.textContent = person.name;
-    select.appendChild(option);
-  }
-  select.value = currentUser;
-  select.addEventListener("change", () => {
-    currentUser = select.value;
-    // Groups opened for the last person shouldn't stay open for the next one.
-    openGroupKeys.clear();
-    closedGroupKeys.clear();
-    // Undo is a manager's tool: switching away makes the removal final.
-    if (!isManager()) {
-      finishPendingRemoval();
-    }
-    hideBuilderMessages();
-    // Whatever is typed on Availability belongs to the last person.
-    resetAvailabilityForm();
-    availDay = null;
-    mySelectedDate = null;
-    document.getElementById("avail-list-error").hidden = true;
-    render();
-  });
+  document.getElementById("user-select").addEventListener("change", (event) => switchViewer(event.target.value));
 
   // Crossing 768px (resizing, or turning a tablet) switches between the two layouts.
   laptopQuery.addEventListener("change", () => {
@@ -3090,8 +3066,95 @@ function setUp() {
   setUpMyPages();
 }
 
-setUp();
-render();
+// ===== Starting, loading and saving =====
+
+let isSetUp = false; // the buttons only need connecting once
+
+// Shows the app with the data from a store, as one person.
+async function startApp(newStore, userName) {
+  store = newStore;
+  currentUser = userName;
+  store.viewAs(userName);
+  await reload();
+  // Now that there's data, pick the dates to start on. The calendars start on the month the upcoming
+  // period starts.
+  focusDate = pickStartDate();
+  upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
+  const start = parseDate(upcomingPeriod.start);
+  myAvailMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+  teamMonth = myAvailMonth;
+  fillUserPicker();
+  if (!isSetUp) {
+    setUp();
+    isSetUp = true;
+  }
+  render();
+}
+
+// Gets the data again. It doesn't redraw: call render() afterwards.
+async function reload() {
+  replaceState(await store.load());
+  loadedState = copyState();
+}
+
+let isSaving = false;
+
+// Saves something, then loads the data again. work is a function that calls the store. If it goes wrong,
+// showError gets the message and nothing else happens, so the form stays as it was.
+// Returns true if it was saved. While one save is running, another press does nothing.
+async function saveAction(work, showError) {
+  if (isSaving) {
+    return false;
+  }
+  isSaving = true;
+  try {
+    await work();
+    await reload();
+    return true;
+  } catch (error) {
+    showError(error.message);
+    return false;
+  } finally {
+    isSaving = false; // "finally" runs either way
+  }
+}
+
+// ----- The demo's "Viewing as" -----
+
+function fillUserPicker() {
+  // Only Active employees can be picked: Invited ones have no account yet.
+  const options = employees.filter((e) => e.status === "active").map((person) => {
+    const option = make("option", "", person.name);
+    option.value = person.name;
+    return option;
+  });
+  const select = document.getElementById("user-select");
+  select.replaceChildren(...options);
+  select.value = currentUser;
+}
+
+async function switchViewer(name) {
+  if (isManager()) {
+    finishPendingRemoval(); // Undo is a manager's tool: switching away makes the removal final
+    // The manager's buttons still change the page's own lists, so hand those over before leaving.
+    await store.saveChanges(loadedState, copyState());
+  }
+  currentUser = name;
+  store.viewAs(name);
+  await reload();
+  // Groups opened for the last person shouldn't stay open for the next one.
+  openGroupKeys.clear();
+  closedGroupKeys.clear();
+  hideBuilderMessages();
+  // Whatever is typed on Availability belongs to the last person.
+  resetAvailabilityForm();
+  availDay = null;
+  mySelectedDate = null;
+  document.getElementById("avail-list-error").hidden = true;
+  render();
+}
+
+startApp(makeDemoStore(todayText()), "Amy");
 
 
 // =====================================================================
@@ -3102,44 +3165,28 @@ render();
 
 // Runs when "Drop shift" is pressed in the Drop panel.
 // (The Drop button itself now opens the panel: openDropPanel above.)
-function handleDropSubmit(event) {
+async function handleDropSubmit(event) {
   event.preventDefault();
-  const shift = findShift(shiftIdBeingDropped);
+  const shiftId = shiftIdBeingDropped;
   const reason = document.getElementById("drop-reason").value.trim();
   const isEmergency = document.getElementById("drop-emergency").checked;
-  try {
-    dropShift(shift, reason, isEmergency);
+  if (await saveAction(() => store.dropShift(shiftId, reason, isEmergency), showDropError)) {
     closeDropPanel();
     render();
-  } catch (error) {
-    showDropError(error.message);
   }
 }
 
 // Runs when "Cancel drop" is pressed on a shift you dropped that nobody has claimed.
-function handleCancelDropClick(shiftId) {
-  const shift = findShift(shiftId);
-  try {
-    cancelDrop(shift);
-    render();
-  } catch (error) {
-    alert(error.message);
-  }
-} 
+async function handleCancelDropClick(shiftId) {
+  await saveAction(() => store.cancelDrop(shiftId), alert);
+  render();
+}
 
-function handleClaimClick(shiftId) {
-  const shift = findShift(shiftId);
-  try {
-    claimShift(shift, currentUser, employees, shifts);
-    // Approval is off in Settings: confirm the claim straight away.
-    if (!scheduleSettings.claimsNeedApproval) {
-      approveClaim(shift, shifts);
-      // TODO (phase 6): tell the manager.
-    }
-    render();
-  } catch (error) {
-    alert(error.message);
-  }
+// If approval is off in Settings, the store confirms the claim straight away.
+// TODO (phase 6): tell the manager.
+async function handleClaimClick(shiftId) {
+  await saveAction(() => store.claimShift(shiftId), alert);
+  render();
 }
 
 function handleApproveClick(shiftId) {
@@ -3246,38 +3293,41 @@ function handleMarkAvailabilitySubmit() {
 
 // Runs when "Confirm changes" is pressed in the preview.
 // availabilityPlan is the plan the preview is showing: { unavailable, preferred, changes, skipped }.
-function handleConfirmPreviewClick() {
-  try {
-    const plan = availabilityPlan;
-    applyPlan(currentEmployee(), plan);
-    const skipped = plan.skipped;
+async function handleConfirmPreviewClick() {
+  const plan = availabilityPlan;
+  if (await saveAction(() => store.saveAvailability(plan), showPreviewError)) {
     closePreview();
     finishAvailabilityForm();
     render();
-    showSkippedDates(skipped);
-  } catch (error) {
-    showPreviewError(error.message);
+    showSkippedDates(plan.skipped);
   }
 }
 
+// Removes one entry. remove is the rule for its list: removeUnavailable or removePreferred.
+async function removeAvailabilityEntry(entry, remove) {
+  const person = structuredClone(currentEmployee()); // try it on a copy, and save the copy's lists
+  let skipped = [];
+  const saved = await saveAction(async () => {
+    skipped = remove(person, entry, availabilityPeriods(), availabilitySettings, todayText());
+    await store.saveAvailability({ unavailable: person.unavailable, preferred: person.preferred });
+  }, showAvailListError); // shows above the list
+  if (saved) {
+    document.getElementById("avail-list-error").hidden = true;
+    resetAvailabilityForm();   // in case this entry was being edited
+    render();
+    showSkippedDates(skipped); // closed dates of a repeat stay; say which
+  }
+}
 
 // Runs when Remove is pressed next to an unavailable time in the Availability list.
 // entry is that item from currentEmployee().unavailable.
 function handleRemoveUnavailableClick(entry) {
-  try {
-    const skipped = removeUnavailable(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
-    document.getElementById("avail-list-error").hidden = true;
-    resetAvailabilityForm();      // in case this entry was being edited
-    render();
-    showSkippedDates(skipped);    // closed dates of a repeat stay; say which
-  } catch (error) {
-    showAvailListError(error.message);   // shows above the list
-  }
+  return removeAvailabilityEntry(entry, removeUnavailable);
 }
 
 // Runs when "Confirm availability for ..." is pressed on Availability.
-function handleConfirmAvailabilityClick() {
-  confirmAvailability(currentEmployee(), upcomingPeriod, availabilitySettings, todayText());
+async function handleConfirmAvailabilityClick() {
+  await saveAction(() => store.confirmAvailability(upcomingPeriod.start), alert);
   render(); // the button and the reminder disappear, because confirmationStatus changed
 }
 

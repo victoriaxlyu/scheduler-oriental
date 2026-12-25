@@ -1,0 +1,116 @@
+// Demo mode's store. A store loads the data and saves changes. This one keeps everything in the browser's
+// memory, so nothing is sent anywhere and reloading the page starts again. js/db.js has the same functions
+// for real accounts, so the rest of the page doesn't need to know which one it's using.
+//
+// Every function is async, like the real ones: call them with await. If one can't do something it throws an
+// Error with a message for the person, and nothing has changed.
+
+// In the browser, these files are already loaded. In Node, this line loads them.
+if (typeof module !== "undefined") {
+  Object.assign(globalThis, require("./shifts.js"), require("./schedule.js"), require("./changes.js"),
+    require("./privacy.js"), require("./sample-data.js"));
+}
+
+function makeDemoStore(todayText) {
+  // These belong to this store: nothing outside makeDemoStore can reach them.
+  let data = sampleData(todayText);
+  let viewer = "Manager";
+  let removedShifts = []; // so Undo can bring them back
+
+  const isManagerViewing = () => data.employees.some((e) => e.name === viewer && e.isManager);
+
+  // Tries a change on a copy, and keeps the copy only if nothing went wrong.
+  function change(work) {
+    const copy = structuredClone(data);
+    work(copy);
+    data = copy;
+  }
+
+  function shiftIn(copy, id) {
+    const shift = copy.shifts.find((s) => s.id === id);
+    if (!shift) {
+      throw new Error("Shift not found");
+    }
+    return shift;
+  }
+
+  return {
+    // The demo only: whose eyes are we looking through?
+    viewAs(name) {
+      viewer = name;
+    },
+
+    async load() {
+      return structuredClone(isManagerViewing() ? data : whatEmployeeSees(data, viewer)); // whatEmployeeSees is yours
+    },
+
+    // ----- Employees -----
+
+    async dropShift(id, reason, isEmergency) {
+      change((copy) => {
+        const shift = shiftIn(copy, id);
+        if (shift.assignedTo !== viewer) {
+          throw new Error("This isn't your shift");
+        }
+        dropShift(shift, reason, isEmergency); // the rule in js/shifts.js, not this function
+      });
+    },
+
+    async cancelDrop(id) {
+      change((copy) => {
+        const shift = shiftIn(copy, id);
+        if (shift.droppedBy !== viewer) {
+          throw new Error("This drop can't be cancelled");
+        }
+        cancelDrop(shift);
+      });
+    },
+
+    async claimShift(id) {
+      change((copy) => {
+        const shift = shiftIn(copy, id);
+        claimShift(shift, viewer, copy.employees, copy.shifts);
+        // Approval is off in Settings: confirm the claim straight away.
+        if (!copy.scheduleSettings.claimsNeedApproval) {
+          approveClaim(shift, copy.shifts);
+        }
+      });
+    },
+
+    // plan is { unavailable, preferred }: both of the person's lists, as they should be from now on.
+    async saveAvailability(plan) {
+      change((copy) => applyPlan(copy.employees.find((e) => e.name === viewer), structuredClone(plan)));
+    },
+
+    async confirmAvailability(periodStart) {
+      change((copy) => {
+        const all = [...copy.periods, findUpcomingPeriod(copy.periods, copy.scheduleSettings, todayText)];
+        const period = all.find((p) => p.start === periodStart);
+        confirmAvailability(copy.employees.find((e) => e.name === viewer), period, copy.availabilitySettings, todayText);
+      });
+    },
+
+    // ----- The manager -----
+
+    // before is what was loaded, and after is how it should be.
+    async saveChanges(before, after) {
+      removedShifts.push(...structuredClone(changesBetween(before.shifts, after.shifts).removed)); // yours too
+      data = structuredClone(after);
+    },
+
+    async restoreShift(id) {
+      change((copy) => {
+        if (copy.shifts.some((s) => s.id === id)) {
+          throw new Error("That shift is already back");
+        }
+        restoreShift(copy.shifts, removedShifts.find((s) => s.id === id));
+      });
+      removedShifts = removedShifts.filter((s) => s.id !== id);
+    },
+  };
+}
+
+// Lets Node's require() use these functions. Browsers skip this.
+if (typeof module !== "undefined") {
+  module.exports = { makeDemoStore };
+}
