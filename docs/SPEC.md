@@ -72,7 +72,8 @@ Items marked (assumed) are defaults to confirm with the manager.
   10:30 AM–8:30 PM, Sunday 11:30 AM–8:30 PM.
 - **First run:** while no hours are set, the manager must enter them before anything else. The panel
   can't be closed until they're saved. It also asks when the first schedule period starts (next Monday
-  unless changed), because later periods follow on from it.
+  unless changed), because later periods follow on from it. Picking another day means the Monday of that
+  week, shown under the field. "Copy to all days" gives every day Monday's times.
 - Stored as `cafeSettings.openingHours`: `null` until set, then one item per weekday (0 is Sunday):
   `{ open: "HH:MM", close: "HH:MM" }`, or `null` for closed.
 - Staff may work before opening or after closing. Shifts outside opening hours never show a warning.

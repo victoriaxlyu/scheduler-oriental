@@ -2855,7 +2855,16 @@ span.team-spot {
   gap: 8px;
 }
 
+.hours-copy {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 @media (min-width: 768px) {
+  .hours-copy {
+    grid-column: 2 / -1;
+  }
+
   .hours-row {
     grid-template-columns: 96px minmax(0, 1fr) auto;
   }

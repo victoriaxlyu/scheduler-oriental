@@ -1,7 +1,7 @@
 // Tests for turning the database's answers into the page's lists, and back. No database needed: a pretend
 // one answers here. The real SQL is tested in tests/db. Run with:  node tests/db-shapes.test.js
 const { fromDatabase, makeDatabaseStore, isConnectionError } = require("../js/db.js");
-const { nextPeriod, nextMonday, setFirstPeriodStart, publishReminder, findUpcomingPeriod } = require("../js/schedule.js");
+const { nextPeriod, nextMonday, mondayOf, setFirstPeriodStart, publishReminder, findUpcomingPeriod } = require("../js/schedule.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as the other tests, but it waits for async tests.
@@ -80,11 +80,16 @@ test("a brand-new cafe with no date yet uses next Monday", () => {
   assert.strictEqual(publishReminder([], settings, "2026-12-25"), null); // nothing is overdue yet
 });
 
-test("setFirstPeriodStart wants a Monday", () => {
+test("mondayOf: the Monday of that week, Monday to Sunday", () => {
+  assert.strictEqual(mondayOf("2026-12-28"), "2026-12-28"); // already Monday
+  assert.strictEqual(mondayOf("2026-12-31"), "2026-12-28");
+  assert.strictEqual(mondayOf("2027-01-03"), "2026-12-28"); // Sunday ends the week
+});
+
+test("setFirstPeriodStart saves the Monday of the picked week", () => {
   const settings = {};
   assert.throws(() => setFirstPeriodStart(settings, ""), /Pick/);
-  assert.throws(() => setFirstPeriodStart(settings, "2027-01-05"), /Monday/);
-  setFirstPeriodStart(settings, "2027-01-04");
+  setFirstPeriodStart(settings, "2027-01-06");
   assert.strictEqual(settings.firstPeriodStart, "2027-01-04");
 });
 

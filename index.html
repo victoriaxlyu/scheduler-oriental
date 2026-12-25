@@ -902,8 +902,10 @@
       <p class="page-help">Set your opening hours to get started. You can change them later in Settings.</p>
       <div class="hours-rows"></div>
       <div class="field">
-        <label for="first-start" class="field-label">When does your first schedule start? (a Monday)</label>
-        <input type="date" id="first-start">
+        <label for="first-start" class="field-label">When does your first schedule start?</label>
+        <input type="date" id="first-start" aria-describedby="first-start-monday">
+        <!-- Shown when the date picked isn't a Monday. -->
+        <p id="first-start-monday" class="field-note" role="status" hidden></p>
       </div>
       <p class="form-error" role="alert" hidden></p>
       <div class="sheet-actions">

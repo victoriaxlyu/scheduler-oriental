@@ -808,8 +808,8 @@ function closeClearPanel() {
 const HOURS_DAYS = [1, 2, 3, 4, 5, 6, 0]; // Monday first. The numbers are the ones getDay() gives.
 
 // One row per weekday: opening and closing times, and a Closed box. hours is null for empty rows.
-// Used by the Settings card and the first-run panel.
-function fillHoursRows(box, hours) {
+// Used by the Settings card and the first-run panel. canCopy adds "Copy to all days" under Monday's times.
+function fillHoursRows(box, hours, canCopy = false) {
   box.replaceChildren();
   for (const day of HOURS_DAYS) {
     const name = FULL_WEEKDAY_NAMES[day];
@@ -839,8 +839,35 @@ function fillHoursRows(box, hours) {
     times.hidden = closed.checked;
     label.append(closed, " Closed");
     row.append(make("span", "hours-day", name), times, label);
+    if (canCopy && day === HOURS_DAYS[0]) {
+      const copy = make("button", "link-btn hours-copy", "Copy to all days");
+      copy.type = "button";
+      copy.addEventListener("click", () => handleCopyHoursClick(box));
+      row.appendChild(copy);
+    }
     box.appendChild(row);
   }
+}
+
+// Gives every day Monday's times (or Closed). Each day can still be changed afterwards.
+function handleCopyHoursClick(box) {
+  const monday = readHoursRows(box)[HOURS_DAYS[0]];
+  const error = box.closest("form").querySelector(".form-error");
+  error.hidden = monday === null || Boolean(monday.open && monday.close);
+  if (!error.hidden) {
+    error.textContent = "Enter Monday's opening and closing times first";
+    return;
+  }
+  fillHoursRows(box, Object.fromEntries(HOURS_DAYS.map((day) => [day, monday])), true);
+  box.querySelector(".hours-copy").focus(); // the button was redrawn
+}
+
+// "Starts Mon, Dec 28", when the first schedule's date isn't a Monday.
+function renderFirstStartNote() {
+  const picked = document.getElementById("first-start").value;
+  const note = document.getElementById("first-start-monday");
+  note.hidden = !picked || mondayOf(picked) === picked;
+  note.textContent = note.hidden ? "" : `Starts ${dayText(mondayOf(picked))}`;
 }
 
 // What the rows say now, in the shape setOpeningHours expects.
@@ -860,8 +887,9 @@ function readHoursRows(box) {
 function askForOpeningHours() {
   const dialog = document.getElementById("hours-dialog");
   if (isManager() && cafeSettings.openingHours === null && !dialog.open) {
-    fillHoursRows(dialog.querySelector(".hours-rows"), null);
+    fillHoursRows(dialog.querySelector(".hours-rows"), null, true);
     document.getElementById("first-start").value = nextMonday(todayText());
+    renderFirstStartNote();
     dialog.showModal();
   }
 }
@@ -1151,6 +1179,7 @@ function setUpBuilder() {
   hoursDialog.addEventListener("cancel", (event) => event.preventDefault());
   hoursDialog.addEventListener("close", askForOpeningHours);
   document.getElementById("first-hours-form").addEventListener("submit", handleOpeningHoursSubmit);
+  document.getElementById("first-start").addEventListener("input", renderFirstStartNote);
   document.getElementById("hours-form").addEventListener("submit", handleOpeningHoursSubmit);
   document.getElementById("hours-form").addEventListener("input", () => {
     isHoursFormTouched = true;

@@ -25,10 +25,10 @@ Do these in order, one section at a time, committing after each. Don't change my
       from the email link, Try the demo) at 375px and 1280px. (Victoria, in the browser: see the checklist.)
 
 ## Manager first-run setup ("When is the cafe open?")
-- [ ] Label: remove "(a Monday)". It should just read "When does your first schedule start?"
+- [x] Label: remove "(a Monday)". It should just read "When does your first schedule start?"
       Periods are still whole weeks (Mon–Sun), so if the manager picks another day, use the Monday
       of that week and show it under the field: "Starts Mon, Dec 28".
-- [ ] Add a "Copy to all days" button next to Monday's times (or "Same hours every day"), so the
+- [x] Add a "Copy to all days" button next to Monday's times (or "Same hours every day"), so the
       manager doesn't type 7 rows. Each day can still be changed or marked Closed after.
 
 ## Availability List cards (redesign)

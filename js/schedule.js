@@ -46,15 +46,19 @@ function nextMonday(dateText) {
   return dateAfter(dateText, (8 - weekday) % 7 || 7); // on a Monday, a whole week later
 }
 
-// The first period's start date, asked once when the cafe is new. Weeks start on Monday everywhere in the app.
+// The Monday of dateText's week (Monday to Sunday).
+function mondayOf(dateText) {
+  const daysSinceMonday = (dateFromText(dateText).getDay() + 6) % 7;
+  return dateAfter(dateText, -daysSinceMonday);
+}
+
+// The first period's start date, asked once when the cafe is new. Weeks start on Monday everywhere in the app,
+// so another day means the Monday of that week.
 function setFirstPeriodStart(settings, dateText) {
   if (!dateText) {
     throw new Error("Pick the date your first schedule starts");
   }
-  if (dateFromText(dateText).getDay() !== 1) {
-    throw new Error("The first schedule must start on a Monday");
-  }
-  settings.firstPeriodStart = dateText;
+  settings.firstPeriodStart = mondayOf(dateText);
 }
 
 // The draft that would come after the last period. It isn't added to the list.
@@ -472,7 +476,7 @@ function publishPeriod(period, todayText) {
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
   module.exports = {
-    dateAfter, periodDates, mainMonth, nextMonday, setFirstPeriodStart, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
+    dateAfter, periodDates, mainMonth, nextMonday, mondayOf, setFirstPeriodStart, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
     checkTemplate, addTemplate, updateTemplate, removeTemplate,
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
     hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
