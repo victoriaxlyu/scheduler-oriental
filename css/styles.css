@@ -331,7 +331,7 @@ button:disabled {
 .tag-emergency { background: var(--need-bg); color: var(--need); border-color: var(--need-bg); }
 .tag-open,
 .tag-unfilled  { background: var(--card); color: var(--need); border-color: var(--need); }
-.tag-off       { background: var(--off-bg); color: var(--text); }
+.tag-off       { background: var(--off-bg); color: var(--off); }
 .tag-preferred { background: var(--prefer-bg); color: var(--prefer); }
 .tag-late      { background: var(--draft-bg); color: var(--draft); }
 
@@ -1514,6 +1514,28 @@ main {
 
 .avail-card-words .day-bar {
   height: 6px;
+}
+
+/* A row per type: its tag, then its times, lined up in two columns. */
+.avail-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.avail-rows > .tag {
+  justify-self: start;
+}
+
+.avail-times {
+  font-weight: 600;
+}
+
+.avail-meta {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--size-label);
 }
 
 .avail-card-warn {

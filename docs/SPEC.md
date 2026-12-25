@@ -196,15 +196,15 @@ Statuses: `scheduled`, `offered`, `open`, `pending`
   - **Same type:** overlapping or touching times become one entry. E.g. unavailable 1–5, plus
     unavailable 3–6, gives unavailable 1–6. Marking a time that's already covered adds nothing.
   - **Cutting a whole day** leaves the time before and after, stored as `00:00`–`13:00` and
-    `17:00`–`23:59` and shown as "before 1:00 PM" and "after 5:00 PM".
+    `17:00`–`23:59` and shown as "before 1 PM" and "after 5 PM".
   - **Repeats:** if only some dates are affected, the repeat skips those dates and what's left on each
     becomes a one-day entry. If every date that can still change is affected, the repeat itself gets
     the new time. Past and closed dates keep the old time.
   - **Notes:** joined entries keep both notes ("Class; Dentist"). Marking exactly the same time again
     replaces its note. Trimmed entries keep their note.
   - **Late:** a trimmed entry keeps its label. A joined entry is Late if any part of it is.
-- **Preview:** adding or editing first shows every change, e.g. "Your Unavailable 1:00–5:00 PM on Tue,
-  Jan 12 becomes 2:00–5:00 PM.", and any dates skipped because they're closed. Nothing changes until
+- **Preview:** adding or editing first shows every change, e.g. "Your Unavailable 1–5 PM on Tue,
+  Jan 12 becomes 2–5 PM.", and any dates skipped because they're closed. Nothing changes until
   the employee confirms. Remove has no preview.
 - **Period and due date:** employees confirm availability for `upcomingPeriod`, the first unpublished
   period starting after today (or the next one due, if it isn't started). The manager sets `dueDaysBefore`; the due date is the period start minus
@@ -273,14 +273,18 @@ Employees:
      a green piece on the same bar. A day with nothing has no bar. Tapping a day shows it under the calendar, with its
      large bar, its entries and **+ Add preference**, which opens the form for that day.
    - **List**: a card for each day from today on that has something marked, under its month: weekday,
-     date, what's marked, the day bar, and "You have a shift" or Late where they apply. Tapping a card
+     date; a row per type (✕ Can't work, then ✓ Prefer) with its times; the day bar; "You have a shift" if
+     they do; and a quiet line with "Repeats every [weekday]" and "Late" where they apply. Tapping a card
      opens the day (large bar, entries, **+ Add preference**) with a **‹ All days** button back. The legend and the
      note about the bar are under the list.
+   - **Times:** short ("3 PM", "3–5 PM", "11 AM–2:30 PM") and worded inside that day's cafe hours: "Until
+     3 PM", "After 5 PM", "All day". A time wholly outside the hours isn't listed on the card; the opened day
+     still lists it, marked "outside opening hours", so it can be changed or removed.
    - Each entry in an opened day has a ⋯ menu for Edit and Remove (or a Closed label), and shows
      "Every [weekday] until [date]" or "Just this day", its note, and Late if late.
    - **Confirm**: a box with the Confirm button until they confirm, then a pill by the title.
    - **Form** (+ Add preference): **Can't work / Prefer**; a date and an optional To date; All day or a start
-     and end time; repeat weekly until a date; a note. Errors appear inside the form.
+     and end time (quarter hours, starting at that day's opening and closing); repeat weekly until a date; a note. Errors appear inside the form.
    - **Preview**: a panel listing every change, with **Go back** (keeps the form filled in) and
      **Confirm changes**. If nothing would change, it says so and has no Confirm button.
 

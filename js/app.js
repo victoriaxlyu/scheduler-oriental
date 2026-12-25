@@ -961,10 +961,13 @@ function renderTeamConfirmed() {
 
 // ----- Availability (employee) -----
 
+let areAvailTimesTyped = false; // until then, From and To follow the day's opening hours
+
 // Closes the form and puts it back to how it starts: Can't work, All day and empty boxes.
 function resetAvailabilityForm() {
   availabilityEdit = null;
   isAvailFormOpen = false;
+  areAvailTimesTyped = false;
   document.getElementById("avail-form").reset();
   hideAvailError();
 }
@@ -992,6 +995,7 @@ function startAvailabilityEdit(entry, kind) {
     document.getElementById("avail-all-day").checked = false;
     document.getElementById("avail-start").value = entry.start;
     document.getElementById("avail-end").value = entry.end;
+    areAvailTimesTyped = true; // keep the entry's own times
   }
   if (open.length > 1) {
     document.getElementById("avail-repeat").checked = true;
@@ -1085,8 +1089,8 @@ function readAvailabilityForm() {
   if (document.getElementById("avail-all-day").checked) {
     return { start: null, end: null };
   }
-  const start = document.getElementById("avail-start").value; // "" if left empty
-  const end = document.getElementById("avail-end").value;
+  const start = snapTime(document.getElementById("avail-start").value); // "" if left empty
+  const end = snapTime(document.getElementById("avail-end").value);
   if (!start || !end) {
     throw new Error("Pick a start and end time");
   }
@@ -1310,6 +1314,11 @@ function renderAvailabilityForm() {
   document.getElementById("avail-until-field").hidden = !repeats;
   document.getElementById("avail-times").hidden = document.getElementById("avail-all-day").checked;
   const from = document.getElementById("avail-from").value;
+  if (!areAvailTimesTyped) {
+    const times = defaultTimes(cafeSettings.openingHours, from);
+    document.getElementById("avail-start").value = times.start;
+    document.getElementById("avail-end").value = times.end;
+  }
   document.getElementById("avail-repeat-label").textContent =
     from ? `Every ${parseDate(from).toLocaleDateString("en-US", { weekday: "long" })}` : "Every week";
 
@@ -1461,28 +1470,32 @@ function renderMyAvailabilityList(person) {
   }
 }
 
-// "All day", or "9 AM – 12 PM".
-function shortTimesText(entry) {
-  if (entry.start === null) {
-    return "All day";
-  }
-  const short = (time) => formatTime(time).replace(":00", "");
-  return `${short(entry.start)} – ${short(entry.end)}`;
+// The hours a day's times are cut to when they're put into words: its day bar. null on a closed day.
+function daySpan(dateText) {
+  return dayBarSpan(cafeSettings.openingHours, dateText, shiftsOn(dateText));
 }
 
-// One day in the list: weekday and date, what's marked, the day bar. Tapping it opens the day.
+// One day in the list: weekday and date, a row for each type marked, the day bar, and a quiet line about
+// where it comes from. Tapping it opens the day.
 function availDayCard(person, dateText) {
   const entries = entriesOn(person, dateText);
   const card = make("button", "card avail-card");
   card.type = "button";
   card.dataset.availDate = dateText;
 
-  const summary = [
-    ...uniqueTimes(entries.off).map((e) => `✕ ${shortTimesText(e)}`),
-    ...uniqueTimes(entries.preferred).map((e) => `✓ ${shortTimesText(e)}`),
-  ].map((part) => part.replaceAll(" ", "\u00a0")).join(" · "); // \u00a0 keeps a time range on one line
   const words = make("span", "avail-card-words");
-  words.appendChild(make("strong", "", summary));
+  const rows = make("span", "avail-rows");
+  const span = daySpan(dateText);
+  for (const [list, tag, label] of [[entries.off, "tag-off", "✕ Can't work"], [entries.preferred, "tag-preferred", "✓ Prefer"]]) {
+    const times = hoursSummary(list, span); // js/labels.js
+    if (times) {
+      rows.append(make("span", `tag ${tag}`, label), make("span", "avail-times", times));
+    }
+  }
+  if (rows.children.length === 0) {
+    rows.appendChild(make("span", "avail-meta", "Only outside opening hours"));
+  }
+  words.appendChild(rows);
   const bar = dayBar(dateText, { ...entries, work: workTimes(myShiftsOn(dateText)) }, false);
   if (bar) {
     words.appendChild(bar);
@@ -1490,8 +1503,14 @@ function availDayCard(person, dateText) {
   if (clashingShifts(dateText, entries.off).length > 0) {
     words.appendChild(make("span", "avail-card-warn", "⚠ You have a shift"));
   }
-  if ([...entries.off, ...entries.preferred].some((entry) => entry.late)) {
-    words.appendChild(lateTag());
+  const all = [...entries.off, ...entries.preferred];
+  const weekday = parseDate(dateText).toLocaleDateString("en-US", { weekday: "long" });
+  const meta = [
+    all.some((entry) => entry.repeatUntil) ? `Repeats every ${weekday}` : "",
+    all.some((entry) => entry.late) ? "Late" : "",
+  ].filter(Boolean).join(" · ");
+  if (meta) {
+    words.appendChild(make("span", "avail-meta", meta));
   }
   card.append(dateBlock(dateText), words, make("span", "chevron", "›")); // dateBlock: js/my-pages.js
   card.addEventListener("click", () => handleAvailabilityDayClick(dateText));
@@ -1505,13 +1524,14 @@ function myAvailabilityItem(entry, kind) {
   const icon = make("span", isPreferred ? "entry-icon is-preferred" : "entry-icon is-off", isPreferred ? "✓" : "✕");
   icon.setAttribute("aria-hidden", "true"); // the words next to it say the same
   const text = make("div", "avail-entry");
-  const title = `${isPreferred ? "Prefer" : "Can't work"} · ${shortTimesText(entry)}`;
+  const clipped = clipToHours(entry, daySpan(availDay));
+  // A time outside the hours is still listed here, so it can be changed or removed.
+  const times = clipped ? clipped.text : `${capitalize(entryTimeText(entry))}, outside opening hours`;
+  const title = `${isPreferred ? "Prefer" : "Can't work"} · ${times}`;
   const weekday = parseDate(entry.date).toLocaleDateString("en-US", { weekday: "long" });
   const from = entry.repeatUntil ? `Every ${weekday} until ${untilText(entry)}` : "Just this day";
-  text.append(make("strong", "", title), make("div", "entry-detail", entry.note ? `${from} · ${entry.note}` : from));
-  if (entry.late) {
-    text.appendChild(lateTag());
-  }
+  const detail = [from, entry.note, entry.late ? "Late" : ""].filter(Boolean).join(" · ");
+  text.append(make("strong", "", title), make("div", "entry-detail", detail));
   item.append(icon, text);
 
   if (splitDates(entry, availabilityPeriods(), availabilitySettings, todayText()).open.length === 0) {
@@ -2087,6 +2107,16 @@ function setUpAvailability() {
     render();
   });
   form.addEventListener("input", hideAvailError);
+  for (const id of ["avail-start", "avail-end"]) {
+    const input = document.getElementById(id);
+    input.addEventListener("input", () => {
+      areAvailTimesTyped = true;
+    });
+    // On leaving the box, not while typing: rounding after the first minute digit would undo the second.
+    input.addEventListener("blur", () => {
+      input.value = snapTime(input.value);
+    });
+  }
   document.getElementById("avail-clear").addEventListener("click", () => {
     resetAvailabilityForm();
     render();

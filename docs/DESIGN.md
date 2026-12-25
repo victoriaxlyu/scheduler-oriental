@@ -49,6 +49,11 @@ Forms: 16px between field groups, 6px between a label and its input.
 Gold is ONLY Cashier, plus the Draft and Late markers, and the dot under days you work on My schedule.
 Red is ONLY "can't work" (plus notification count badges). Orange is ONLY "needs someone" (open spot, needs cover, sick call).
 
+## Times
+Short: "3 PM", "3–5 PM", "11 AM–2:30 PM" (no ":00", AM/PM written once when shared, en dash, no spaces).
+Availability is worded inside that day's hours: "Until 3 PM", "After 5 PM", "All day". A time wholly outside
+them isn't listed.
+
 ## Today
 Every date view marks today the same way: the whole day cell (month and availability calendars) gets a 2px #E6CF8F outline, and the number is accent green and bold. No circle or ring around the number. Week columns and the manager grid get a #FFFBEF tinted column with a #E6CF8F border. In List view, today's heading reads "Today · Thu, Dec 24". If today isn't on screen, the Today button jumps to it. Same on phone and laptop.
 
@@ -90,11 +95,12 @@ Every date view marks today the same way: the whole day cell (month and availabi
    - Tapping a date opens it below the calendar: big day bar, its entries (each with a ⋯ menu), then
      "+ Add preference", which opens the form.
    - List: an "+ Add preference" button, then one card per marked day from today on (weekday over
-     date, a one-line summary, the day bar, "⚠ You have a shift" if you still work then, chevron),
+     date; a row per type, ✕ Can't work then ✓ Prefer, each a colored tag and its times; the day bar;
+     "⚠ You have a shift" if you still work then; a muted 13px line, "Repeats every Saturday · Late"; chevron),
      under month headings. Tapping a card opens the day in place, with "‹ All days" to go back: big
      bar with start, middle and end times, entry rows (icon, "Can't work · All day", where it comes
      from, ⋯ menu), then "+ Add preference", which opens the form. The Month legend and bar note sit under the list.
-   - Form: two choices, ✕ Can't work / ✓ Prefer, with From–To times, All day, "Every [weekday]",
+   - Form: two choices, ✕ Can't work / ✓ Prefer, with From–To times (quarter hours, starting at that day's opening and closing), All day, "Every [weekday]",
      optional note, Save.
    - No separate time off. A day someone must have off is an all-day Can't work, added before the availability due date.
 4. **Drop shift (bottom sheet):** shift summary, required reason, "I'm sick or it's an emergency"

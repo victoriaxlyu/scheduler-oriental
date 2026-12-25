@@ -39,22 +39,22 @@ Each card, top to bottom, to the right of the weekday/date column:
           ████████████░░░░░████████   <- the day bar (red / blue / green pieces)
           Repeats every Saturday · Late
 
-- [ ] **One row per type, not per piece.** A colored tag with words ("✕ Can't work" light red
+- [x] **One row per type, not per piece.** A colored tag with words ("✕ Can't work" light red
       #FDF3F1/#B5443A, "✓ Prefer" light blue #EEF4FA/#2F6FA3), then that type's times joined
       with ", ". Can't work row first, then Prefer. No " · " chains of pieces.
-- [ ] **Show times inside cafe hours only.** Clip every piece to that day's bar (dayBarSpan), so
+- [x] **Show times inside cafe hours only.** Clip every piece to that day's bar (dayBarSpan), so
       nobody sees "12 AM" or "11:59 PM". A piece that starts at the bar's start reads
       "Until 3 PM"; one that ends at the bar's end reads "After 5 PM"; one that covers the whole
       bar reads "All day". A piece entirely outside the hours isn't listed.
-- [ ] **Short time format:** drop ":00" ("3 PM", not "3:00 PM"), share AM/PM when both match
+- [x] **Short time format:** drop ":00" ("3 PM", not "3:00 PM"), share AM/PM when both match
       ("3–5 PM", "11 AM–2:30 PM"), en dash with no spaces.
-- [ ] **Add the day bar** under the rows (same pieces as Month, including your green shift).
-- [ ] **One quiet meta line** at the bottom in muted 13px text: "Repeats every Saturday" if it
+- [x] **Add the day bar** under the rows (same pieces as Month, including your green shift).
+- [x] **One quiet meta line** at the bottom in muted 13px text: "Repeats every Saturday" if it
       comes from a weekly entry, and "Late" if it was added after the due date, joined with " · ".
       Remove the Late pill; keep "Late" in the manager's views where it matters.
-- [ ] **Times in the form snap to 15 minutes** (step="900"). Default From/To to the cafe's opening
+- [x] **Times in the form snap to 15 minutes** (step="900"). Default From/To to the cafe's opening
       and closing time for that day, never the current time (that's how "2:04 PM" happened).
-- [ ] Same summary rules on the opened day view and in Month's day card.
+- [x] Same summary rules on the opened day view and in Month's day card.
 
 ## Manager week grid
 - [ ] **Availability text overflows the cells** (Saturday shows "✕ before Class, ✕ … PM · Prefers"

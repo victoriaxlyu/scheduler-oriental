@@ -1,15 +1,16 @@
 // Text helpers, written by Claude: they turn stored data into words for the page.
 // Used by the web page (js/app.js) and by the tests (tests/labels.test.js).
 
-// "15:30" → "3:30 PM"
+// "15:30" → "3:30 PM", and "15:00" → "3 PM"
 function formatTime(text) {
   const [hours, minutes] = text.split(":").map(Number);
   const suffix = hours >= 12 ? "PM" : "AM";
   const hour12 = hours % 12 || 12; // 13 → 1, and 0 or 12 → 12
-  return `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+  const past = minutes === 0 ? "" : `:${String(minutes).padStart(2, "0")}`;
+  return `${hour12}${past} ${suffix}`;
 }
 
-// "13:25", "15:00" → "1:25–3:00 PM". AM or PM is written once when both times share it.
+// "13:25", "15:00" → "1:25–3 PM". AM or PM is written once when both times share it.
 function timeRangeText(start, end) {
   const from = formatTime(start);
   const to = formatTime(end);
@@ -42,8 +43,8 @@ function shortTimeRange(start, end) {
   return `${short(start)}–${short(end)}${suffix}`;
 }
 
-// An availability entry's time: "all day", "9:00 AM–12:00 PM", or "before 1:00 PM" and
-// "after 5:00 PM" for what's left of a whole day that was cut (stored as 00:00 and 23:59).
+// An availability entry's time: "all day", "9 AM–12 PM", or "before 1 PM" and
+// "after 5 PM" for what's left of a whole day that was cut (stored as 00:00 and 23:59).
 function entryTimeText(entry) {
   if (entry.start === null) {
     return "all day";
@@ -55,6 +56,40 @@ function entryTimeText(entry) {
     return `after ${formatTime(entry.start)}`;
   }
   return timeRangeText(entry.start, entry.end);
+}
+
+// One marked time as the cafe's hours see it. span is that day's bar, { start, end } from dayBarSpan
+// (js/hours.js), or null when there's no bar to cut to. Returns { start, end, text }, where text is
+// "All day", "Until 3 PM", "After 5 PM" or "3–5 PM". Returns null if the time is wholly outside the hours.
+function clipToHours(entry, span) {
+  const bar = span || { start: "00:00", end: "23:59" };
+  // All day has no times of its own. "HH:MM" times compare correctly as text.
+  const start = entry.start === null || entry.start < bar.start ? bar.start : entry.start;
+  const end = entry.end === null || entry.end > bar.end ? bar.end : entry.end;
+  if (start >= end) {
+    return null;
+  }
+  let text = timeRangeText(start, end);
+  if (start === bar.start && end === bar.end) {
+    text = "All day";
+  } else if (start === bar.start) {
+    text = `Until ${formatTime(end)}`;
+  } else if (end === bar.end) {
+    text = `After ${formatTime(start)}`;
+  }
+  return { start, end, text };
+}
+
+// One type's times for a day, in order: "Until 3 PM, after 5 PM". "" if none fall inside the hours.
+function hoursSummary(entries, span) {
+  const pieces = entries.map((entry) => clipToHours(entry, span)).filter(Boolean)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  if (pieces.some((piece) => piece.text === "All day")) {
+    return "All day";
+  }
+  const texts = [...new Set(pieces.map((piece) => piece.text))]; // a Set drops the same time said twice
+  // Only the first one keeps its capital letter.
+  return texts.map((text, i) => (i === 0 ? text : text.replace("Until", "until").replace("After", "after"))).join(", ");
 }
 
 // One line of the availability preview, from an item of availabilityChanges (js/shifts.js):
@@ -139,5 +174,5 @@ function roleCodes(roles) {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, changeText, weekdaysText, roleCodes, hoursText, plainTimeRange, initials };
+  module.exports = { formatTime, timeRangeText, shortTimeRange, entryTimeText, clipToHours, hoursSummary, changeText, weekdaysText, roleCodes, hoursText, plainTimeRange, initials };
 }

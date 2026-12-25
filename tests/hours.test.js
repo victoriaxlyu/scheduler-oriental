@@ -1,5 +1,5 @@
 // Tests for opening hours and the day bar. Run in the terminal with:  node tests/hours.test.js
-const { setOpeningHours, dayBarSpan, dayBarSegments } = require("../js/hours.js");
+const { setOpeningHours, dayBarSpan, dayBarSegments, snapTime, defaultTimes } = require("../js/hours.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -151,6 +151,23 @@ test("dayBarSegments: work that overlaps a preferred time comes after it, so it 
   const entries = { off: [], preferred: [at("16:00", "20:30")], work: [at("12:00", "17:00")] };
   const pieces = dayBarSegments(entries, at("10:30", "20:30"));
   assert.deepStrictEqual(pieces.map((piece) => piece.kind), ["preferred", "work"]);
+});
+
+test("snapTime rounds to the quarter hour, and keeps the end of the day", () => {
+  assert.strictEqual(snapTime("14:04"), "14:00");
+  assert.strictEqual(snapTime("14:08"), "14:15");
+  assert.strictEqual(snapTime("14:53"), "15:00");
+  assert.strictEqual(snapTime("23:55"), "23:45"); // never 24:00
+  assert.strictEqual(snapTime("23:59"), "23:59");
+  assert.strictEqual(snapTime(""), "");
+});
+
+test("defaultTimes: that day's hours, or else the first open day's", () => {
+  const week = { 0: null, 1: { open: "10:30", close: "20:30" }, 2: { open: "11:00", close: "19:00" } };
+  assert.deepStrictEqual(defaultTimes(week, "2027-01-12"), { start: "11:00", end: "19:00" }); // a Tuesday
+  assert.deepStrictEqual(defaultTimes(week, "2027-01-17"), { start: "10:30", end: "20:30" }); // closed Sunday
+  assert.deepStrictEqual(defaultTimes(week, ""), { start: "10:30", end: "20:30" });
+  assert.deepStrictEqual(defaultTimes(null, "2027-01-12"), { start: "09:00", end: "17:00" }); // no hours yet
 });
 
 // Exit code 1 tells the terminal (and tools) that something failed.
