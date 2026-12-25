@@ -67,5 +67,5 @@ Each card, top to bottom, to the right of the weekday/date column:
 - [x] Use the short time format everywhere in the grid and panels ("3–5 PM", "8:30 AM–2 PM").
 
 ## Final check
-- [ ] Run every test file; all must pass.
-- [ ] List what I should check in the browser (I'll do it myself; don't open the browser).
+- [x] Run every test file; all must pass.
+- [x] List what I should check in the browser (I'll do it myself; don't open the browser).
