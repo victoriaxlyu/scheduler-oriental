@@ -119,6 +119,52 @@ test("the store's errors: ours as written, anything technical in plain words", a
   });
 });
 
+// A pretend client whose save_changes gives these replies in turn, and remembers the ids it was sent.
+function clientReplying(...replies) {
+  const ids = [];
+  return { ids, rpc: async (name, args) => { ids.push(args.request_id); return { data: null, error: replies.shift() ?? null }; } };
+}
+const LOST = { code: "", message: "TypeError: Failed to fetch" };
+const edited = () => {
+  const before = fromDatabase(answer());
+  const after = structuredClone(before);
+  after.shifts[2].start = "10:00";
+  return [before, after];
+};
+
+test("saveChanges sends only what changed, with the version it was loaded with", async () => {
+  const client = pretendClient({});
+  const [before, after] = edited();
+  await makeDatabaseStore(client).saveChanges(before, before); // nothing changed, so nothing is sent
+  await makeDatabaseStore(client).saveChanges(before, after);
+  assert.strictEqual(client.calls.length, 1);
+  assert.deepStrictEqual(client.calls[0][1].changes, { shifts: { added: [], removed: [], changed: [
+    { id: 9, version: 1, date: "2027-01-07", start_time: "10:00", end_time: "14:00", role: "kitchen", assigned_to: null, status: "open", claimed_by: null, is_dropped: false }] } });
+});
+
+test("saveChanges: a lost connection is retried with the same id", async () => {
+  const client = clientReplying(LOST, null);
+  await makeDatabaseStore(client).saveChanges(...edited());
+  assert.strictEqual(client.ids.length, 2);
+  assert.strictEqual(client.ids[0], client.ids[1]);
+});
+
+test("saveChanges: pressing Save again after two lost answers can't save it twice", async () => {
+  const client = clientReplying(LOST, LOST, null, null);
+  const store = makeDatabaseStore(client);
+  await assert.rejects(store.saveChanges(...edited()), /might not be saved/);
+  await store.saveChanges(...edited());
+  assert.strictEqual(new Set(client.ids).size, 1);
+  await store.saveChanges(...edited()); // it got through, so doing the same again on purpose is a new save
+  assert.strictEqual(new Set(client.ids).size, 2);
+});
+
+test("saveChanges: a refusal isn't retried", async () => {
+  const client = clientReplying({ code: "P0001", message: "This changed on another device. Check it and try again." });
+  await assert.rejects(makeDatabaseStore(client).saveChanges(...edited()), /another device/);
+  assert.strictEqual(client.ids.length, 1);
+});
+
 (async () => {
   let failures = 0;
   for (const { name, fn } of tests) {

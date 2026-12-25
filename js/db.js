@@ -5,6 +5,11 @@
 // rules by skipping this page. The database uses ids and names_like_this; the page uses people's names and
 // namesLikeThis. Translating between the two is most of what this file does.
 
+// In the browser, js/changes.js is already loaded. In Node, this line loads it.
+if (typeof module !== "undefined") {
+  Object.assign(globalThis, require("./changes.js"));
+}
+
 // ===== From the database to the page =====
 
 // "10:30:00" → "10:30"
@@ -107,6 +112,7 @@ function databaseError(error, isSave) {
 
 function makeDatabaseStore(client) {
   let userName = null;
+  let unsure = null; // a manager's save that got no answer: { id, text }
 
   // Runs one of the database's functions. args are its inputs, by name.
   async function call(name, args, isSave = true) {
@@ -152,6 +158,38 @@ function makeDatabaseStore(client) {
 
     async confirmAvailability(periodStart) {
       await call("confirm_availability", { period_start: periodStart });
+    },
+
+    // ----- The manager -----
+
+    // before is what was loaded, and after is how it should be. Only the differences are sent, and the
+    // database saves all of them or none.
+    async saveChanges(before, after) {
+      const changes = packChanges(before, after);
+      if (changes === null) {
+        return;
+      }
+      // Every save gets its own id, and the database does nothing if it sees one twice. So after a lost
+      // connection it's safe to send the same save again: shifts can't be added twice. If the person
+      // presses Save again later and it's exactly the same save, it keeps its id too.
+      const text = JSON.stringify(changes);
+      const id = unsure?.text === text ? unsure.id : crypto.randomUUID();
+      const send = () => call("save_changes", { request_id: id, changes });
+      unsure = { id, text };
+      try {
+        await send();
+      } catch (error) {
+        if (!isConnectionError(error)) {
+          unsure = null; // a clear no: nothing was saved
+          throw error;
+        }
+        await send(); // once more. If this fails too, unsure remembers it.
+      }
+      unsure = null;
+    },
+
+    async restoreShift(id) {
+      await call("restore_shift", { shift_id: id });
     },
   };
 }
