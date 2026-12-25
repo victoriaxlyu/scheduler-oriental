@@ -7,8 +7,8 @@ and JavaScript: nothing to install and no build step.
 - **The manager** builds and publishes each schedule period, approves claims, manages staff and roles, and
   sees the team's availability.
 
-Accounts are being added (phase 5): employees' drops, claims and availability are saved, but the manager's changes
-aren't yet.
+Accounts are being added (phase 5): schedules, settings, drops, claims and availability are saved, but employees
+can't be added from the Staff page yet.
 [docs/SPEC.md](docs/SPEC.md) describes the full plan, including parts not built yet.
 
 ## Open the app

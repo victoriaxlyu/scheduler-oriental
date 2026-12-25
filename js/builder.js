@@ -787,29 +787,26 @@ function askForOpeningHours() {
 }
 
 // Save, in the Settings card or the first-run panel. event.target is whichever form it was.
-function handleOpeningHoursSubmit(event) {
+async function handleOpeningHoursSubmit(event) {
   event.preventDefault(); // stop the page from reloading
   const form = event.target;
   const error = form.querySelector(".form-error");
-  try {
-    // Check everything on copies first, so a problem changes nothing.
-    const newCafe = { ...cafeSettings };
-    const newSchedule = { ...scheduleSettings };
-    setOpeningHours(newCafe, readHoursRows(form.querySelector(".hours-rows")));
+  const { saved } = await saveAsManager((data) => {
+    setOpeningHours(data.cafeSettings, readHoursRows(form.querySelector(".hours-rows")));
     if (form.id === "first-hours-form") {
-      setFirstPeriodStart(newSchedule, document.getElementById("first-start").value);
-      newCafe.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; // like "America/New_York"
+      setFirstPeriodStart(data.scheduleSettings, document.getElementById("first-start").value);
+      data.cafeSettings.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; // like "America/New_York"
     }
-    Object.assign(cafeSettings, newCafe);
-    Object.assign(scheduleSettings, newSchedule);
+  }, (message) => {
+    error.textContent = message;
+    error.hidden = false;
+  });
+  if (saved) {
     error.hidden = true;
     isHoursFormTouched = false;
     document.getElementById("hours-dialog").close(); // does nothing if it isn't open
     render();
     document.getElementById("hours-saved").textContent = form.id === "hours-form" ? "✓ Saved" : "";
-  } catch (problem) {
-    error.textContent = problem.message;
-    error.hidden = false;
   }
 }
 
@@ -822,8 +819,15 @@ function renderScheduleSettings() {
   }
   // Leave the numbers alone while an error is showing, so the typo stays visible.
   if (document.getElementById("period-settings-error").hidden) {
-    document.getElementById("period-weeks").value = scheduleSettings.periodDays / 7;
-    document.getElementById("release-days").value = scheduleSettings.releaseDaysBefore;
+    // And don't replace one they're typing in: the other may have just been saved.
+    const fill = (id, value) => {
+      const input = document.getElementById(id);
+      if (document.activeElement !== input) {
+        input.value = value;
+      }
+    };
+    fill("period-weeks", scheduleSettings.periodDays / 7);
+    fill("release-days", scheduleSettings.releaseDaysBefore);
   }
   const note = document.getElementById("period-settings-note");
   note.textContent = "A new length is used for the next period you start.";

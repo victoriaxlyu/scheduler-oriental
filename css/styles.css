@@ -3004,7 +3004,7 @@ span.team-spot {
   color: var(--note-text);
 }
 
-.is-saving button {
+.is-saving :is(button, input[type="checkbox"]) {
   opacity: 0.6;
   pointer-events: none; /* no second tap while the first is being saved */
 }

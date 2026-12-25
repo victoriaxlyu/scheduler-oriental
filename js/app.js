@@ -15,7 +15,7 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
 let store = null;             // where the data comes from and goes to (js/demo-store.js or js/db.js)
-let loadedState = null;       // the data as it was last loaded, to see what the manager changed since
+let loadedState = null;       // the data as it was last loaded, to compare the manager's changes with
 let currentUser = null;       // the name of whoever is viewing
 let currentTab = "schedule"; // "schedule", "open-shifts", "my-availability", "staff", "requests", "settings" or "more"
 let managerView = "week";    // the manager's Schedule: "week" or "availability"
@@ -1814,8 +1814,9 @@ function requestCard(shift) {
 
 function renderAvailabilitySettings() {
   // Settings box. Leave the number alone while an error is showing, so the typo stays visible.
+  // Leave it alone too while they're typing in it: another setting may have just been saved.
   const daysInput = document.getElementById("avail-due-days");
-  if (document.getElementById("avail-settings-error").hidden) {
+  if (document.getElementById("avail-settings-error").hidden && document.activeElement !== daysInput) {
     daysInput.value = availabilitySettings.dueDaysBefore;
   }
   document.getElementById("avail-allow-late").checked = availabilitySettings.allowLateChanges;
@@ -2629,20 +2630,36 @@ function hideShiftFormError() {
 
 // Runs when the panel's main button is pressed.
 // Edit is done here; Add goes to your handleAddShiftSubmit (bottom of file).
-function handleShiftFormSubmit(event) {
+async function handleShiftFormSubmit(event) {
   event.preventDefault(); // stop the page from reloading
   if (shiftFormMode === "add") {
-    handleAddShiftSubmit();
+    await handleAddShiftSubmit();
     return;
   }
-  try {
-    editShift(findShift(shiftIdBeingEdited), readShiftForm(), employees, roles);
-    // TODO (phase 6): if the period is published, notify the affected people and label the shift "Changed".
+  const id = shiftIdBeingEdited;
+  const { saved } = await saveAsManager(
+    (data) => editShift(shiftIn(data, id), readShiftForm(), data.employees, data.roles),
+    (message) => showShiftFormError(editErrorText(message, id)));
+  // TODO (phase 6): if the period is published, notify the affected people and label the shift "Changed".
+  if (saved) {
     closeShiftForm();
     render();
-  } catch (error) {
-    showShiftFormError(error.message);
   }
+}
+
+// If the save was refused because the shift changed meanwhile, the new data is already loaded, so say what
+// happened. Otherwise saving again could cancel a claim the manager never heard about.
+function editErrorText(message, id) {
+  if (!message.includes("another device")) {
+    return message;
+  }
+  const shift = shifts.find((s) => s.id === id);
+  if (!shift) {
+    return "This shift was removed on another device.";
+  }
+  return shift.claimedBy
+    ? `${shift.claimedBy} claimed this shift while you were editing. Close this to approve or decline it, or save again to keep your changes.`
+    : message;
 }
 
 
@@ -3086,7 +3103,6 @@ async function startApp(newStore, userName) {
   }
   await reload();
   currentUser = store.isDemo ? userName : store.userName;
-  document.getElementById("manager-unsaved-bar").hidden = store.isDemo || !isManager();
   // Now that there's data, pick the dates to start on. The calendars start on the month most of the
   // upcoming period is in.
   focusDate = pickStartDate();
@@ -3138,9 +3154,8 @@ function setUpRefreshing() {
 // Is the person in the middle of something that new data could wipe or change under them?
 function isBusy() {
   const isTyping = document.activeElement?.matches('main :is(textarea, select, input:not([type="checkbox"], [type="radio"]))');
-  const hasUnsavedChanges = JSON.stringify(copyState()) !== JSON.stringify(loadedState); // the manager's, until they save
-  return isSaving || isTyping || hasUnsavedChanges || document.querySelector("dialog[open]") !== null ||
-    isAvailFormOpen || isStartPanelOpen || isHoursFormTouched || undoShift !== null;
+  return isSaving || isTyping || document.querySelector("dialog[open]") !== null ||
+    isAvailFormOpen || roleBeingRenamed !== null || undoShift !== null;
 }
 
 // Loads quietly in the background and redraws if something is different.
@@ -3185,9 +3200,10 @@ let isSaving = false;
 
 // Saves something, then loads the data again. work is a function that calls the store. If it goes wrong,
 // showError gets the message and nothing else happens, so the form stays as it was.
-// Returns true if it was saved. While one save is running, another press does nothing.
+// Returns true if it was saved. Only one save runs at a time.
 async function saveAction(work, showError) {
   if (isSaving) {
+    showError("Still saving the last change. Try again in a moment.");
     return false;
   }
   showSaving(true);
@@ -3212,6 +3228,36 @@ async function saveAction(work, showError) {
   }
   showSaving(false);
   return true;
+}
+
+// For the manager's changes. change is a function that gets a copy of all the data and changes it, using the
+// same rules as always. Then only the differences are saved, all of them or none.
+// Returns { saved, result }: whether it worked, and whatever change returned.
+// The page's own lists are never changed directly, so if the save fails there's nothing to undo.
+async function saveAsManager(change, showError) {
+  const after = copyState();
+  let result;
+  try {
+    result = change(after);
+  } catch (error) {
+    showError(error.message); // a rule said no, so there's nothing to send
+    return { saved: false };
+  }
+  const saved = await saveAction(() => store.saveChanges(loadedState, after), showError);
+  return { saved, result };
+}
+
+// Finds a shift, or a period by its start date, in that copy.
+function shiftIn(data, id) {
+  const shift = data.shifts.find((s) => s.id === id);
+  if (!shift) {
+    throw new Error("Shift not found");
+  }
+  return shift;
+}
+
+function periodIn(data, start) {
+  return data.periods.find((p) => p.start === start);
 }
 
 // While saving, css/styles.css fades the buttons and ignores taps, and a small note says "Saving…".
@@ -3253,8 +3299,6 @@ function fillUserPicker() {
 async function switchViewer(name) {
   if (isManager()) {
     finishPendingRemoval(); // Undo is a manager's tool: switching away makes the removal final
-    // The manager's buttons still change the page's own lists, so hand those over before leaving.
-    await store.saveChanges(loadedState, copyState());
   }
   currentUser = name;
   store.viewAs(name);
@@ -3306,87 +3350,83 @@ async function handleClaimClick(shiftId) {
   render();
 }
 
-function handleApproveClick(shiftId) {
-  const shift = findShift(shiftId);
-  try {
-    approveClaim(shift, shifts);
-    render();
-  } catch (error) {
-    alert(error.message);
-  }
+async function handleApproveClick(shiftId) {
+  await saveAsManager((data) => approveClaim(shiftIn(data, shiftId), data.shifts), alert);
+  render();
 }
 
 // Runs when "Add shift" is pressed in the Add shift panel.
 // (handleShiftFormSubmit calls this; Edit is already handled there.)
-function handleAddShiftSubmit() {
-  try {
+async function handleAddShiftSubmit() {
+  const { saved } = await saveAsManager((data) => {
     const dates = readShiftDates();   // e.g. ["2026-12-21", "2026-12-22", ...]; throws if the range is bad
     const base = readShiftForm();     // { date, start, end, role, assignedTo: ["Ben", null] }
-  // 1. Check every date first, so a problem adds nothing at all:
+    // { ...base, date } is a copy of base with a different date. If one date has a problem, nothing is
+    // saved, because all of this happens on a copy.
     for (const date of dates) {
-      checkShiftDetails({ ...base, date }, employees, roles);
+      addShift(data.shifts, { ...base, date }, data.employees, data.roles);
     }
-  // 2. Add shifts, { ...base, date } is a copy of base with a different date.
-    for (const date of dates) {
-      addShift(shifts, { ...base, date }, employees, roles);
-    }
+  }, showShiftFormError);             // e.g. "Amy is picked twice"
+  if (saved) {
     closeShiftForm();
     render();
-  } catch (error) {
-    showShiftFormError(error.message);   // e.g. "Amy is picked twice"
   }
   // Warnings (unavailable, overlapping) are already shown by the form and don't block saving.
 }
 
 // Runs when "Remove shift" is pressed in the Remove panel.
-function handleRemoveConfirm() {
+async function handleRemoveConfirm() {
   // shiftIdBeingRemoved holds the id of the shift the panel is showing.
-  // removeShift returns the shift it took out; keep it so Undo can put it back.
-  try {
-    const removed = removeShift(shifts, shiftIdBeingRemoved);
+  // removeShift returns the shift it took out; keep it so Undo knows which one to put back.
+  const id = shiftIdBeingRemoved;
+  const { saved, result: removed } = await saveAsManager((data) => removeShift(data.shifts, id), showRemoveError);
+  if (saved) {
     closeRemovePanel();
     render();
-    showUndoToast(removed);   // "Removed ..." with Undo for a few seconds
-  } catch (error) {
-    showRemoveError(error.message);   // shows inside the panel
+    showUndoToast(removed);   // "Removed ..." with Undo for a few seconds. It's already saved.
   }
 }
 
 // Runs when "Add employee" is pressed in the Staff panel.
-function handleAddEmployeeSubmit() {
-  try {
-    const newEmployee = addEmployee(employees, readEmployeeForm(), roles);
-    showInviteLink(newEmployee);   // shows the placeholder link and Copy button
+async function handleAddEmployeeSubmit() {
+  if (!store.isDemo) {
+    // TODO (task 10): make a real invite.
+    showStaffError("Adding employees doesn't work with real accounts yet. It's the next step.");
+    return;
+  }
+  const { saved, result: newEmployee } = await saveAsManager(
+    (data) => addEmployee(data.employees, readEmployeeForm(), data.roles),
+    showStaffError);             // e.g. "Enter a valid email address"
+  if (saved) {
+    showInviteLink(newEmployee); // shows the placeholder link and Copy button
     render();
-  } catch (error) {
-    showStaffError(error.message); // e.g. "Enter a valid email address"
   }
 }
 
 // Runs when "Save changes" is pressed while editing an employee's roles.
-function handleEditEmployeeSubmit() {
+async function handleEditEmployeeSubmit() {
   // employeeBeingEdited holds the name of the person being edited.
-  try {
-    const person = employees.find((e) => e.name === employeeBeingEdited);
+  const { saved } = await saveAsManager((data) => {
+    const person = data.employees.find((e) => e.name === employeeBeingEdited);
     if (!person) {
       throw new Error("Employee not found");
     }
-    setEmployeeRoles(person, checkedRoles(), roles);
+    setEmployeeRoles(person, checkedRoles(), data.roles);
+  }, showStaffError);
+  if (saved) {
     closeStaffPanel(); // back to the list
     render();          // the list, person lists and Claim buttons use roles, so redraw
-  } catch (error) {
-    showStaffError(error.message);
   }
 }
 
 // Runs when Undo is pressed. shift is the one removeShift returned.
-function handleUndoRemove(shift) {
-  try {
-    restoreShift(shifts, shift);   // puts it back (from js/shifts.js)
-    hideUndoToast();               // also cancels the timer, so nobody is notified
+async function handleUndoRemove(shift) {
+  clearTimeout(undoTimer); // don't let the message go away while it's saving
+  if (await saveAction(() => store.restoreShift(shift.id), showUndoError)) { // e.g. "That shift is already back"
+    hideUndoToast();
     render();
-  } catch (error) {
-     showUndoError(error.message);  // e.g. "That shift is already back"
+  } else {
+    undoTimer = setTimeout(hideUndoToast, UNDO_SECONDS * 1000); // time to read what went wrong
   }
 }
 
@@ -3464,20 +3504,20 @@ function handleTeamShiftClick(shiftIds) {
 }
 
 // Runs when the manager changes the due days or flips "Allow changes after the due date".
-function handleAvailabilitySettingsChange() {
-  const daysText = document.getElementById("avail-due-days").value;
-  const days = Number(daysText);
-  const allowLate = document.getElementById("avail-allow-late").checked;
-
-  if (daysText === "" || !Number.isInteger(days) || days < 0) {
-    showAvailSettingsError("Enter a whole number of days, 0 or more");
-    return;
+async function handleAvailabilitySettingsChange() {
+  const { saved } = await saveAsManager((data) => {
+    const daysText = document.getElementById("avail-due-days").value;
+    const days = Number(daysText);
+    if (daysText === "" || !Number.isInteger(days) || days < 0) {
+      throw new Error("Enter a whole number of days, 0 or more");
+    }
+    data.availabilitySettings.dueDaysBefore = days;
+    data.availabilitySettings.allowLateChanges = document.getElementById("avail-allow-late").checked;
+  }, showAvailSettingsError);
+  if (saved) {
+    hideAvailSettingsError();
+    render();
   }
-
-  availabilitySettings.dueDaysBefore = days;
-  availabilitySettings.allowLateChanges = allowLate;
-  hideAvailSettingsError();
-  render();
 }
 
 
@@ -3487,95 +3527,95 @@ function handleAvailabilitySettingsChange() {
 // =====================================================================
 
 // Runs when "Start period" is pressed, with one of the three ways picked.
-function handleStartPeriodClick() {
+async function handleStartPeriodClick() {
   const how = document.querySelector('input[name="start-how"]:checked').value; // "copy", "templates" or "empty"
   finishPendingRemoval();
-  try {
-    const result = startPeriod(periods, shifts, how, { templates, employees, roles, settings: scheduleSettings });
+  const { saved, result } = await saveAsManager(
+    (data) => startPeriod(data.periods, data.shifts, how,
+      { templates: data.templates, employees: data.employees, roles: data.roles, settings: data.scheduleSettings }),
+    showBuilderError); // e.g. "Add a template first, in Settings"
+  if (saved) {
     showBuilderPeriod(result.period.start);
     render();
     showBuilderMessage(startedText(result));
-  } catch (error) {
-    showBuilderError(error.message); // e.g. "Add a template first, in Settings"
   }
 }
 
 // Runs when "Clear draft" is pressed in the Start over panel. Then the three ways show again.
-function handleStartOverConfirm() {
+async function handleStartOverConfirm() {
   finishPendingRemoval(); // or Undo could put a shift back into the cleared draft
-  try {
-    const period = builderPeriod();
-    startOver(periods, shifts, period);
-    // New shifts can reuse the cleared ones' ids, so forget which ones Auto-fill filled.
+  const period = builderPeriod();
+  const { saved } = await saveAsManager((data) => startOver(data.periods, data.shifts, periodIn(data, period.start)),
+    (message) => {
+      closeClearPanel();
+      showBuilderError(message);
+    });
+  if (saved) {
+    // In the demo, new shifts can reuse the cleared ones' ids, so forget which ones Auto-fill filled.
     autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period));
     closeClearPanel();
     showBuilderPeriod(null);
     openStartPanel(); // this also calls render()
-  } catch (error) {
-    closeClearPanel();
-    showBuilderError(error.message);
   }
 }
 
 // Runs when the manager changes the period length or the release day in Settings.
-function handlePeriodSettingsChange() {
+async function handlePeriodSettingsChange() {
   // An empty box would become 0 (Number("") is 0), so turn it into NaN, "not a number".
   const readNumber = (id) => {
     const text = document.getElementById(id).value;
     return text === "" ? NaN : Number(text);
   };
-  try {
-    setPeriodSettings(scheduleSettings, { weeks: readNumber("period-weeks"), releaseDaysBefore: readNumber("release-days") });
+  const { saved } = await saveAsManager(
+    (data) => setPeriodSettings(data.scheduleSettings, { weeks: readNumber("period-weeks"), releaseDaysBefore: readNumber("release-days") }),
+    showPeriodSettingsError);
+  if (saved) {
     hidePeriodSettingsError();
     render();
-  } catch (error) {
-    showPeriodSettingsError(error.message);
   }
 }
 
 // Runs when the template panel's main button is pressed, to add or to save changes.
-function handleTemplateSubmit() {
-  try {
-    if (templateIdBeingEdited === null) {
-      addTemplate(templates, readTemplateForm(), employees, roles);
+async function handleTemplateSubmit() {
+  const id = templateIdBeingEdited;
+  const { saved } = await saveAsManager((data) => {
+    if (id === null) {
+      addTemplate(data.templates, readTemplateForm(), data.employees, data.roles);
     } else {
-      updateTemplate(templates, templateIdBeingEdited, readTemplateForm(), employees, roles);
+      updateTemplate(data.templates, id, readTemplateForm(), data.employees, data.roles);
     }
+  }, showTemplateError);
+  if (saved) {
     closeTemplatePanel();
     render();
-  } catch (error) {
-    showTemplateError(error.message);
   }
 }
 
-function handleRemoveTemplateClick(id) {
-  removeTemplate(templates, id);
+async function handleRemoveTemplateClick(id) {
+  await saveAsManager((data) => removeTemplate(data.templates, id), alert);
   render();
 }
 
 // Runs when a person is tapped in the spot panel. Someone who's off can still be picked:
 // the grid then flags it.
-function handlePickPersonClick(shiftId, name) {
-  const shift = findShift(shiftId);
-  try {
+async function handlePickPersonClick(shiftId, name) {
+  const { saved } = await saveAsManager((data) => {
+    const shift = shiftIn(data, shiftId);
     // { ...shift, assignedTo: [name] } copies the shift with the new person, as the Edit form would.
-    editShift(shift, { ...shift, assignedTo: [name] }, employees, roles);
-  } catch (error) {
-    showSpotError(error.message);
-    return;
+    editShift(shift, { ...shift, assignedTo: [name] }, data.employees, data.roles);
+  }, showSpotError);
+  if (saved) {
+    goToNextSpot();
   }
-  goToNextSpot();
 }
 
 // Runs when "Approve Amy" is pressed in the spot panel, for a spot someone has claimed.
-function handleApproveInBuilderClick(shiftId) {
-  try {
-    approveClaim(findShift(shiftId), shifts);
-  } catch (error) {
-    showSpotError(error.message); // e.g. "Amy already works at that time"
-    return;
+async function handleApproveInBuilderClick(shiftId) {
+  const { saved } = await saveAsManager((data) => approveClaim(shiftIn(data, shiftId), data.shifts),
+    showSpotError); // e.g. "Amy already works at that time"
+  if (saved) {
+    goToNextSpot();
   }
-  goToNextSpot();
 }
 
 // Redraws the page. If the spot came from a day with more open spots, goes on to the next one.
@@ -3590,94 +3630,95 @@ function goToNextSpot() {
 
 // Runs when "Auto-fill open spots" is pressed. canWork is yours (js/shifts.js): it decides who
 // can take a spot. Until it's written, this shows its message and changes nothing.
-function handleAutoFillClick() {
-  try {
-    const { filled, openCount } = autoFill(shifts, builderPeriod(), availabilityStaff(), todayText(), canWork);
-    autoFilled = [...autoFilled, ...filled]; // keep earlier ones, so their * and Undo still work
+async function handleAutoFillClick() {
+  const { start } = builderPeriod();
+  const { saved, result } = await saveAsManager((data) => {
+    const staff = data.employees.filter((e) => !e.isManager);
+    return autoFill(data.shifts, periodIn(data, start), staff, todayText(), canWork);
+  }, showBuilderError);
+  if (!saved) {
+    return;
+  }
+  const { filled, openCount } = result;
+  autoFilled = [...autoFilled, ...filled]; // keep earlier ones, so their * and Undo still work
+  render();
+  if (openCount === 0) {
+    showBuilderMessage("There are no open spots to fill.");
+    return;
+  }
+  const left = openCount - filled.length;
+  showBuilderMessage(`Filled ${filled.length} of ${countText(openCount, "open spot")}. ` +
+    (left > 0 ? `Nobody is free for the other ${left}. ` : "") + "Check the ones marked * before you publish.");
+}
+
+async function handleUndoAutoFillClick() {
+  const inPeriod = autoFilled.filter((item) => isInPeriod(item.date, builderPeriod()));
+  const { saved } = await saveAsManager((data) => undoAutoFill(data.shifts, inPeriod), showBuilderError);
+  if (saved) {
+    autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
     render();
-    if (openCount === 0) {
-      showBuilderMessage("There are no open spots to fill.");
-      return;
-    }
-    const left = openCount - filled.length;
-    showBuilderMessage(`Filled ${filled.length} of ${countText(openCount, "open spot")}. ` +
-      (left > 0 ? `Nobody is free for the other ${left}. ` : "") + "Check the ones marked * before you publish.");
-  } catch (error) {
-    showBuilderError(error.message);
+    showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
   }
 }
 
-function handleUndoAutoFillClick() {
-  const inPeriod = autoFilled.filter((item) => isInPeriod(item.date, builderPeriod()));
-  undoAutoFill(shifts, inPeriod);
-  autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
-  render();
-  showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
-}
-
 // Runs when "Publish" (or "Publish anyway") is pressed in the checklist.
-function handlePublishClick() {
+async function handlePublishClick() {
   const period = builderPeriod();
-  try {
-    publishPeriod(period, todayText());
+  const { saved } = await saveAsManager((data) => publishPeriod(periodIn(data, period.start), todayText()), showPublishError);
+  if (saved) {
     // TODO (phase 6): send each person ONE notification for the period, not one per shift.
     autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period)); // the review is over
     closePublishPanel();
     showBuilderPeriod(period.start); // stay on this period; the page would move to the next draft
     render();
     showBuilderMessage(`Published ${shortPeriodText(period)}. Employees can see it now.`);
-  } catch (error) {
-    showPublishError(error.message);
   }
 }
 
 // Runs when "Decline" is pressed on a claim. The shift needs cover again.
-function handleDeclineClick(shiftId) {
-  // The button only shows on pending shifts, which is all declineClaim checks for.
-  declineClaim(findShift(shiftId));
+async function handleDeclineClick(shiftId) {
+  await saveAsManager((data) => declineClaim(shiftIn(data, shiftId)), alert);
   // TODO (phase 6): tell the person who claimed it.
   render();
 }
 
-function handleAddRoleClick() {
+async function handleAddRoleClick() {
   const input = document.getElementById("role-new");
-  try {
-    addRole(roles, input.value);
+  const { saved } = await saveAsManager((data) => addRole(data.roles, input.value), showRoleError);
+  if (saved) {
     input.value = "";
     hideRoleError();
     render();
-  } catch (error) {
-    showRoleError(error.message);
   }
 }
 
 // Runs when Save is pressed next to a role's new name.
-function handleRenameRoleClick(role) {
+async function handleRenameRoleClick(role) {
   finishPendingRemoval(); // a removed shift waiting for Undo would come back with the old name
-  try {
-    renameRole(roles, role, document.getElementById("role-rename").value, employees, shifts, templates);
+  const newName = document.getElementById("role-rename").value.trim();
+  const { saved } = await saveAsManager(
+    (data) => renameRole(data.roles, role, newName, data.employees, data.shifts, data.templates), showRoleError);
+  if (saved) {
     // Auto-fill's notes about what it filled keep the role too. Without this, their * would go away.
-    const newName = document.getElementById("role-rename").value.trim();
     autoFilled = autoFilled.map((item) => (item.role === role ? { ...item, role: newName } : item));
     startRenamingRole(null);
     render();
-  } catch (error) {
-    showRoleError(error.message);
   }
 }
 
-function handleRemoveRoleClick(role) {
+async function handleRemoveRoleClick(role) {
   finishPendingRemoval(); // or Undo could bring back a shift whose role is gone
-  try {
-    removeRole(roles, role, employees, shifts, templates, todayText());
+  const { saved } = await saveAsManager(
+    (data) => removeRole(data.roles, role, data.employees, data.shifts, data.templates, todayText()), showRoleError);
+  if (saved) {
     hideRoleError();
     render();
-  } catch (error) {
-    showRoleError(error.message);
   }
 }
 
-function handleApprovalSettingChange() {
-  scheduleSettings.claimsNeedApproval = document.getElementById("claims-need-approval").checked;
-  render();
+async function handleApprovalSettingChange() {
+  await saveAsManager((data) => {
+    data.scheduleSettings.claimsNeedApproval = document.getElementById("claims-need-approval").checked;
+  }, alert);
+  render(); // if it wasn't saved, this puts the checkbox back
 }
