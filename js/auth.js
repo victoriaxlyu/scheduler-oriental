@@ -17,7 +17,12 @@ function readPageLink(hash) {
   if (parts.has("invite")) {
     return { kind: "invite", token: parts.get("invite").trim() };
   }
+  if (parts.has("reset")) {
+    // Our own reset email. Opening it uses nothing up, so an email scanner can't spoil it.
+    return { kind: "reset", token: parts.get("reset").trim() };
+  }
   if (parts.get("type") === "recovery") {
+    // Supabase's usual reset email, which has already signed the person in.
     return { kind: "new-password" };
   }
   if (parts.has("error_code") || parts.has("error")) {
@@ -105,6 +110,19 @@ async function answerOf(request) {
     throw error;
   }
   return data;
+}
+
+// Trades the code from a reset email for a sign-in. The code works once. Returns the person's id, or null if
+// the code is too old or already used. auth is client.auth.
+async function useResetCode(auth, token) {
+  const { data, error } = await auth.verifyOtp({ token_hash: token, type: "recovery" });
+  if (error) {
+    if (error.code === "otp_expired") {
+      return null;
+    }
+    throw error;
+  }
+  return data.user.id;
 }
 
 // ===== Showing the screens =====
@@ -267,8 +285,31 @@ function openForgotPassword() {
   document.getElementById("forgot-email").value = fieldValue("sign-in-email");
 }
 
+// A reset link that can't be used: offer to send another.
+function showBadReset() {
+  clearPageLink();
+  openForgotPassword();
+  const error = document.querySelector("#forgot-form .form-error");
+  error.textContent = "That reset link has expired or was already used. Ask for a new one here.";
+  error.hidden = false;
+}
+
+let resetToken = ""; // the code from a reset email, until it has been used
+
 async function handleNewPassword() {
-  await answerOf(getClient().auth.updateUser({ password: readNewPassword("new-password") }));
+  // Check the password first, so a typing mistake doesn't use up the code.
+  const password = readNewPassword("new-password");
+  if (resetToken) {
+    const userId = await useResetCode(getClient().auth, resetToken);
+    if (!userId) {
+      showBadReset();
+      return; // never go on: someone else may be signed in on this device, and it would change their password
+    }
+    resetToken = ""; // used up. If saving fails now, the next try only saves.
+    shownUserId = userId;
+    clearPageLink();
+  }
+  await answerOf(getClient().auth.updateUser({ password }));
   document.getElementById("new-password").value = "";
   await enterApp();
 }
@@ -362,6 +403,13 @@ async function startPage() {
     openInvite(link.token);
     return;
   }
+  // Don't ask Supabase anything yet: the code is used only when they press Save password. It stays in the
+  // address until then, so reloading the page still works.
+  if (link.kind === "reset" && link.token) {
+    resetToken = link.token;
+    showAuthScreen("new-password");
+    return;
+  }
   try {
     // initialize finishes reading a reset link, if that's how they got here, and says if the link was bad.
     // Someone else may already be signed in on this device, so a bad link must not go on to "new password".
@@ -371,12 +419,8 @@ async function startPage() {
       clearPageLink();
       shownUserId = session.user.id; // or a sign-in elsewhere would get the new password
       showAuthScreen("new-password");
-    } else if (link.kind === "new-password" || link.kind === "bad-reset") {
-      clearPageLink();
-      openForgotPassword();
-      const error = document.querySelector("#forgot-form .form-error");
-      error.textContent = "That reset link has expired or was already used. Ask for a new one here.";
-      error.hidden = false;
+    } else if (link.kind === "new-password" || link.kind === "bad-reset" || link.kind === "reset") {
+      showBadReset(); // "reset" only gets here if its code is missing
     } else if (session) {
       await enterApp();
     } else {
@@ -389,5 +433,5 @@ async function startPage() {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { readPageLink, inviteProblemText, authErrorText, passwordProblem, isAnotherUser };
+  module.exports = { readPageLink, inviteProblemText, authErrorText, passwordProblem, isAnotherUser, useResetCode };
 }

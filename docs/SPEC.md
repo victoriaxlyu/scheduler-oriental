@@ -32,6 +32,8 @@ Items marked (assumed) are defaults to confirm with the manager.
 ## Accounts, privacy and saving
 - Supabase holds the data and logins, on its **Free** plan. Sign-in is email and password, with **Forgot
   password** (the reset email is sent through the cafe's Gmail).
+  The reset link works once, for one hour, and is used up only when the new password is saved, so an email
+  scanner that opens it can't spoil it.
 - **Privacy is enforced in the database** (Row Level Security), not only on screen:
 
   | | Not signed in | Employee | Manager |
