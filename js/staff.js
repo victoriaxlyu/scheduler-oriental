@@ -84,20 +84,35 @@ function shiftsOutsideRoles(employeeName, newRoles, shiftList) {
 // (For real accounts, deactivate_employee in db/03-accounts.sql does the same thing in the database.)
 // todayText is like "2026-12-24" and nowTime like "14:05".
 function deactivateEmployee(data, name, todayText, nowTime) {
-  // TODO (yours): tests/staff.test.js shows every case. Run it until they pass.
-  // 1. Find the person in data.employees. Throw "Employee not found" if there isn't one, and
-  //    "The manager can't be deactivated" if person.isManager. Check before changing anything.
-  // 2. Only upcoming shifts change. Upcoming means a later date than todayText, or today with a start after
-  //    nowTime. These strings compare correctly with > and <. nextShiftFor in js/schedule.js is similar.
-  // 3. For each upcoming shift, two separate questions:
-  //    a. Had they claimed it (claimedBy)? Cancel the claim. The status goes back to "offered" if someone
-  //       is still assigned, or "open" if nobody is.
-  //    b. Were they assigned to it (assignedTo)? Take them off. If a coworker's claim is waiting
-  //       ("pending"), leave the status and the drop alone. Otherwise it's "open", and if they had offered
-  //       it up, forget the drop: dropReason and droppedBy become null, dropWasEmergency false.
-  // 4. In every template's usualPeople, replace their name with null (.map makes a new list).
-  // 5. Clear their roles, and set status to "inactive".
-  throw new Error("YOUR TURN: write deactivateEmployee in js/staff.js");
+  const person = data.employees.find((e) => e.name === name);
+  if (!person) throw new Error("Employee not found");
+  if (person.isManager) throw new Error("The manager can't be deactivated");
+
+  for (const shift of data.shifts) {
+    const isUpcoming = shift.date > todayText || (shift.date === todayText && shift.start > nowTime);
+    if (!isUpcoming) continue;
+
+    if (shift.claimedBy === name) {          // a. they'd claimed it
+      shift.claimedBy = null;
+      shift.status = shift.assignedTo ? "offered" : "open";
+    }
+    if (shift.assignedTo === name) {         // b. they were working it
+      shift.assignedTo = null;
+      if (shift.status !== "pending") {
+        shift.status = "open";
+        shift.dropReason = null;
+        shift.droppedBy = null;
+        shift.dropWasEmergency = false;
+      }
+    }
+  }
+
+  for (const template of data.templates) {
+    template.usualPeople = template.usualPeople.map((n) => (n === name ? null : n));
+  }
+
+  person.roles = [];
+  person.status = "inactive";
 }
 
 // Lets someone back in. hasJoined: had they made an account before they left? If not, they're Invited
