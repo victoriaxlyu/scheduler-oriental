@@ -191,6 +191,28 @@ function makeDatabaseStore(client) {
     async restoreShift(id) {
       await call("restore_shift", { shift_id: id });
     },
+
+    // ----- Staff -----
+    // These two give back { token, expiresAt } for the invite link. The token can't be asked for again:
+    // the database keeps only a scrambled copy.
+
+    async addEmployee({ name, email, roles }) {
+      const invite = await call("create_invite", { name, email, roles });
+      return { token: invite.token, expiresAt: invite.expires_at };
+    },
+
+    async newInvite(employeeId, email) {
+      const invite = await call("new_invite", { employee_id: employeeId, email });
+      return { token: invite.token, expiresAt: invite.expires_at };
+    },
+
+    async deactivate(employeeId) {
+      await call("deactivate_employee", { employee_id: employeeId });
+    },
+
+    async reactivate(employeeId, roles) {
+      await call("reactivate_employee", { employee_id: employeeId, roles });
+    },
   };
 }
 

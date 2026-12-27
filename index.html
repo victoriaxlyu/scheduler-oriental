@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <!-- Change the ?v= number when this file changes a lot, so no browser keeps drawing with an old copy. -->
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body class="is-auth">
   <!-- The icons. <symbol> draws nothing by itself: <use href="#icon-calendar"> puts a copy on the page. -->
@@ -847,15 +847,15 @@
     </form>
   </dialog>
 
-  <!-- Staff panel (manager only). Two views that js/app.js switches between: the Add/Edit
-       employee form, and the invite link after adding someone. -->
+  <!-- Staff panel (manager only). js/app.js shows the parts each job needs: add, edit, new link,
+       deactivate, reactivate, and then the invite link. -->
   <dialog id="staff-dialog" class="sheet side-panel" aria-labelledby="staff-title">
     <form id="staff-form" novalidate>
       <h2 id="staff-title">Staff</h2>
 
       <div id="staff-form-view" hidden>
         <div id="staff-new-fields">
-          <div class="field">
+          <div id="staff-name-field" class="field">
             <label for="staff-name" class="field-label">Name</label>
             <input type="text" id="staff-name" autocomplete="off">
           </div>
@@ -866,11 +866,12 @@
         </div>
         <p id="staff-who" class="drop-preview" hidden></p>
 
-        <fieldset class="role-picks">
+        <fieldset id="staff-role-field" class="role-picks">
           <legend class="field-label">Roles</legend>
           <div id="staff-roles"></div>
         </fieldset>
 
+        <p id="staff-note" class="page-help" hidden></p>
         <p id="staff-warning" class="form-warning" role="status" hidden></p>
         <p id="staff-error" class="form-error" role="alert" hidden></p>
 
@@ -888,7 +889,7 @@
           <button type="button" id="staff-copy">Copy</button>
         </div>
         <p id="staff-copy-status" class="field-note" role="status"></p>
-        <p class="field-note">Placeholder: not sent and doesn't work yet. Sending invites by email comes in phase 5.</p>
+        <p id="staff-invite-note" class="field-note"></p>
         <div class="sheet-actions">
           <button type="button" id="staff-done" class="btn-primary">Done</button>
         </div>

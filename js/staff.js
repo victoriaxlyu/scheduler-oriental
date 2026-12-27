@@ -19,6 +19,22 @@ function sameText(a, b) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+// Refuses an email that's empty, badly shaped, or someone else's. owner is whose email it is, or null for
+// someone new.
+function checkEmail(employeeList, email, owner) {
+  if (email === "") {
+    throw new Error("Enter an email address");
+  }
+  // A simple shape check: something@something.something, with exactly one @.
+  const parts = email.split("@");
+  if (parts.length !== 2 || parts[0] === "" || !parts[1].includes(".") || parts[1].endsWith(".")) {
+    throw new Error("Enter a valid email address");
+  }
+  if (employeeList.some((e) => e !== owner && sameText(e.email, email))) {
+    throw new Error("That email is already used");
+  }
+}
+
 // Adds an invited employee and returns it.
 // details is { name, email, roles, inviteToken }.
 function addEmployee(employeeList, details, allRoles) {
@@ -28,22 +44,11 @@ function addEmployee(employeeList, details, allRoles) {
   if (name === "") {
     throw new Error("Enter a name");
   }
-  if (email === "") {
-    throw new Error("Enter an email address");
-  }
-  // A simple shape check: something@something.something, with exactly one @.
-  // (The real check happens in phase 5, when the invite email is actually sent.)
-  const parts = email.split("@");
-  if (parts.length !== 2 || parts[0] === "" || !parts[1].includes(".") || parts[1].endsWith(".")) {
-    throw new Error("Enter a valid email address");
-  }
   checkRolePicks(details.roles, allRoles);
   if (employeeList.some((e) => sameText(e.name, name))) {
     throw new Error("That name is already used");
   }
-  if (employeeList.some((e) => sameText(e.email, email))) {
-    throw new Error("That email is already used");
-  }
+  checkEmail(employeeList, email, null);
 
   const employee = {
     name,
@@ -57,10 +62,6 @@ function addEmployee(employeeList, details, allRoles) {
   };
   employeeList.push(employee);
 
-  // TODO (phase 5): email the invite link to this address.
-  // TODO (phase 5): the link must expire, and work only once.
-  // TODO (phase 5): when they sign up from the link, link their new account to this employee
-  //                 record and change status to "active".
   return employee;
 }
 
@@ -74,6 +75,39 @@ function setEmployeeRoles(employee, newRoles, allRoles) {
 // The Staff form uses it to warn: "Amy still has 3 kitchen shifts".
 function shiftsOutsideRoles(employeeName, newRoles, shiftList) {
   return shiftList.filter((s) => s.assignedTo === employeeName && !newRoles.includes(s.role));
+}
+
+// ===== People who leave =====
+
+// Someone leaves the cafe. Changes data ({ employees, shifts, templates }) in place.
+// The demo uses it, and the Staff page uses it on a copy to say how many shifts will become open.
+// (For real accounts, deactivate_employee in db/03-accounts.sql does the same thing in the database.)
+// todayText is like "2026-12-24" and nowTime like "14:05".
+function deactivateEmployee(data, name, todayText, nowTime) {
+  // TODO (yours): tests/staff.test.js shows every case. Run it until they pass.
+  // 1. Find the person in data.employees. Throw "Employee not found" if there isn't one, and
+  //    "The manager can't be deactivated" if person.isManager. Check before changing anything.
+  // 2. Only upcoming shifts change. Upcoming means a later date than todayText, or today with a start after
+  //    nowTime. These strings compare correctly with > and <. nextShiftFor in js/schedule.js is similar.
+  // 3. For each upcoming shift, two separate questions:
+  //    a. Had they claimed it (claimedBy)? Cancel the claim. The status goes back to "offered" if someone
+  //       is still assigned, or "open" if nobody is.
+  //    b. Were they assigned to it (assignedTo)? Take them off. If a coworker's claim is waiting
+  //       ("pending"), leave the status and the drop alone. Otherwise it's "open", and if they had offered
+  //       it up, forget the drop: dropReason and droppedBy become null, dropWasEmergency false.
+  // 4. In every template's usualPeople, replace their name with null (.map makes a new list).
+  // 5. Clear their roles, and set status to "inactive".
+  throw new Error("YOUR TURN: write deactivateEmployee in js/staff.js");
+}
+
+// Lets someone back in. hasJoined: had they made an account before they left? If not, they're Invited
+// again and need a new link.
+function reactivateEmployee(person, newRoles, allRoles, hasJoined) {
+  if (person.status !== "inactive") {
+    throw new Error("This person isn't inactive");
+  }
+  setEmployeeRoles(person, newRoles, allRoles);
+  person.status = hasJoined ? "active" : "invited";
 }
 
 // ===== Role names (Settings) =====
@@ -143,5 +177,6 @@ function removeRole(roles, name, employees, shifts, templates, todayText) {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { addEmployee, setEmployeeRoles, shiftsOutsideRoles, addRole, renameRole, removeRole };
+  module.exports = { addEmployee, checkEmail, setEmployeeRoles, shiftsOutsideRoles, deactivateEmployee, reactivateEmployee,
+    addRole, renameRole, removeRole };
 }

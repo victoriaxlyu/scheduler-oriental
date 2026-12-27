@@ -92,6 +92,32 @@ test("a claim waits for approval, or is confirmed at once when approval is off",
   assert.strictEqual(findShift(await other.load(), 25).assignedTo, "Dev");
 });
 
+// ===== Staff =====
+
+test("adding someone gives them an id, Invited status and a link that lasts a week", async () => {
+  const store = storeFor("Manager");
+  const invite = await store.addEmployee({ name: "Fay", email: "fay@example.com", roles: ["cashier"] });
+  const fay = findPerson(await store.load(), "Fay");
+  assert.strictEqual(fay.status, "invited");
+  assert.ok(fay.id);
+  assert.ok(invite.token);
+  const days = (new Date(invite.expiresAt) - Date.now()) / 86400000;
+  assert.ok(days > 6.9 && days <= 7, `${days} days`);
+  await assert.rejects(store.addEmployee({ name: "fay", email: "x@example.com", roles: ["cashier"] }), /already used/);
+});
+
+test("a new link replaces the old one and can fix the email, but only while Invited", async () => {
+  const store = storeFor("Manager");
+  const first = await store.addEmployee({ name: "Fay", email: "fay@example.com", roles: ["cashier"] });
+  const id = findPerson(await store.load(), "Fay").id;
+  const second = await store.newInvite(id, " fay.real@example.com ");
+  assert.notStrictEqual(second.token, first.token);
+  assert.strictEqual(findPerson(await store.load(), "Fay").email, "fay.real@example.com");
+  await assert.rejects(store.newInvite(id, "nonsense"), /valid email/);
+  await assert.rejects(store.newInvite(id, "ben@example.com"), /already used/);
+  await assert.rejects(store.newInvite("sample-amy", "amy@example.com"), /already has an account/);
+});
+
 test("a refused claim changes nothing", async () => {
   const store = storeFor("Carla");
   const before = await store.load();

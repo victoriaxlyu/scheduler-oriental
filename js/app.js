@@ -41,7 +41,7 @@ const closedGroupKeys = new Set(); // groups that start open for you, but you cl
 let undoShift = null;            // the shift the Undo message is offering to put back
 let undoTimer = null;            // the timer that hides the Undo message
 const UNDO_SECONDS = 6;
-let staffMode = "add";           // the Staff panel's view: "add", "edit" or "invite"
+let staffMode = "add";           // the Staff panel's view: "add", "edit", "newlink", "deactivate", "reactivate" or "invite"
 let employeeBeingEdited = null;  // the name of the employee the Edit view is open for
 
 
@@ -839,9 +839,9 @@ function dayText(dateText) {
   return formatDay(parseDate(dateText));
 }
 
-// Everyone whose availability the manager can look at (all staff, not the manager).
+// Everyone who works here now (not the manager, and not people who've left).
 function availabilityStaff() {
-  return employees.filter((e) => !e.isManager);
+  return employees.filter((e) => !e.isManager && e.status !== "inactive");
 }
 
 // The banner at the top of both tabs: what period, when it's due, and whether it's closed.
@@ -2818,7 +2818,8 @@ function showStaffView(mode) {
   staffMode = mode;
   document.getElementById("staff-form-view").hidden = mode === "invite";
   document.getElementById("staff-invite-view").hidden = mode !== "invite";
-  const titles = { add: "Add employee", edit: "Edit employee", invite: "Invite link" };
+  const titles = { add: "Add employee", edit: "Edit employee", newlink: "New invite link",
+    deactivate: "Deactivate", reactivate: "Reactivate", invite: "Invite link" };
   document.getElementById("staff-title").textContent = titles[mode];
   const dialog = document.getElementById("staff-dialog");
   if (!dialog.open) {
@@ -2830,25 +2831,39 @@ function closeStaffPanel() {
   document.getElementById("staff-dialog").close();
 }
 
-// The Staff page: a card per employee with their roles, Active or Invited, and an Edit button.
+// The Staff page: a card per employee with their roles, status and buttons. People who've left are last.
 function renderStaffList() {
-  const staff = availabilityStaff();
-  const invited = staff.filter((e) => e.status === "invited").length;
-  document.getElementById("staff-count").textContent =
-    `${countText(staff.length, "employee")}${invited > 0 ? `, ${invited} with an invite pending` : ""}`;
+  const current = availabilityStaff();
+  const gone = employees.filter((e) => e.status === "inactive");
+  const invited = current.filter((e) => e.status === "invited").length;
+  document.getElementById("staff-count").textContent = [
+    countText(current.length, "employee"),
+    invited > 0 ? `${invited} with an invite pending` : "",
+    gone.length > 0 ? `${gone.length} inactive` : "",
+  ].filter(Boolean).join(", ");
   const list = document.getElementById("staff-list");
   list.replaceChildren();
-  for (const person of staff) {
+  const tags = { invited: ["tag-invited", "Invited"], active: ["tag-active", "Active"], inactive: ["tag-inactive", "Inactive"] };
+  for (const person of [...current, ...gone]) {
     const item = make("li", "card staff-card");
     const info = make("div", "staff-person");
     const chips = make("div", "chip-line");
     chips.append(...person.roles.map(roleChip));
     const nameLine = make("div", "staff-name-line");
-    nameLine.append(make("strong", "", person.name),
-      make("span", person.status === "invited" ? "tag tag-invited" : "tag tag-active", person.status === "invited" ? "Invited" : "Active"));
+    const [tagClass, tagText] = tags[person.status];
+    nameLine.append(make("strong", "", person.name), make("span", `tag ${tagClass}`, tagText));
     info.append(nameLine, chips);
-    item.append(avatar(person.name), info);
-    addButton(item, "Edit", () => showEditEmployeeForm(person.name), false);
+    const actions = make("div", "staff-actions");
+    if (person.status === "inactive") {
+      addButton(actions, "Reactivate", () => showReactivateForm(person.name), false);
+    } else {
+      addButton(actions, "Edit", () => showEditEmployeeForm(person.name), false);
+      if (person.status === "invited") {
+        addButton(actions, "New link", () => showNewLinkForm(person.name), false);
+      }
+      addButton(actions, "Deactivate", () => showDeactivateForm(person.name), false);
+    }
+    item.append(avatar(person.name), info, actions);
     list.appendChild(item);
   }
 }
@@ -2870,32 +2885,75 @@ function fillRoleCheckboxes(checkedRoles) {
   }
 }
 
+// Gets the panel's form ready for one job. show says which parts it needs.
+function prepareStaffForm(mode, name, show) {
+  employeeBeingEdited = name;
+  const person = employees.find((e) => e.name === name);
+  document.getElementById("staff-new-fields").hidden = !show.email;
+  document.getElementById("staff-name-field").hidden = !show.name;
+  document.getElementById("staff-role-field").hidden = !show.roles;
+  document.getElementById("staff-note").hidden = true;
+  const who = document.getElementById("staff-who");
+  who.hidden = !person;
+  who.textContent = person ? `${person.name} · ${person.email}` : "";
+  hideStaffMessages();
+  const save = document.getElementById("staff-save");
+  save.textContent = show.button;
+  save.className = mode === "deactivate" ? "btn-danger" : "btn-primary";
+  showStaffView(mode);
+}
+
 function showAddEmployeeForm() {
-  employeeBeingEdited = null;
-  document.getElementById("staff-new-fields").hidden = false;
-  document.getElementById("staff-who").hidden = true;
   document.getElementById("staff-name").value = "";
   document.getElementById("staff-email").value = "";
   fillRoleCheckboxes([]);
-  hideStaffMessages();
-  document.getElementById("staff-save").textContent = "Add employee";
-  showStaffView("add");
+  prepareStaffForm("add", null, { name: true, email: true, roles: true, button: "Add employee" });
   document.getElementById("staff-name").focus();
 }
 
 // Edit changes roles only. Name and email are shown but can't change, because shifts
 // refer to people by name.
 function showEditEmployeeForm(name) {
-  const person = employees.find((e) => e.name === name);
-  employeeBeingEdited = name;
-  document.getElementById("staff-new-fields").hidden = true;
-  const who = document.getElementById("staff-who");
-  who.textContent = `${person.name} · ${person.email}`;
-  who.hidden = false;
-  fillRoleCheckboxes(person.roles);
-  hideStaffMessages();
-  document.getElementById("staff-save").textContent = "Save changes";
-  showStaffView("edit");
+  fillRoleCheckboxes(employees.find((e) => e.name === name).roles);
+  prepareStaffForm("edit", name, { roles: true, button: "Save changes" });
+}
+
+// For someone who hasn't joined: a fresh link, and a chance to fix a mistyped email.
+function showNewLinkForm(name) {
+  document.getElementById("staff-email").value = employees.find((e) => e.name === name).email;
+  prepareStaffForm("newlink", name, { email: true, button: "Make new link" });
+  showStaffNote("The old link stops working.");
+}
+
+function showReactivateForm(name) {
+  fillRoleCheckboxes([]);
+  prepareStaffForm("reactivate", name, { roles: true, button: "Reactivate" });
+  showStaffNote("Pick their roles again. Shifts they used to have don't come back.");
+}
+
+// Asks first, saying how many shifts will need someone.
+function showDeactivateForm(name) {
+  prepareStaffForm("deactivate", name, { button: `Deactivate ${name}` });
+  showStaffNote(`${name} won't be able to see or do anything. ${openedShiftsText(name)} ` +
+    "Their claims are cancelled and their template spots become open. Past shifts keep their name.");
+}
+
+// Tries the rule on a copy and counts the shifts that turn open.
+function openedShiftsText(name) {
+  const after = copyState();
+  try {
+    deactivateEmployee(after, name, todayText(), nowTimeText()); // yours (js/staff.js)
+  } catch (error) {
+    return "Their upcoming shifts will become open."; // it can't be counted, but the database still does it
+  }
+  const count = after.shifts.filter((s, i) => s.status === "open" && shifts[i].status !== "open").length;
+  return count === 0 ? "No shifts will become open." : `${countText(count, "upcoming shift")} will become open.`;
+}
+
+function showStaffNote(text) {
+  const note = document.getElementById("staff-note");
+  note.textContent = text;
+  note.hidden = false;
 }
 
 // The roles whose boxes are ticked, e.g. ["kitchen"].
@@ -2910,17 +2968,7 @@ function readEmployeeForm() {
     name: document.getElementById("staff-name").value,
     email: document.getElementById("staff-email").value,
     roles: checkedRoles(),
-    inviteToken: makeInviteToken(),
   };
-}
-
-// A random code for the invite link. crypto.randomUUID() makes one like
-// "3b241101-e2bb-4255-8caf-4136c566a962". Older browsers may not have it, so there's a fallback.
-function makeInviteToken() {
-  if (window.crypto && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
 // Edit only: warn if a role being removed still has shifts. Saving is still allowed.
@@ -2961,16 +3009,17 @@ function hideStaffMessages() {
   document.getElementById("staff-warning").hidden = true;
 }
 
-// After adding someone: show their (placeholder) invite link with a Copy button.
-function showInviteLink(employee) {
-  // location.href is this page's address; the part after # is ignored by the page for now.
-  const pageAddress = location.href.split("#")[0];
-  document.getElementById("staff-invite-link").value = `${pageAddress}#invite=${employee.inviteToken}`;
+// Shows a link that was just made. invite is { token, expiresAt }. This is the only chance to copy it.
+function showInviteLink(name, invite) {
+  // The page's address without anything after #, then the code.
+  document.getElementById("staff-invite-link").value = `${location.origin}${location.pathname}#invite=${invite.token}`;
   document.getElementById("staff-invite-intro").textContent =
-    `${employee.name} was added with status Invited. They can be given shifts now.`;
+    `Send this to ${name} by text or email. The app doesn't send it.`;
+  document.getElementById("staff-invite-note").textContent = store.isDemo
+    ? "Demo: this link doesn't open anything."
+    : `Works once, until ${formatDay(new Date(invite.expiresAt))}. You can't see it again after closing this.`;
   document.getElementById("staff-copy-status").textContent = "";
   showStaffView("invite");
-  // TODO (phase 5): send this link to employee.email instead of only showing it here.
 }
 
 // Copies the link. navigator.clipboard isn't available everywhere (for example some
@@ -2988,13 +3037,19 @@ async function copyInviteLink() {
   }
 }
 
-// Runs when Save is pressed (or Enter in the form). Adding and editing are your handlers.
+// Runs when the panel's main button is pressed (or Enter in the form).
 function handleStaffFormSubmit(event) {
   event.preventDefault();
   if (staffMode === "add") {
     handleAddEmployeeSubmit();
   } else if (staffMode === "edit") {
     handleEditEmployeeSubmit();
+  } else if (staffMode === "newlink") {
+    handleNewLinkSubmit();
+  } else if (staffMode === "deactivate") {
+    handleDeactivateSubmit();
+  } else if (staffMode === "reactivate") {
+    handleReactivateSubmit();
   }
   // In the invite view, Enter does nothing.
 }
@@ -3448,18 +3503,50 @@ async function handleRemoveConfirm() {
 
 // Runs when "Add employee" is pressed in the Staff panel.
 async function handleAddEmployeeSubmit() {
-  if (!store.isDemo) {
-    // TODO (task 10): make a real invite.
-    showStaffError("Adding employees doesn't work with real accounts yet. It's the next step.");
-    return;
-  }
-  const { saved, result: newEmployee } = await saveAsManager(
-    (data) => addEmployee(data.employees, readEmployeeForm(), data.roles),
-    showStaffError);             // e.g. "Enter a valid email address"
-  if (saved) {
-    showInviteLink(newEmployee); // shows the placeholder link and Copy button
+  const details = readEmployeeForm();
+  let invite;
+  if (await saveAction(async () => { invite = await store.addEmployee(details); }, showStaffError)) {
+    showInviteLink(details.name.trim(), invite);
     render();
   }
+}
+
+// The person the Staff panel is about. Their id is what the store needs.
+function staffBeingEdited() {
+  return employees.find((e) => e.name === employeeBeingEdited);
+}
+
+async function handleNewLinkSubmit() {
+  const person = staffBeingEdited();
+  const email = document.getElementById("staff-email").value;
+  let invite;
+  if (await saveAction(async () => { invite = await store.newInvite(person.id, email); }, showStaffError)) {
+    showInviteLink(person.name, invite);
+    render();
+  }
+}
+
+async function handleDeactivateSubmit() {
+  const { id } = staffBeingEdited();
+  if (await saveAction(() => store.deactivate(id), showStaffError)) {
+    finishStaffChange();
+  }
+}
+
+async function handleReactivateSubmit() {
+  const { id } = staffBeingEdited();
+  if (await saveAction(() => store.reactivate(id, checkedRoles()), showStaffError)) {
+    finishStaffChange();
+  }
+}
+
+// Someone left or came back: close the panel and redraw. The demo's "Viewing as" list changes too.
+function finishStaffChange() {
+  closeStaffPanel();
+  if (store.isDemo) {
+    fillUserPicker();
+  }
+  render();
 }
 
 // Runs when "Save changes" is pressed while editing an employee's roles.

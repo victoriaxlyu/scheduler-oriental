@@ -8,7 +8,7 @@
 // In the browser, these files are already loaded. In Node, this line loads them.
 if (typeof module !== "undefined") {
   Object.assign(globalThis, require("./shifts.js"), require("./schedule.js"), require("./changes.js"),
-    require("./privacy.js"), require("./sample-data.js"));
+    require("./privacy.js"), require("./sample-data.js"), require("./staff.js"));
 }
 
 function makeDemoStore(todayText) {
@@ -16,6 +16,23 @@ function makeDemoStore(todayText) {
   let data = sampleData(todayText);
   let viewer = "Manager";
   let removedShifts = []; // so Undo can bring them back
+  let linksMade = 0;
+  const leftBeforeJoining = new Set(); // ids of people deactivated while still Invited
+
+  // A pretend invite link. It looks like a real one but opens nothing.
+  function demoInvite() {
+    linksMade += 1;
+    const aWeek = 7 * 24 * 60 * 60 * 1000; // in milliseconds
+    return { token: `demo-${linksMade}`, expiresAt: new Date(Date.now() + aWeek).toISOString() };
+  }
+
+  function personIn(copy, id) {
+    const person = copy.employees.find((e) => e.id === id);
+    if (!person) {
+      throw new Error("Employee not found");
+    }
+    return person;
+  }
 
   const isManagerViewing = () => data.employees.some((e) => e.name === viewer && e.isManager);
 
@@ -109,6 +126,52 @@ function makeDemoStore(todayText) {
         restoreShift(copy.shifts, removedShifts.find((s) => s.id === id));
       });
       removedShifts = removedShifts.filter((s) => s.id !== id);
+    },
+
+    // ----- Staff -----
+
+    async addEmployee(details) {
+      const invite = demoInvite();
+      change((copy) => {
+        const person = addEmployee(copy.employees, { ...details, inviteToken: invite.token }, copy.roles); // js/staff.js
+        person.id = `demo-person-${linksMade}`;
+        person.isManager = false;
+      });
+      return invite;
+    },
+
+    async newInvite(employeeId, email) {
+      const invite = demoInvite();
+      change((copy) => {
+        const person = personIn(copy, employeeId);
+        if (person.status !== "invited") {
+          throw new Error(`${person.name} already has an account or is inactive`);
+        }
+        const tidy = email.trim();
+        checkEmail(copy.employees, tidy, person);
+        person.email = tidy;
+        person.inviteToken = invite.token;
+      });
+      return invite;
+    },
+
+    async deactivate(employeeId) {
+      let wasInvited = false;
+      change((copy) => {
+        const person = personIn(copy, employeeId);
+        wasInvited = person.status === "invited";
+        const now = new Date().toTimeString().slice(0, 5); // "14:05"
+        deactivateEmployee(copy, person.name, todayText, now); // yours (js/staff.js)
+        person.inviteToken = null;
+      });
+      if (wasInvited) {
+        leftBeforeJoining.add(employeeId);
+      }
+    },
+
+    async reactivate(employeeId, roles) {
+      change((copy) => reactivateEmployee(personIn(copy, employeeId), roles, copy.roles, !leftBeforeJoining.has(employeeId)));
+      leftBeforeJoining.delete(employeeId);
     },
   };
 }

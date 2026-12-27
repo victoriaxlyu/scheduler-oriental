@@ -170,6 +170,28 @@ test("saveChanges: a refusal isn't retried", async () => {
   assert.strictEqual(client.ids.length, 1);
 });
 
+test("staff changes call the database's functions, and the link comes back with its end date", async () => {
+  const calls = [];
+  const client = {
+    rpc: async (name, args) => {
+      calls.push([name, args]);
+      return { data: { employee_id: "x", token: "abc", expires_at: "2027-01-02T18:00:00+00:00" }, error: null };
+    },
+  };
+  const store = makeDatabaseStore(client);
+  const link = { token: "abc", expiresAt: "2027-01-02T18:00:00+00:00" };
+  assert.deepStrictEqual(await store.addEmployee({ name: "Fay", email: "f@example.com", roles: ["cashier"] }), link);
+  assert.deepStrictEqual(await store.newInvite("x", "f2@example.com"), link);
+  await store.deactivate("x");
+  await store.reactivate("x", ["kitchen"]);
+  assert.deepStrictEqual(calls, [
+    ["create_invite", { name: "Fay", email: "f@example.com", roles: ["cashier"] }],
+    ["new_invite", { employee_id: "x", email: "f2@example.com" }],
+    ["deactivate_employee", { employee_id: "x" }],
+    ["reactivate_employee", { employee_id: "x", roles: ["kitchen"] }],
+  ]);
+});
+
 (async () => {
   let failures = 0;
   for (const { name, fn } of tests) {

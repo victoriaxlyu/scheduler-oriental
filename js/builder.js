@@ -322,7 +322,10 @@ const MARKS = {
 
 function renderGrid(period) {
   const dates = builderDates();
-  const staff = availabilityStaff();
+  // People who've left only get a row in weeks where they worked.
+  const leftButWorked = employees.filter((e) =>
+    e.status === "inactive" && shifts.some((s) => s.assignedTo === e.name && dates.includes(s.date)));
+  const staff = [...availabilityStaff(), ...leftButWorked];
   const table = make("table", period.status === "draft" ? "builder-table is-draft" : "builder-table");
   const addDayClass = (cell, date) => {
     if (date === todayText()) {
@@ -334,7 +337,7 @@ function renderGrid(period) {
   const head = document.createElement("thead");
   const dayRow = make("tr", "builder-days");
   const corner = headerCell("", "col");
-  corner.appendChild(make("span", "laptop-only", countText(staff.length, "employee")));
+  corner.appendChild(make("span", "laptop-only", countText(availabilityStaff().length, "employee")));
   corner.setAttribute("aria-label", "Person");
   dayRow.appendChild(corner);
   for (const date of dates) {
@@ -515,11 +518,14 @@ function personCell(person, date) {
   const myShifts = shiftsOn(date).filter((s) => s.assignedTo === person.name);
   const codes = roleCodes(roles);
 
+  // Someone who has left has no roles any more. Their past shifts aren't a problem to fix.
+  const problemsFor = (shift) => (person.status === "inactive" ? [] : shiftProblems(shift, shifts, employees));
+
   // The same thing in words, for screen readers.
   const words = [];
   for (const shift of myShifts) {
     words.push(`${shift.role} ${timeRangeText(shift.start, shift.end)}`);
-    words.push(...shiftProblems(shift, shifts, employees).map(friendlyWarning));
+    words.push(...problemsFor(shift).map(friendlyWarning));
     if (isAutoFilled(shift)) {
       words.push("auto-filled");
     }
@@ -543,7 +549,7 @@ function personCell(person, date) {
   });
 
   for (const shift of myShifts) {
-    const hasProblem = shiftProblems(shift, shifts, employees).length > 0;
+    const hasProblem = problemsFor(shift).length > 0;
     const flags = (hasProblem ? MARKS.problem : "") + (isAutoFilled(shift) ? MARKS.auto : "");
     const look = shift.claimedBy ? "block-claim" : roleClass(shift.role); // a waiting claim stands out
     const block = addLine(button, `cell-block ${look}${hasProblem ? " has-problem" : ""}`, "");
