@@ -2894,7 +2894,7 @@ function prepareStaffForm(mode, name, show) {
   document.getElementById("staff-role-field").hidden = !show.roles;
   document.getElementById("staff-note").hidden = true;
   const who = document.getElementById("staff-who");
-  who.hidden = !person;
+  who.hidden = !person || Boolean(show.email); // the email box already shows it
   who.textContent = person ? `${person.name} · ${person.email}` : "";
   hideStaffMessages();
   const save = document.getElementById("staff-save");
@@ -2922,7 +2922,7 @@ function showEditEmployeeForm(name) {
 function showNewLinkForm(name) {
   document.getElementById("staff-email").value = employees.find((e) => e.name === name).email;
   prepareStaffForm("newlink", name, { email: true, button: "Make new link" });
-  showStaffNote("The old link stops working.");
+  showStaffNote(`For ${name}. The old link stops working.`);
 }
 
 function showReactivateForm(name) {
@@ -3217,6 +3217,8 @@ async function startApp(newStore, userName) {
   }
   await reload();
   currentUser = store.isDemo ? userName : store.userName;
+  // The window may have changed size on the sign-in screen, before setUp() was there to notice.
+  isLaptop = laptopQuery.matches;
   // Now that there's data, pick the dates to start on. The calendars start on the month most of the
   // upcoming period is in.
   focusDate = pickStartDate();
