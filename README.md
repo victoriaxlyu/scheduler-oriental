@@ -7,8 +7,9 @@ and JavaScript: nothing to install and no build step.
 - **The manager** builds and publishes each schedule period, approves claims, manages staff and roles, and
   sees the team's availability.
 
-Accounts are being added (phase 5): schedules, settings, drops, claims and availability are saved, but employees
-can't be added from the Staff page yet.
+Accounts are being added (phase 5): staff sign in from an invite link, and everything is saved. The app isn't live
+yet. [docs/SETUP.md](docs/SETUP.md) covers setting up Supabase, and [docs/BACKUPS.md](docs/BACKUPS.md) the weekly
+backup.
 [docs/SPEC.md](docs/SPEC.md) describes the full plan, including parts not built yet.
 
 ## Open the app

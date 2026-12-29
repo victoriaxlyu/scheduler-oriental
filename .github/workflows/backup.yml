@@ -1,0 +1,63 @@
+# A weekly copy of the database, including logins, locked with a passphrase. See docs/BACKUPS.md.
+name: Backup
+
+on:
+  schedule:
+    - cron: "37 8 * * 0" # Sundays at 08:37 UTC
+  workflow_dispatch: # the "Run workflow" button (only shows once this file is on main)
+  push:
+    paths: [".github/workflows/backup.yml"] # pushing a change to this file tries it out
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+
+      - name: Copy the database, check it, and lock it
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "Add the SUPABASE_DB_URL and BACKUP_PASSPHRASE secrets first (docs/BACKUPS.md)"
+            exit 1
+          fi
+          cd "$RUNNER_TEMP"
+
+          supabase db dump --remote "$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --remote "$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --remote "$SUPABASE_DB_URL" -f data.sql --data-only --use-copy \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes"
+
+          # A backup that's missing something important should fail loudly, not sit there looking fine.
+          for table in public.shifts public.employees auth.users; do
+            schema="${table%.*}"
+            name="${table#*.}"
+            if ! grep -qE "^COPY \"?${schema}\"?\.\"?${name}\"? " data.sql; then
+              echo "The backup is missing $table"
+              exit 1
+            fi
+          done
+
+          tar -czf backup.tar.gz roles.sql schema.sql data.sql
+          # The passphrase goes in through a pipe, so it never appears in the list of running programs.
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output backup.tar.gz.gpg backup.tar.gz
+          # Prove it opens again before keeping it.
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt backup.tar.gz.gpg | tar -tzf -
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backup-${{ github.run_number }}
+          path: ${{ runner.temp }}/backup.tar.gz.gpg # only the locked file leaves the computer
+          if-no-files-found: error
+          retention-days: 90
