@@ -43,12 +43,15 @@ delete them when you're done, and never commit them.**
 
 ## Restore into a new project
 
-Not yet tried: this section is checked by the restore drill, and corrected if anything differs.
+Tried in the restore drill (December 2026): it loaded without errors, every row count matched, and an
+existing password still signed in.
 
 1. Make a new Supabase project.
 2. **SQL Editor**: run each `db/*.sql` file in number order.
-3. Once: `brew install libpq`. Copy the new project's **Session pooler** string, then run this in the folder
-   with `data.sql`. It asks for nothing else, and saves nothing unless every line works.
+3. Once: `brew install libpq`. Copy the new project's **Session pooler** string and delete
+   `:[YOUR-PASSWORD]` from it, so `psql` asks for the password and it stays out of your Terminal history.
+   Check that the string is the new project's, then run this in the folder with `data.sql`. It saves nothing
+   unless every line works.
 
    ```sh
    "$(brew --prefix libpq)/bin/psql" \
@@ -62,6 +65,7 @@ Not yet tried: this section is checked by the restore drill, and corrected if an
    ```
 
 4. Redo the dashboard settings in [SETUP.md](SETUP.md), including the email template.
-5. Put the new URL and publishable key in `js/config.js`, and update the `SUPABASE_DB_URL` secret.
+5. Put the new URL (without `/rest/v1/`) and publishable key in `js/config.js`, and update the
+   `SUPABASE_DB_URL` secret.
 
 People sign in with the same email and password as before.
