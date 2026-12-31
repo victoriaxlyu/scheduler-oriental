@@ -10,8 +10,11 @@ const TEST_PROJECT = {
   isTest: true, // shows a "Test data" tag
 };
 
-// Filled in when the app goes live. Until then the real site only offers the demo.
-const REAL_PROJECT = null;
+// The cafe's real schedules. No isTest, so no "Test data" tag.
+const REAL_PROJECT = {
+  url: "https://mrvrkyhdqsafbgwuqgrt.supabase.co",
+  key: "sb_publishable_pC5E8fsRgM0kRxDVICpF5w_zgf8QI_d",
+};
 
 const REAL_SITE = "victoriaxlyu.github.io";
 
