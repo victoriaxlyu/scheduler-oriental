@@ -81,6 +81,13 @@ function hideBuilderMessages() {
 
 function renderBuilder() {
   const period = builderPeriod();
+  document.getElementById("builder-start-next").textContent = period ? "Start next period" : "Start the first period";
+  if (!period) {
+    renderEmptyBuilder();
+    return;
+  }
+  document.getElementById("add-shift-btn").hidden = false;
+  document.getElementById("builder-legend").hidden = false;
   const isDraft = period.status === "draft";
   // Going to another period, or a shorter one, could leave builderWeek past the end.
   builderWeek = Math.min(builderWeek, period.days / 7 - 1);
@@ -132,6 +139,25 @@ function renderBuilder() {
   if (document.getElementById("publish-dialog").open) {
     renderChecklist(); // a spot may have just been fixed on top of the checklist
   }
+}
+
+// A new cafe has no periods, so there's no week to draw: only a way to start the first one.
+function renderEmptyBuilder() {
+  const isWeek = managerView === "week";
+  for (const button of document.querySelectorAll("[data-manager-view]")) {
+    button.setAttribute("aria-pressed", button.dataset.managerView === managerView);
+  }
+  document.getElementById("manager-week-view").hidden = !isWeek;
+  document.getElementById("manager-availability-view").hidden = isWeek;
+  document.getElementById("builder-footer").hidden = !isWeek;
+  for (const id of ["builder-nav", "builder-status", "builder-status-note", "builder-legend", "add-shift-btn",
+    "builder-publish", "builder-auto-fill", "builder-undo-fill", "builder-start-over"]) {
+    document.getElementById(id).hidden = true;
+  }
+  document.getElementById("builder-start-next").hidden = isStartPanelOpen;
+  document.getElementById("builder-grid").replaceChildren(
+    make("p", "empty builder-empty", "No schedule yet. Add your staff first, then start your first period."));
+  renderStartPanel();
 }
 
 // The seven dates of the week on screen.
@@ -296,7 +322,10 @@ const MARKS = {
 
 function renderGrid(period) {
   const dates = builderDates();
-  const staff = availabilityStaff();
+  // People who've left only get a row in weeks where they worked.
+  const leftButWorked = employees.filter((e) =>
+    e.status === "inactive" && shifts.some((s) => s.assignedTo === e.name && dates.includes(s.date)));
+  const staff = [...availabilityStaff(), ...leftButWorked];
   const table = make("table", period.status === "draft" ? "builder-table is-draft" : "builder-table");
   const addDayClass = (cell, date) => {
     if (date === todayText()) {
@@ -308,7 +337,7 @@ function renderGrid(period) {
   const head = document.createElement("thead");
   const dayRow = make("tr", "builder-days");
   const corner = headerCell("", "col");
-  corner.appendChild(make("span", "laptop-only", countText(staff.length, "employee")));
+  corner.appendChild(make("span", "laptop-only", countText(availabilityStaff().length, "employee")));
   corner.setAttribute("aria-label", "Person");
   dayRow.appendChild(corner);
   for (const date of dates) {
@@ -431,7 +460,8 @@ function spotToFill(group) {
   return group.shifts.find((s) => !s.claimedBy) || group.shifts[0];
 }
 
-// The Open row. Phone: "2!" when two spots are open that day. Laptop: a block for each shift.
+// The Open row. Phone: "2!" when two spots are open that day, and "Claim" when one waits for approval.
+// Laptop: an orange block for open spots, and a gold-tagged one for each claim.
 function openCell(date) {
   const spots = openSpotsOn(date);
   if (spots.length === 0) {
@@ -439,21 +469,37 @@ function openCell(date) {
     addEmptyWords(button, "");
     return cell;
   }
+  const unclaimed = spots.filter((s) => !s.claimedBy);
+  const claimed = spots.filter((s) => s.claimedBy);
   const { cell, button } = buttonCell(`${dayText(date)}: ${countText(spots.length, "open spot")}${claimedText(spots)}`, () => openSpotPanel(date));
   button.classList.add("phone-only");
-  addLine(button, "cell-block block-open", `${spots.length}!`);
-  for (const group of groupShifts(spots)) {
-    const first = group.shifts[0];
+  if (unclaimed.length > 0) {
+    addLine(button, "cell-block block-open", `${unclaimed.length}!`);
+  }
+  if (claimed.length > 0) {
+    addLine(button, "cell-block block-claim", "Claim");
+  }
+
+  // One laptop button per block, each opening the people list for its shift.
+  const addSpot = (shift, label, blockClass, fill) => {
     const spot = make("button", "builder-cell laptop-only");
     spot.type = "button";
-    const isOffered = group.shifts.every((s) => s.status === "offered");
-    const words = `${group.shifts.length}! ${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}${claimedText(group.shifts)}`;
-    spot.setAttribute("aria-label", `${dayText(date)}: ${timeRangeText(first.start, first.end)}, ${words}`);
-    spot.addEventListener("click", () => openPersonList(spotToFill(group).id));
-    const block = addLine(spot, "cell-block block-open", "");
-    addLine(block, "shift-block-time", plainTimeRange(first.start, first.end));
-    addLine(block, "shift-block-role", words);
+    spot.setAttribute("aria-label", `${dayText(date)}: ${timeRangeText(shift.start, shift.end)}, ${label}`);
+    spot.addEventListener("click", () => openPersonList(shift.id));
+    const block = addLine(spot, `cell-block ${blockClass}`, "");
+    addLine(block, "shift-block-time", timeRangeText(shift.start, shift.end));
+    fill(block);
     cell.appendChild(spot);
+  };
+  for (const group of groupShifts(unclaimed)) {
+    const first = group.shifts[0];
+    const isOffered = group.shifts.every((s) => s.status === "offered");
+    const words = `${group.shifts.length}! ${capitalize(first.role)} · ${isOffered ? "Needs cover" : "Open"}`;
+    addSpot(first, words, "block-open", (block) => addLine(block, "shift-block-role", words));
+  }
+  for (const shift of claimed) {
+    addSpot(shift, `${shift.role}, claimed by ${shift.claimedBy}, waiting for approval`, "block-claim",
+      (block) => addLine(block, "claim-tag", `Claim · ${shift.claimedBy}`));
   }
   return cell;
 }
@@ -466,29 +512,20 @@ function addEmptyWords(button, words) {
   addLine(button, "add-word laptop-only", "+ Add");
 }
 
-// What someone marked for a day: "✓", "✕", "✓✕", or "" for nothing.
-function availabilityMark(entries) {
-  let mark = "";
-  if (entries.preferred.length > 0) {
-    mark += MARKS.preferred;
-  }
-  if (entries.off.length > 0) {
-    mark += MARKS.off;
-  }
-  return mark;
-}
-
 // One person on one day: their shifts, then what they marked.
 function personCell(person, date) {
   const entries = entriesOn(person, date);
   const myShifts = shiftsOn(date).filter((s) => s.assignedTo === person.name);
   const codes = roleCodes(roles);
 
+  // Someone who has left has no roles any more. Their past shifts aren't a problem to fix.
+  const problemsFor = (shift) => (person.status === "inactive" ? [] : shiftProblems(shift, shifts, employees));
+
   // The same thing in words, for screen readers.
   const words = [];
   for (const shift of myShifts) {
     words.push(`${shift.role} ${timeRangeText(shift.start, shift.end)}`);
-    words.push(...shiftProblems(shift, shifts, employees).map(friendlyWarning));
+    words.push(...problemsFor(shift).map(friendlyWarning));
     if (isAutoFilled(shift)) {
       words.push("auto-filled");
     }
@@ -512,25 +549,40 @@ function personCell(person, date) {
   });
 
   for (const shift of myShifts) {
-    const hasProblem = shiftProblems(shift, shifts, employees).length > 0;
+    const hasProblem = problemsFor(shift).length > 0;
     const flags = (hasProblem ? MARKS.problem : "") + (isAutoFilled(shift) ? MARKS.auto : "");
-    const block = addLine(button, `cell-block ${roleClass(shift.role)}${hasProblem ? " has-problem" : ""}`, "");
+    const look = shift.claimedBy ? "block-claim" : roleClass(shift.role); // a waiting claim stands out
+    const block = addLine(button, `cell-block ${look}${hasProblem ? " has-problem" : ""}`, "");
     addLine(block, "phone-only", codes[shift.role] || shift.role.slice(0, 2).toUpperCase());
-    addLine(block, "shift-block-time laptop-only", plainTimeRange(shift.start, shift.end));
-    addLine(block, "shift-block-role laptop-only role", shift.role);
-    if (shift.status === "offered" || shift.status === "pending") {
-      addLine(block, shift.status === "offered" ? "shift-block-note is-need laptop-only" : "shift-block-note laptop-only", STATUS_LABELS[shift.status]);
+    addLine(block, "shift-block-time laptop-only", timeRangeText(shift.start, shift.end));
+    if (shift.claimedBy) {
+      addLine(block, "claim-tag laptop-only", `Claim · ${shift.claimedBy}`);
+    } else {
+      addLine(block, "shift-block-role laptop-only role", shift.role);
+    }
+    if (shift.status === "offered") {
+      addLine(block, "shift-block-note is-need laptop-only", STATUS_LABELS[shift.status]);
     }
     if (flags) {
       addLine(block, "builder-flag", flags);
     }
   }
-  const mark = availabilityMark(entries);
-  if (mark !== "") {
-    const isOff = entries.off.length > 0;
-    const block = addLine(button, `cell-block ${isOff ? "block-off" : "block-preferred"}${myShifts.length > 0 ? " is-small" : ""}`, "");
-    addLine(block, "phone-only", mark);
-    addLine(block, "laptop-only", availabilityWords(entries));
+  // A short summary only: the panel that opens on a tap has the full detail and notes.
+  const span = daySpan(date);
+  const off = hoursSummary(entries.off, span); // js/labels.js
+  const preferred = hoursSummary(entries.preferred, span);
+  if (off || preferred) {
+    const small = myShifts.length > 0 ? " is-small" : "";
+    const codes = (preferred ? MARKS.preferred : "") + (off ? MARKS.off : "");
+    addLine(button, `cell-block phone-only ${off ? "block-off" : "block-preferred"}${small}`, codes);
+    // Laptop: at most two lines. With both types, each gets one; alone, it may wrap onto a second.
+    const oneLine = off && preferred ? " is-one-line" : "";
+    for (const [times, mark, look] of [[off, MARKS.off, "block-off"], [preferred, MARKS.preferred, "block-preferred"]]) {
+      if (times) {
+        const block = addLine(button, `cell-block laptop-only ${look}${small}`, "");
+        addLine(block, `mark-text${oneLine}`, `${mark} ${times}`);
+      }
+    }
     if (myShifts.length === 0) {
       addLine(button, "add-word laptop-only", "+ Add");
     }
@@ -538,15 +590,6 @@ function personCell(person, date) {
     addEmptyWords(button, "Available");
   }
   return cell;
-}
-
-// "✓ Prefers all day", "✕ 9–12 · Class", or both.
-function availabilityWords(entries) {
-  const short = (e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end));
-  return [
-    ...uniqueTimes(entries.off).map((e) => `${MARKS.off} ${short(e)}${e.note ? ` · ${e.note}` : ""}`),
-    ...uniqueTimes(entries.preferred).map((e) => `${MARKS.preferred} Prefers ${short(e)}`),
-  ].join(", ");
 }
 
 // ===== Filling a spot by hand =====
@@ -558,7 +601,10 @@ function spotText(shift) {
 }
 
 function openSpotPanel(date) {
-  const groups = groupShifts(openSpotsOn(date));
+  // Unclaimed spots are grouped; a claimed one is listed by itself, so it can always be reached.
+  const spots = openSpotsOn(date);
+  const groups = [...groupShifts(spots.filter((s) => !s.claimedBy)),
+    ...spots.filter((s) => s.claimedBy).map((s) => ({ shifts: [s] }))];
   spotDate = date; // so picking someone moves on to the day's next open spot
   if (groups.length === 1) {
     openPersonList(spotToFill(groups[0]).id);
@@ -601,6 +647,85 @@ function openPersonList(shiftId) {
     button.addEventListener("click", () => handlePickPersonClick(shift.id, row.person.name));
     choices.appendChild(button);
   }
+  fillSpotEdit(shift);
+}
+
+// ----- Editing the open shift -----
+
+let spotShiftId = null; // which shift the edit boxes under the people are for
+
+// Fills the date, times and role boxes under the suggested people.
+function fillSpotEdit(shift) {
+  spotShiftId = shift.id;
+  document.getElementById("spot-date").value = shift.date;
+  document.getElementById("spot-start").value = shift.start;
+  document.getElementById("spot-end").value = shift.end;
+  const select = document.getElementById("spot-role");
+  select.replaceChildren(...roles.map((role) => new Option(role, role)));
+  select.value = shift.role;
+  // Several spots at the same time are separate shifts, so say that only one changes.
+  const twins = openSpotsOn(shift.date).filter((s) => s.start === shift.start && s.end === shift.end && s.role === shift.role);
+  const note = document.getElementById("spot-edit-note");
+  note.hidden = twins.length < 2;
+  note.textContent = `This changes one of the ${twins.length} open spots.`;
+  updateSpotWarnings();
+}
+
+// What the boxes say, in the shape editShift expects. Whoever is on the shift stays on it, unless they
+// don't work the picked role: then the spot is simply open, as in the Edit shift panel.
+function readSpotEdit() {
+  const shift = findShift(spotShiftId);
+  const role = document.getElementById("spot-role").value;
+  const keeps = shift.assignedTo !== null && hasRole(shift.assignedTo, role);
+  return {
+    date: document.getElementById("spot-date").value,
+    start: document.getElementById("spot-start").value,
+    end: document.getElementById("spot-end").value,
+    role,
+    assignedTo: [keeps ? shift.assignedTo : null],
+  };
+}
+
+// Has anything been changed but not saved?
+function isSpotEdited() {
+  const shift = findShift(spotShiftId);
+  if (!shift) {
+    return false; // removed on another device while the panel was open
+  }
+  const now = readSpotEdit();
+  return ["date", "start", "end", "role"].some((key) => now[key] !== shift[key]);
+}
+
+// Warnings never stop a save. With one showing, the button says "Save anyway".
+function updateSpotWarnings() {
+  const shift = findShift(spotShiftId);
+  if (!shift) {
+    return;
+  }
+  const details = readSpotEdit();
+  const warnings = claimWarnings(shift, details);
+  if (shift.assignedTo !== null && details.assignedTo[0] === null) {
+    warnings.push(`${shift.assignedTo} no longer works ${details.role}, so saving leaves this shift open`);
+  }
+  const box = document.getElementById("spot-warning");
+  box.hidden = warnings.length === 0;
+  box.textContent = warnings.join("\n");
+  document.getElementById("spot-save").textContent = warnings.length > 0 ? "Save anyway" : "Save";
+}
+
+// What an edit would mean for someone's waiting claim. Approving still refuses a clash (approveClaim,
+// js/shifts.js), so this says so before the manager saves one.
+function claimWarnings(shift, details) {
+  if (!shift.claimedBy) {
+    return [];
+  }
+  if (!hasRole(shift.claimedBy, details.role)) {
+    return [`${shift.claimedBy} doesn't work ${details.role}, so saving cancels their claim`];
+  }
+  if (hasOverlap(shift.claimedBy, { ...details, id: shift.id }, shifts)) {
+    return [`${shift.claimedBy} claimed this and already works then, so you couldn't approve the claim`];
+  }
+  return [];
 }
 
 // Empties the panel and opens it. isPersonList adds the shift at the top, and Back if there's a
@@ -608,9 +733,11 @@ function openPersonList(shiftId) {
 function showSpotPanel(title, isPersonList) {
   document.getElementById("spot-title").textContent = title;
   document.getElementById("spot-preview").hidden = !isPersonList;
-  const canGoBack = spotDate !== null && groupShifts(openSpotsOn(spotDate)).length > 1;
+  const canGoBack = spotDate !== null &&
+    (groupShifts(openSpotsOn(spotDate)).length > 1 || openSpotsOn(spotDate).some((s) => s.claimedBy));
   document.getElementById("spot-back").hidden = !isPersonList || !canGoBack;
   document.getElementById("spot-choices").innerHTML = "";
+  document.getElementById("spot-edit").hidden = !isPersonList;
   document.getElementById("spot-error").hidden = true;
   const dialog = document.getElementById("spot-dialog");
   if (!dialog.open) {
@@ -636,6 +763,7 @@ function renderBuilderLegend() {
   const items = [
     ...roles.map((role) => [codes[role], capitalize(role), roleClass(role)]),
     ["1!", "Open", "block-open"],
+    ["Claim", "Needs your approval", "block-claim"],
     [MARKS.off, "Can't work", "block-off"],
     [MARKS.preferred, "Prefers", "block-preferred"],
     [MARKS.problem, "Problem", ""],
@@ -662,12 +790,20 @@ function renderStartPanel() {
   document.getElementById("start-form").hidden = !isStartPanelOpen || managerView !== "week";
   const last = periods[periods.length - 1];
   document.getElementById("start-title").textContent = `Start ${shortPeriodText(nextPeriod(periods, scheduleSettings))}`;
-  document.getElementById("start-copy-note").textContent =
-    `The same shifts and people as ${shortPeriodText(last)}. Anyone unavailable is flagged.`;
+  document.getElementById("start-copy").hidden = !last; // nothing to copy yet
+  document.getElementById("start-copy-note").hidden = !last;
+  if (last) {
+    document.getElementById("start-copy-note").textContent =
+      `The same shifts and people as ${shortPeriodText(last)}. Anyone unavailable is flagged.`;
+  }
 }
 
 function openStartPanel() {
   document.getElementById("start-form").reset(); // back to "Copy the last period"
+  if (periods.length === 0) {
+    const how = templates.length > 0 ? "templates" : "empty";
+    document.querySelector(`#start-form [value="${how}"]`).checked = true;
+  }
   isStartPanelOpen = true;
   hideBuilderMessages();
   render();
@@ -694,8 +830,8 @@ function closeClearPanel() {
 const HOURS_DAYS = [1, 2, 3, 4, 5, 6, 0]; // Monday first. The numbers are the ones getDay() gives.
 
 // One row per weekday: opening and closing times, and a Closed box. hours is null for empty rows.
-// Used by the Settings card and the first-run panel.
-function fillHoursRows(box, hours) {
+// Used by the Settings card and the first-run panel. canCopy adds "Copy to all days" under Monday's times.
+function fillHoursRows(box, hours, canCopy = false) {
   box.replaceChildren();
   for (const day of HOURS_DAYS) {
     const name = FULL_WEEKDAY_NAMES[day];
@@ -725,8 +861,35 @@ function fillHoursRows(box, hours) {
     times.hidden = closed.checked;
     label.append(closed, " Closed");
     row.append(make("span", "hours-day", name), times, label);
+    if (canCopy && day === HOURS_DAYS[0]) {
+      const copy = make("button", "link-btn hours-copy", "Copy to all days");
+      copy.type = "button";
+      copy.addEventListener("click", () => handleCopyHoursClick(box));
+      row.appendChild(copy);
+    }
     box.appendChild(row);
   }
+}
+
+// Gives every day Monday's times (or Closed). Each day can still be changed afterwards.
+function handleCopyHoursClick(box) {
+  const monday = readHoursRows(box)[HOURS_DAYS[0]];
+  const error = box.closest("form").querySelector(".form-error");
+  error.hidden = monday === null || Boolean(monday.open && monday.close);
+  if (!error.hidden) {
+    error.textContent = "Enter Monday's opening and closing times first";
+    return;
+  }
+  fillHoursRows(box, Object.fromEntries(HOURS_DAYS.map((day) => [day, monday])), true);
+  box.querySelector(".hours-copy").focus(); // the button was redrawn
+}
+
+// "Starts Mon, Dec 28", when the first schedule's date isn't a Monday.
+function renderFirstStartNote() {
+  const picked = document.getElementById("first-start").value;
+  const note = document.getElementById("first-start-monday");
+  note.hidden = !picked || mondayOf(picked) === picked;
+  note.textContent = note.hidden ? "" : `Starts ${dayText(mondayOf(picked))}`;
 }
 
 // What the rows say now, in the shape setOpeningHours expects.
@@ -746,26 +909,34 @@ function readHoursRows(box) {
 function askForOpeningHours() {
   const dialog = document.getElementById("hours-dialog");
   if (isManager() && cafeSettings.openingHours === null && !dialog.open) {
-    fillHoursRows(dialog.querySelector(".hours-rows"), null);
+    fillHoursRows(dialog.querySelector(".hours-rows"), null, true);
+    document.getElementById("first-start").value = nextMonday(todayText());
+    renderFirstStartNote();
     dialog.showModal();
   }
 }
 
 // Save, in the Settings card or the first-run panel. event.target is whichever form it was.
-function handleOpeningHoursSubmit(event) {
+async function handleOpeningHoursSubmit(event) {
   event.preventDefault(); // stop the page from reloading
   const form = event.target;
   const error = form.querySelector(".form-error");
-  try {
-    setOpeningHours(cafeSettings, readHoursRows(form.querySelector(".hours-rows")));
+  const { saved } = await saveAsManager((data) => {
+    setOpeningHours(data.cafeSettings, readHoursRows(form.querySelector(".hours-rows")));
+    if (form.id === "first-hours-form") {
+      setFirstPeriodStart(data.scheduleSettings, document.getElementById("first-start").value);
+      data.cafeSettings.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; // like "America/New_York"
+    }
+  }, (message) => {
+    error.textContent = message;
+    error.hidden = false;
+  });
+  if (saved) {
     error.hidden = true;
     isHoursFormTouched = false;
     document.getElementById("hours-dialog").close(); // does nothing if it isn't open
     render();
     document.getElementById("hours-saved").textContent = form.id === "hours-form" ? "✓ Saved" : "";
-  } catch (problem) {
-    error.textContent = problem.message;
-    error.hidden = false;
   }
 }
 
@@ -778,8 +949,15 @@ function renderScheduleSettings() {
   }
   // Leave the numbers alone while an error is showing, so the typo stays visible.
   if (document.getElementById("period-settings-error").hidden) {
-    document.getElementById("period-weeks").value = scheduleSettings.periodDays / 7;
-    document.getElementById("release-days").value = scheduleSettings.releaseDaysBefore;
+    // And don't replace one they're typing in: the other may have just been saved.
+    const fill = (id, value) => {
+      const input = document.getElementById(id);
+      if (document.activeElement !== input) {
+        input.value = value;
+      }
+    };
+    fill("period-weeks", scheduleSettings.periodDays / 7);
+    fill("release-days", scheduleSettings.releaseDaysBefore);
   }
   const note = document.getElementById("period-settings-note");
   note.textContent = "A new length is used for the next period you start.";
@@ -983,6 +1161,13 @@ function setUpBuilder() {
   document.getElementById("spot-back").addEventListener("click", () => openSpotPanel(spotDate));
   document.getElementById("spot-close").addEventListener("click", closeSpotPanel);
   closeOnBackdropClick(spotDialog, closeSpotPanel);
+  const spotForm = document.getElementById("spot-form");
+  spotForm.addEventListener("submit", handleSpotEditSubmit);
+  spotForm.addEventListener("input", () => {
+    document.getElementById("spot-error").hidden = true;
+    updateSpotWarnings();
+  });
+  document.getElementById("spot-remove").addEventListener("click", handleSpotRemoveClick);
   spotDialog.addEventListener("close", () => {
     spotDate = null;
   });
@@ -1016,6 +1201,7 @@ function setUpBuilder() {
   hoursDialog.addEventListener("cancel", (event) => event.preventDefault());
   hoursDialog.addEventListener("close", askForOpeningHours);
   document.getElementById("first-hours-form").addEventListener("submit", handleOpeningHoursSubmit);
+  document.getElementById("first-start").addEventListener("input", renderFirstStartNote);
   document.getElementById("hours-form").addEventListener("submit", handleOpeningHoursSubmit);
   document.getElementById("hours-form").addEventListener("input", () => {
     isHoursFormTouched = true;

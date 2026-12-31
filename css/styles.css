@@ -331,7 +331,7 @@ button:disabled {
 .tag-emergency { background: var(--need-bg); color: var(--need); border-color: var(--need-bg); }
 .tag-open,
 .tag-unfilled  { background: var(--card); color: var(--need); border-color: var(--need); }
-.tag-off       { background: var(--off-bg); color: var(--text); }
+.tag-off       { background: var(--off-bg); color: var(--off); }
 .tag-preferred { background: var(--prefer-bg); color: var(--prefer); }
 .tag-late      { background: var(--draft-bg); color: var(--draft); }
 
@@ -1516,6 +1516,28 @@ main {
   height: 6px;
 }
 
+/* A row per type: its tag, then its times, lined up in two columns. */
+.avail-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.avail-rows > .tag {
+  justify-self: start;
+}
+
+.avail-times {
+  font-weight: 600;
+}
+
+.avail-meta {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--size-label);
+}
+
 .avail-card-warn {
   font-size: var(--size-label);
   font-weight: 600;
@@ -1715,6 +1737,7 @@ form .person-picks > * {
 
 input[type="text"],
 input[type="email"],
+input[type="password"],
 input[type="date"],
 input[type="time"],
 input[type="number"],
@@ -2325,6 +2348,51 @@ input[type="radio"] {
   color: var(--prefer);
 }
 
+/* A claim waiting for approval: its own look, with a gold tag. */
+.cell-block.block-claim {
+  border: 1.5px solid var(--draft-border);
+  background: var(--draft-bg);
+  color: var(--draft);
+}
+
+.is-draft .cell-block.block-claim {
+  border-style: solid;
+}
+
+/* "Claim" has to fit a phone cell, which is only about 35px wide. */
+@media (max-width: 767px) {
+  .cell-block.block-claim {
+    padding: 2px 0;
+    font-size: var(--size-tab);
+  }
+}
+
+.claim-tag {
+  display: block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--radius-chip);
+  background: var(--draft-bg);
+  color: var(--draft);
+  font-size: var(--size-tiny);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Availability in a cell never takes more than two lines. */
+.mark-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.mark-text.is-one-line {
+  -webkit-line-clamp: 1;
+  word-break: break-all;
+}
+
 .cell-block.is-small {
   flex: none;
   font-size: var(--size-tiny);
@@ -2390,6 +2458,7 @@ th .builder-total,
   text-align: center;
 }
 
+.legend-code.block-claim     { border-color: var(--draft-border); background: var(--draft-bg); color: var(--draft); }
 .legend-code.is-dashed       { border-style: dashed; height: 1.4em; vertical-align: -3px; }
 .legend-code.block-open      { border-color: var(--need); background: var(--need-bg); color: var(--need); }
 .legend-code.block-preferred { border-color: var(--prefer); color: var(--prefer); }
@@ -2463,6 +2532,11 @@ th .builder-total,
     display: block;
     padding: 6px 10px;
     font-weight: 600;
+  }
+
+  .cell-block.block-claim {
+    background: var(--card);
+    color: var(--text);
   }
 
   .cell-block.block-off,
@@ -2719,6 +2793,7 @@ span.team-spot {
 
 .staff-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
@@ -2753,6 +2828,25 @@ span.team-spot {
 
 .staff-name-line .tag {
   flex: none;
+}
+
+/* The card's buttons. On a phone they go on their own line under the name. */
+.staff-actions {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .staff-actions {
+    flex: none;
+  }
+}
+
+.tag-inactive {
+  background: var(--tint);
+  color: var(--text-muted);
 }
 
 .tag-active {
@@ -2854,7 +2948,16 @@ span.team-spot {
   gap: 8px;
 }
 
+.hours-copy {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 @media (min-width: 768px) {
+  .hours-copy {
+    grid-column: 2 / -1;
+  }
+
   .hours-row {
     grid-template-columns: 96px minmax(0, 1fr) auto;
   }
@@ -2876,6 +2979,23 @@ span.team-spot {
 /* ===== More (phones) ===== */
 #more-tab .page-title {
   margin-bottom: 12px;
+}
+
+/* What a picked person marked, in the Add/Edit shift panel. */
+.mark-line {
+  margin-bottom: 6px;
+  font-size: var(--size-small);
+}
+
+#shift-marks > .field-label {
+  margin-top: 12px;
+}
+
+/* ===== Editing an open shift, under the suggested people ===== */
+.spot-edit {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
 /* ===== The checklist before publishing ===== */
@@ -2930,4 +3050,128 @@ span.team-spot {
     min-width: 360px;
     transform: translateX(-50%); /* centered */
   }
+}
+
+/* ===== Signing in, and the demo bar ===== */
+
+/* Until someone is signed in, only #auth-page shows. */
+.is-auth > :is(.top-bar, main, .toast, .offline-bar) {
+  display: none;
+}
+
+.auth-page {
+  padding: 0 16px 40px; /* 16px margins around the card on a phone */
+}
+
+/* Lines up with the app's header (.top-bar): 20px in, 16px down. The page already gives 16 of the 20. */
+.auth-page .brand {
+  padding: 16px 4px 0;
+  padding-top: calc(16px + env(safe-area-inset-top));
+  margin-bottom: 16px;
+}
+
+/* One screen shows at a time, centered. */
+.auth-page > section {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+@media (min-width: 768px) {
+  /* The laptop header is 64px tall with 28px at the sides. */
+  .auth-page .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--top-bar-height);
+    padding: 0 12px;
+    margin-bottom: 24px;
+  }
+}
+
+.auth-page .card {
+  padding: 20px;
+}
+
+.auth-page h1:focus {
+  outline: none; /* js/auth.js moves the focus here for screen readers; it isn't a control */
+}
+
+.auth-page h1 + form,
+.auth-page .page-help + .btn-wide {
+  margin-top: 16px;
+}
+
+.auth-page input[readonly] {
+  background: var(--page);
+  color: var(--text-muted);
+}
+
+.auth-page .form-error,
+.auth-page form .btn-wide {
+  margin-top: 16px;
+}
+
+.auth-demo {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 20px;
+  background: var(--tint);
+  font-size: var(--size-label);
+  font-weight: 600;
+}
+
+.account-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+/* Stays in view while scrolling, because what's on screen may be old. */
+.offline-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--note-bg);
+  color: var(--note-text);
+}
+
+.is-saving :is(button, input[type="checkbox"]) {
+  opacity: 0.6;
+  pointer-events: none; /* no second tap while the first is being saved */
+}
+
+.saving-note:empty {
+  display: none;
+}
+
+/* Only shows if saving takes more than half a second, so quick saves don't flicker. */
+.saving-note {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 20;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--card);
+  font-weight: 600;
+  transform: translateX(-50%);
+  animation: saving-appear 0.1s 0.5s both;
+}
+
+@keyframes saving-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* A new cafe's Schedule tab, where the grid would be. */
+.builder-empty {
+  padding: 16px 20px;
 }

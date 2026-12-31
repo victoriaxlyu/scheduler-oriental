@@ -1,5 +1,5 @@
 // Tests for the employee (staff) rules. Run in the terminal with:  node tests/staff.test.js
-const { addEmployee, setEmployeeRoles, shiftsOutsideRoles, addRole, renameRole, removeRole } = require("../js/staff.js");
+const { addEmployee, setEmployeeRoles, shiftsOutsideRoles, addRole, renameRole, removeRole, deactivateEmployee, reactivateEmployee } = require("../js/staff.js");
 const assert = require("node:assert");
 
 // The same tiny test runner as tests/shifts.test.js.
@@ -206,3 +206,95 @@ test("removeRole keeps at least one role", () => {
 });
 
 process.exitCode = failures > 0 ? 1 : 0;
+// ===== deactivateEmployee (yours) and reactivateEmployee =====
+
+// "Now" is Thursday the 24th at noon. Amy is leaving, Ben stays.
+const NOW = ["2026-12-24", "12:00"];
+
+function cafeData() {
+  const shift = (id, date, changes) => ({
+    id, date, start: "10:00", end: "15:00", role: "kitchen", assignedTo: "Amy", status: "scheduled",
+    dropReason: null, droppedBy: null, dropWasEmergency: false, claimedBy: null, ...changes,
+  });
+  const drop = { dropReason: "Class", droppedBy: "Amy" };
+  return {
+    employees: [
+      { name: "Amy", roles: ["kitchen"], status: "active", isManager: false },
+      { name: "Ben", roles: ["kitchen"], status: "active", isManager: false },
+      { name: "Olive", roles: [], status: "active", isManager: true },
+    ],
+    shifts: [
+      shift(1, "2026-12-20", {}),
+      shift(2, "2026-12-24", {}),                  // started at 10:00, so it's history
+      shift(3, "2026-12-24", { start: "14:00" }),  // later today
+      shift(4, "2026-12-30", { status: "offered", ...drop }),
+      shift(5, "2026-12-30", { status: "pending", claimedBy: "Ben", ...drop }),
+      shift(6, "2026-12-30", { assignedTo: "Ben", status: "pending", claimedBy: "Amy", droppedBy: "Ben" }),
+      shift(7, "2026-12-30", { assignedTo: null, status: "pending", claimedBy: "Amy" }),
+      shift(8, "2026-12-30", { assignedTo: "Ben" }),
+    ],
+    templates: [{ id: 1, role: "kitchen", usualPeople: ["Amy", "Ben", null] }],
+  };
+}
+
+// Runs the rule and returns [assignedTo, status, claimedBy] for one shift.
+function afterLeaving(id) {
+  const data = cafeData();
+  deactivateEmployee(data, "Amy", ...NOW);
+  const s = data.shifts.find((shift) => shift.id === id);
+  return [s.assignedTo, s.status, s.claimedBy];
+}
+
+test("deactivateEmployee keeps past shifts, including one already started today", () => {
+  assert.deepStrictEqual(afterLeaving(1), ["Amy", "scheduled", null]);
+  assert.deepStrictEqual(afterLeaving(2), ["Amy", "scheduled", null]);
+});
+
+test("deactivateEmployee opens their upcoming shifts and leaves other people's", () => {
+  assert.deepStrictEqual(afterLeaving(3), [null, "open", null]);
+  assert.deepStrictEqual(afterLeaving(8), ["Ben", "scheduled", null]);
+});
+
+test("deactivateEmployee: a shift they'd offered up becomes plain open, with the drop forgotten", () => {
+  const data = cafeData();
+  deactivateEmployee(data, "Amy", ...NOW);
+  const s = data.shifts.find((shift) => shift.id === 4);
+  assert.deepStrictEqual([s.assignedTo, s.status, s.dropReason, s.droppedBy], [null, "open", null, null]);
+});
+
+test("deactivateEmployee: a coworker's claim on their shift still stands", () => {
+  assert.deepStrictEqual(afterLeaving(5), [null, "pending", "Ben"]);
+});
+
+test("deactivateEmployee cancels their claims, so the shift needs cover again", () => {
+  assert.deepStrictEqual(afterLeaving(6), ["Ben", "offered", null]);
+  assert.deepStrictEqual(afterLeaving(7), [null, "open", null]);
+});
+
+test("deactivateEmployee empties their template spots, roles and sets Inactive", () => {
+  const data = cafeData();
+  deactivateEmployee(data, "Amy", ...NOW);
+  assert.deepStrictEqual(data.templates[0].usualPeople, [null, "Ben", null]);
+  assert.deepStrictEqual(data.employees[0].roles, []);
+  assert.strictEqual(data.employees[0].status, "inactive");
+});
+
+test("deactivateEmployee refuses the manager and an unknown name, changing nothing", () => {
+  const data = cafeData();
+  assert.throws(() => deactivateEmployee(data, "Olive", ...NOW), /manager can't be deactivated/);
+  assert.throws(() => deactivateEmployee(data, "Zed", ...NOW), /not found/);
+  assert.deepStrictEqual(data, cafeData());
+});
+
+test("reactivateEmployee gives roles back: Active if they had joined, otherwise Invited", () => {
+  for (const [hasJoined, status] of [[true, "active"], [false, "invited"]]) {
+    const person = { name: "Amy", roles: [], status: "inactive" };
+    reactivateEmployee(person, ["kitchen"], ["kitchen"], hasJoined);
+    assert.deepStrictEqual([person.roles, person.status], [["kitchen"], status]);
+  }
+  const person = { name: "Amy", roles: [], status: "inactive" };
+  assert.throws(() => reactivateEmployee(person, [], ["kitchen"], true), /at least one role/);
+  assert.strictEqual(person.status, "inactive");
+  assert.throws(() => reactivateEmployee({ roles: [], status: "active" }, ["kitchen"], ["kitchen"], true), /isn't inactive/);
+});
+

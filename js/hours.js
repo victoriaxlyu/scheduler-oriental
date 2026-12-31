@@ -40,8 +40,13 @@ function setOpeningHours(settings, hours) {
 // The times a day's bar runs between: { start, end }, or null for no bar.
 // It's the opening hours, stretched if someone starts earlier or finishes later. A closed day has
 // no bar, even if someone works then. dayShifts are that day's shifts.
+// Until the manager sets the hours (openingHours is null), the bar is the whole day. Otherwise times for
+// part of a day wouldn't show on the calendar at all: only all-day ones shade the cell.
 function dayBarSpan(openingHours, dateText, dayShifts) {
-  const day = openingHours ? openingHours[dateFromText(dateText).getDay()] : null;
+  if (openingHours === null) {
+    return { start: "00:00", end: "23:59" }; // how a whole day is written elsewhere (js/shifts.js)
+  }
+  const day = openingHours[dateFromText(dateText).getDay()];
   if (!day) {
     return null;
   }
@@ -52,6 +57,31 @@ function dayBarSpan(openingHours, dateText, dayShifts) {
     if (shift.end > end) end = shift.end;
   }
   return { start, end };
+}
+
+// ----- Times in the availability form -----
+
+// Rounds a typed time to the nearest quarter hour: "14:04" → "14:00". "23:59" stays, because that's how
+// "to the end of the day" is written (js/shifts.js).
+function snapTime(time) {
+  if (!time || time === "23:59") {
+    return time;
+  }
+  const [hours, minutes] = time.split(":").map(Number);
+  const snapped = Math.min(Math.round((hours * 60 + minutes) / 15) * 15, 23 * 60 + 45);
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(Math.floor(snapped / 60))}:${two(snapped % 60)}`;
+}
+
+// What From and To start as: that day's opening hours. With no date yet, or a closed day, the first open
+// day's (Monday first), so the boxes never fall back to the time it is now.
+function defaultTimes(openingHours, dateText) {
+  let day = null;
+  if (openingHours !== null) {
+    day = (dateText && openingHours[dateFromText(dateText).getDay()]) ||
+      [1, 2, 3, 4, 5, 6, 0].map((number) => openingHours[number]).find(Boolean);
+  }
+  return day ? { start: day.open, end: day.close } : { start: "09:00", end: "17:00" };
 }
 
 // ----- dayBarSegments -----
@@ -101,5 +131,5 @@ function dayBarSegments(entries, span) {
 
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
-  module.exports = { setOpeningHours, dayBarSpan, dayBarSegments };
+  module.exports = { setOpeningHours, dayBarSpan, dayBarSegments, snapTime, defaultTimes };
 }

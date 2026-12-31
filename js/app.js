@@ -1,6 +1,6 @@
 // js/app.js builds the Schedule page.
-// It loads after js/shifts.js (the rules) and js/sample-data.js, so it can use
-// dropShift, claimShift, approveClaim, employees and shifts.
+// It loads after the rules (js/shifts.js and others) and js/state.js, so it can use them and the lists
+// it draws: employees, shifts, periods and so on. startApp, near the bottom, starts everything.
 
 // ===== Labels shown next to shifts that stand out =====
 const STATUS_LABELS = {
@@ -14,7 +14,9 @@ const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // ===== State: what the page is showing right now =====
 // `let` because these change as you click around.
-let currentUser = employees[0].name;
+let store = null;             // where the data comes from and goes to (js/demo-store.js or js/db.js)
+let loadedState = null;       // the data as it was last loaded, to compare the manager's changes with
+let currentUser = null;       // the name of whoever is viewing
 let currentTab = "schedule"; // "schedule", "open-shifts", "my-availability", "staff", "requests", "settings" or "more"
 let managerView = "week";    // the manager's Schedule: "week" or "availability"
 
@@ -26,7 +28,7 @@ let isLaptop = laptopQuery.matches;
 // `condition ? a : b` is a short if/else: a when true, b when false.
 let currentView = "week";        // "list" (laptop only), "week" or "month"
 
-let focusDate = pickStartDate(); // which day, week or month to show
+let focusDate = null;            // which day, week or month to show
 let scrollListToFocus = true;    // List view: jump to focusDate on the next render
 let shiftIdBeingDropped = null;  // which shift the Drop panel is open for
 let shiftFormMode = "add";       // the Add/Edit shift panel: "add" or "edit"
@@ -39,7 +41,7 @@ const closedGroupKeys = new Set(); // groups that start open for you, but you cl
 let undoShift = null;            // the shift the Undo message is offering to put back
 let undoTimer = null;            // the timer that hides the Undo message
 const UNDO_SECONDS = 6;
-let staffMode = "add";           // the Staff panel's view: "add", "edit" or "invite"
+let staffMode = "add";           // the Staff panel's view: "add", "edit", "newlink", "deactivate", "reactivate" or "invite"
 let employeeBeingEdited = null;  // the name of the employee the Edit view is open for
 
 
@@ -131,10 +133,15 @@ function isInvited(name) {
 }
 
 function isManager() {
-  return currentUser === "Manager";
+  return Boolean(currentEmployee()?.isManager); // ?. gives undefined instead of an error if there's nobody
 }
 
-// The employee object for whoever "Viewing as" is set to.
+// Who is looking, in the way droppedByFor (js/schedule.js) asks for it: it calls any manager "Manager".
+function viewerName() {
+  return isManager() ? "Manager" : currentUser;
+}
+
+// The employee object for whoever is viewing.
 function currentEmployee() {
   return employees.find((e) => e.name === currentUser);
 }
@@ -143,9 +150,12 @@ function needsCover(shift) {
   return shift.status === "offered" || shift.status === "open";
 }
 
-// Start at today if the sample data covers it, otherwise at the first sample shift.
+// Start at today if there are shifts around it (or none at all), otherwise at the first shift.
 // (This only picks a date to show, so it can look at every shift.)
 function pickStartDate() {
+  if (shifts.length === 0) {
+    return new Date();
+  }
   const sorted = sortByDateAndTime(shifts);
   const first = sorted[0].date;
   const last = sorted[sorted.length - 1].date;
@@ -176,7 +186,7 @@ function whoText(shift) {
     return `${shift.claimedBy} claimed it${from}`;
   }
   if (shift.assignedTo === null) {
-    const name = droppedByFor(shift, currentUser);
+    const name = droppedByFor(shift, viewerName());
     return name ? `Nobody assigned (dropped by ${name})` : "Nobody assigned";
   }
   return shift.assignedTo;
@@ -276,7 +286,7 @@ function shiftCard(shift) {
   const card = make(opens ? "details" : "div", `shift-card status-${shift.status} ${roleClass(shift.role)}`);
   const head = opens ? card.appendChild(make("summary", "")) : card;
   const top = make("div", "shift-top");
-  top.appendChild(make("span", "shift-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`));
+  top.appendChild(make("span", "shift-time", timeRangeText(shift.start, shift.end)));
   if (STATUS_LABELS[shift.status]) {
     top.appendChild(make("span", `tag tag-${shift.status}`, statusLabel(shift)));
   }
@@ -298,7 +308,7 @@ function shiftCard(shift) {
 // Returns null (nothing to show) for everyone else.
 function dropDetails(shift) {
   const isDropped = needsCover(shift) || shift.status === "pending";
-  if (currentUser !== "Manager" || !shift.droppedBy || !isDropped) {
+  if (!isManager() || !shift.droppedBy || !isDropped) {
     return null;
   }
 
@@ -359,7 +369,7 @@ function shiftGroupCard(group) {
   top.className = "shift-top";
   const time = document.createElement("span");
   time.className = "shift-time";
-  time.textContent = `${formatTime(first.start)} – ${formatTime(first.end)}`;
+  time.textContent = timeRangeText(first.start, first.end);
   top.appendChild(time);
   if (group.shifts.some(needsCover)) {
     top.appendChild(make("span", "tag tag-need", "Needs cover"));
@@ -529,7 +539,7 @@ function weekShiftBlock(shift) {
   const opens = isMine || canOpenToClaim(shift);
   const block = make(opens ? "details" : "div", `shift-block status-${shift.status} ${roleClass(shift.role)}`);
   const head = opens ? block.appendChild(make("summary", "")) : block;
-  head.append(make("span", "shift-block-time", plainTimeRange(shift.start, shift.end)), roleChip(shift.role),
+  head.append(make("span", "shift-block-time", timeRangeText(shift.start, shift.end)), roleChip(shift.role),
     make("span", "shift-block-name", whoText(shift)));
   if (STATUS_LABELS[shift.status]) {
     head.appendChild(make("span", `tag tag-${shift.status}`, statusLabel(shift)));
@@ -645,7 +655,8 @@ function render() {
 
 // A hidden page's text is still in the page. The manager's pages and panels show drop reasons, sick
 // calls and people's notes, so empty them when an employee is viewing. They're redrawn when the
-// manager comes back. (Until logins exist, the data itself is still in the browser.)
+// manager comes back. (An employee's store never
+// loads them either, so this only clears what the demo's last viewer left behind.)
 function clearManagerPages() {
   for (const id of ["requests-list", "builder-grid", "team-avail-view", "team-confirmed",
     "shift-drop-info", "shift-day-summary", "shift-person-list", "shift-warning", "day-summary",
@@ -690,8 +701,13 @@ function renderNavigation() {
   showCount("open-shifts-count", openCount, "you can claim");
   showCount("requests-count", requestCount, "waiting");
 
-  // The one "Viewing as" menu moves between the top bar (laptop) and the More page (phone).
-  const picker = document.getElementById("user-picker");
+  // "Viewing as" (demo) or the person's name and Sign out (real accounts) moves between the top bar
+  // (laptop) and the More page (phone).
+  document.getElementById("user-picker").hidden = !store.isDemo;
+  document.getElementById("account-box").hidden = store.isDemo;
+  document.getElementById("account-name").textContent = currentUser;
+  document.getElementById("account-avatar").textContent = initials(currentUser);
+  const picker = document.getElementById(store.isDemo ? "user-picker" : "account-box");
   const home = isLaptop ? document.querySelector(".top-bar") : document.getElementById("more-user");
   if (picker.parentElement !== home) {
     home.appendChild(picker);
@@ -792,23 +808,27 @@ function moveFocus(step) {
 // The rules (adding, removing, "is this person unavailable?") are in js/shifts.js.
 // This part draws the two pages: Availability (employees) and Team Availability (in the manager's Schedule).
 
-// The calendars start on the month the upcoming period starts.
 // Every period, for deciding which dates are late or closed: the started ones, plus the upcoming
 // one, which might not be started yet.
 function availabilityPeriods() {
-  return [...periods, upcomingPeriod];
+  return hasScheduleDates() ? [...periods, upcomingPeriod] : [];
+}
+
+// False in a new cafe until the manager picks when the first schedule starts. Until then upcomingPeriod is
+// only a guess that keeps the pages working: nothing is due, so nothing can be late.
+function hasScheduleDates() {
+  return periods.length > 0 || Boolean(scheduleSettings.firstPeriodStart);
 }
 
 // The period employees mark availability for. render() works it out again on every redraw,
 // because the manager can start new periods.
-let upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
-const periodFirstMonth = new Date(parseDate(upcomingPeriod.start).getFullYear(), parseDate(upcomingPeriod.start).getMonth(), 1);
+let upcomingPeriod = null;
 let myAvailView = "month";              // Availability: "list" or "month"
-let myAvailMonth = periodFirstMonth;    // which month Availability shows
+let myAvailMonth = null;                // which month Availability shows
 let availDay = null;                    // the day the employee tapped, like "2027-01-12", or null
 let isAvailFormOpen = false;            // is the form for adding or editing a time showing?
 let teamView = isLaptop ? "month" : "list"; // Team Availability: "list" or "month"
-let teamMonth = periodFirstMonth;       // which month the team Month view shows
+let teamMonth = null;                   // which month the team Month view shows
 let availabilityEdit = null;            // the entry being edited, as { entry, kind }, or null
 let availabilityPlan = null;            // what the preview panel is showing (from planAvailability), or null
 let dayListDate = null;                 // the day the day list panel is open for, or null
@@ -819,14 +839,17 @@ function dayText(dateText) {
   return formatDay(parseDate(dateText));
 }
 
-// Everyone whose availability the manager can look at (all staff, not the manager).
+// Everyone who works here now (not the manager, and not people who've left).
 function availabilityStaff() {
-  return employees.filter((e) => e.name !== "Manager");
+  return employees.filter((e) => !e.isManager && e.status !== "inactive");
 }
 
 // The banner at the top of both tabs: what period, when it's due, and whether it's closed.
 // Returns { text, kind } where kind is "on-time", "late" or "closed" (used for the color).
 function availabilityStatus() {
+  if (!hasScheduleDates()) {
+    return { text: "", kind: "on-time" };
+  }
   const period = periodText();
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   if (!isPastDue(upcomingPeriod, availabilitySettings, todayText())) {
@@ -849,6 +872,7 @@ function showBanner(id) {
 // The pill next to the title: "✓ Jan 11–24 confirmed", or "Due Mon, Jan 4".
 function renderAvailabilityPill() {
   const pill = document.getElementById("avail-status");
+  pill.hidden = !hasScheduleDates();
   const status = confirmationStatus(currentEmployee(), upcomingPeriod);
   const isConfirmed = status !== "missing";
   pill.className = isConfirmed ? "pill pill-done" : "pill pill-due";
@@ -877,7 +901,7 @@ function periodText() {
 // The employee's Confirm box on Availability, and the reminder on the other tabs.
 function renderConfirmation() {
   const person = currentEmployee();
-  const status = isManager() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
+  const status = isManager() || !hasScheduleDates() ? "confirmed" : confirmationStatus(person, upcomingPeriod); // yours (js/shifts.js)
   const due = dayText(availabilityDueDate(upcomingPeriod, availabilitySettings));
   const isLate = isPastDue(upcomingPeriod, availabilitySettings, todayText());
   const request = isLate
@@ -937,10 +961,13 @@ function renderTeamConfirmed() {
 
 // ----- Availability (employee) -----
 
+let areAvailTimesTyped = false; // until then, From and To follow the day's opening hours
+
 // Closes the form and puts it back to how it starts: Can't work, All day and empty boxes.
 function resetAvailabilityForm() {
   availabilityEdit = null;
   isAvailFormOpen = false;
+  areAvailTimesTyped = false;
   document.getElementById("avail-form").reset();
   hideAvailError();
 }
@@ -968,6 +995,7 @@ function startAvailabilityEdit(entry, kind) {
     document.getElementById("avail-all-day").checked = false;
     document.getElementById("avail-start").value = entry.start;
     document.getElementById("avail-end").value = entry.end;
+    areAvailTimesTyped = true; // keep the entry's own times
   }
   if (open.length > 1) {
     document.getElementById("avail-repeat").checked = true;
@@ -993,7 +1021,8 @@ function handleEditAvailabilitySubmit() {
 
 // Shows a plan from planAvailability (js/shifts.js). Confirm saves it; Go back forgets it.
 function openPreview(plan) {
-  availabilityPlan = plan;
+  // Remember which version of their availability this was worked out from (see saveAvailability in js/db.js).
+  availabilityPlan = { ...plan, version: currentEmployee().availabilityVersion };
   const list = document.getElementById("preview-list");
   list.replaceChildren();
   for (const change of plan.changes) {
@@ -1060,8 +1089,8 @@ function readAvailabilityForm() {
   if (document.getElementById("avail-all-day").checked) {
     return { start: null, end: null };
   }
-  const start = document.getElementById("avail-start").value; // "" if left empty
-  const end = document.getElementById("avail-end").value;
+  const start = snapTime(document.getElementById("avail-start").value); // "" if left empty
+  const end = snapTime(document.getElementById("avail-end").value);
   if (!start || !end) {
     throw new Error("Pick a start and end time");
   }
@@ -1160,8 +1189,7 @@ function renderMyAvailability() {
 // ----- The day bar -----
 
 // A thin bar for one day, with a colored piece for each marked time and shift. entries is
-// { off, preferred, work }. Returns null for no bar: nothing is on the day, the cafe is closed, or
-// the manager hasn't set the hours yet.
+// { off, preferred, work }. Returns null for no bar: nothing is on the day, or the cafe is closed.
 // shiftsOn leaves draft shifts out for employees, so a bar can't hint at an unpublished one.
 function dayBar(dateText, entries, isLarge) {
   const span = dayBarSpan(cafeSettings.openingHours, dateText, shiftsOn(dateText));
@@ -1286,6 +1314,11 @@ function renderAvailabilityForm() {
   document.getElementById("avail-until-field").hidden = !repeats;
   document.getElementById("avail-times").hidden = document.getElementById("avail-all-day").checked;
   const from = document.getElementById("avail-from").value;
+  if (!areAvailTimesTyped) {
+    const times = defaultTimes(cafeSettings.openingHours, from);
+    document.getElementById("avail-start").value = times.start;
+    document.getElementById("avail-end").value = times.end;
+  }
   document.getElementById("avail-repeat-label").textContent =
     from ? `Every ${parseDate(from).toLocaleDateString("en-US", { weekday: "long" })}` : "Every week";
 
@@ -1350,14 +1383,6 @@ function myShiftsDuring(dateText, times) {
 function uniqueTimes(entries) {
   return entries.filter((entry, i) =>
     entries.findIndex((e) => e.start === entry.start && e.end === entry.end) === i);
-}
-
-// A person's entries on one day, repeats included: { off: [...], preferred: [...] }.
-function entriesOn(person, dateText) {
-  return {
-    off: (person.unavailable || []).filter((u) => entryCoversDate(u, dateText)),
-    preferred: (person.preferred || []).filter((p) => entryCoversDate(p, dateText)),
-  };
 }
 
 // One day on the Availability calendar. Tapping it opens the day underneath.
@@ -1445,28 +1470,32 @@ function renderMyAvailabilityList(person) {
   }
 }
 
-// "All day", or "9 AM – 12 PM".
-function shortTimesText(entry) {
-  if (entry.start === null) {
-    return "All day";
-  }
-  const short = (time) => formatTime(time).replace(":00", "");
-  return `${short(entry.start)} – ${short(entry.end)}`;
+// The hours a day's times are cut to when they're put into words: its day bar. null on a closed day.
+function daySpan(dateText) {
+  return dayBarSpan(cafeSettings.openingHours, dateText, shiftsOn(dateText));
 }
 
-// One day in the list: weekday and date, what's marked, the day bar. Tapping it opens the day.
+// One day in the list: weekday and date, a row for each type marked, the day bar, and a quiet line about
+// where it comes from. Tapping it opens the day.
 function availDayCard(person, dateText) {
   const entries = entriesOn(person, dateText);
   const card = make("button", "card avail-card");
   card.type = "button";
   card.dataset.availDate = dateText;
 
-  const summary = [
-    ...uniqueTimes(entries.off).map((e) => `✕ ${shortTimesText(e)}`),
-    ...uniqueTimes(entries.preferred).map((e) => `✓ ${shortTimesText(e)}`),
-  ].map((part) => part.replaceAll(" ", "\u00a0")).join(" · "); // \u00a0 keeps a time range on one line
   const words = make("span", "avail-card-words");
-  words.appendChild(make("strong", "", summary));
+  const rows = make("span", "avail-rows");
+  const span = daySpan(dateText);
+  for (const [list, tag, label] of [[entries.off, "tag-off", "✕ Can't work"], [entries.preferred, "tag-preferred", "✓ Prefer"]]) {
+    const times = hoursSummary(list, span); // js/labels.js
+    if (times) {
+      rows.append(make("span", `tag ${tag}`, label), make("span", "avail-times", times));
+    }
+  }
+  if (rows.children.length === 0) {
+    rows.appendChild(make("span", "avail-meta", "Only outside opening hours"));
+  }
+  words.appendChild(rows);
   const bar = dayBar(dateText, { ...entries, work: workTimes(myShiftsOn(dateText)) }, false);
   if (bar) {
     words.appendChild(bar);
@@ -1474,8 +1503,14 @@ function availDayCard(person, dateText) {
   if (clashingShifts(dateText, entries.off).length > 0) {
     words.appendChild(make("span", "avail-card-warn", "⚠ You have a shift"));
   }
-  if ([...entries.off, ...entries.preferred].some((entry) => entry.late)) {
-    words.appendChild(lateTag());
+  const all = [...entries.off, ...entries.preferred];
+  const weekday = parseDate(dateText).toLocaleDateString("en-US", { weekday: "long" });
+  const meta = [
+    all.some((entry) => entry.repeatUntil) ? `Repeats every ${weekday}` : "",
+    all.some((entry) => entry.late) ? "Late" : "",
+  ].filter(Boolean).join(" · ");
+  if (meta) {
+    words.appendChild(make("span", "avail-meta", meta));
   }
   card.append(dateBlock(dateText), words, make("span", "chevron", "›")); // dateBlock: js/my-pages.js
   card.addEventListener("click", () => handleAvailabilityDayClick(dateText));
@@ -1489,13 +1524,14 @@ function myAvailabilityItem(entry, kind) {
   const icon = make("span", isPreferred ? "entry-icon is-preferred" : "entry-icon is-off", isPreferred ? "✓" : "✕");
   icon.setAttribute("aria-hidden", "true"); // the words next to it say the same
   const text = make("div", "avail-entry");
-  const title = `${isPreferred ? "Prefer" : "Can't work"} · ${shortTimesText(entry)}`;
+  const clipped = clipToHours(entry, daySpan(availDay));
+  // A time outside the hours is still listed here, so it can be changed or removed.
+  const times = clipped ? clipped.text : `${capitalize(entryTimeText(entry))}, outside opening hours`;
+  const title = `${isPreferred ? "Prefer" : "Can't work"} · ${times}`;
   const weekday = parseDate(entry.date).toLocaleDateString("en-US", { weekday: "long" });
   const from = entry.repeatUntil ? `Every ${weekday} until ${untilText(entry)}` : "Just this day";
-  text.append(make("strong", "", title), make("div", "entry-detail", entry.note ? `${from} · ${entry.note}` : from));
-  if (entry.late) {
-    text.appendChild(lateTag());
-  }
+  const detail = [from, entry.note, entry.late ? "Late" : ""].filter(Boolean).join(" · ");
+  text.append(make("strong", "", title), make("div", "entry-detail", detail));
   item.append(icon, text);
 
   if (splitDates(entry, availabilityPeriods(), availabilitySettings, todayText()).open.length === 0) {
@@ -1520,15 +1556,7 @@ function noteLine(note) {
 
 // Like your handleRemoveUnavailableClick, for a preferred time.
 function handleRemovePreferredClick(entry) {
-  try {
-    const skipped = removePreferred(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
-    document.getElementById("avail-list-error").hidden = true;
-    resetAvailabilityForm(); // in case this entry was being edited
-    render();
-    showSkippedDates(skipped);
-  } catch (error) {
-    showAvailListError(error.message);
-  }
+  return removeAvailabilityEntry(entry, removePreferred);
 }
 
 // ----- Team Availability (manager) -----
@@ -1806,8 +1834,9 @@ function requestCard(shift) {
 
 function renderAvailabilitySettings() {
   // Settings box. Leave the number alone while an error is showing, so the typo stays visible.
+  // Leave it alone too while they're typing in it: another setting may have just been saved.
   const daysInput = document.getElementById("avail-due-days");
-  if (document.getElementById("avail-settings-error").hidden) {
+  if (document.getElementById("avail-settings-error").hidden && document.activeElement !== daysInput) {
     daysInput.value = availabilitySettings.dueDaysBefore;
   }
   document.getElementById("avail-allow-late").checked = availabilitySettings.allowLateChanges;
@@ -2026,8 +2055,8 @@ function teamDayCell(date, month) {
     const chip = document.createElement("span");
     chip.className = `chip ${className}`;
     const late = entries.some((entry) => entry.late) ? " · Late" : "";
-    const short = uniqueTimes(entries).map((e) => (e.start === null ? "all day" : shortTimeRange(e.start, e.end))).join(", ");
-    chip.textContent = `${mark} ${p.person.name} ${short}${late}`; // "✕ Ben 9–12 · Late"
+    const short = hoursSummary(entries, daySpan(dateText)) || "outside hours";
+    chip.textContent = `${mark} ${p.person.name} ${short}${late}`; // "✕ Ben Until 3 PM · Late"
     chip.title = `${p.person.name}, ${uniqueTimes(entries).map(entryTimeText).join(", ")}${late}`; // on hover
     chips.appendChild(chip);
   };
@@ -2078,6 +2107,16 @@ function setUpAvailability() {
     render();
   });
   form.addEventListener("input", hideAvailError);
+  for (const id of ["avail-start", "avail-end"]) {
+    const input = document.getElementById(id);
+    input.addEventListener("input", () => {
+      areAvailTimesTyped = true;
+    });
+    // On leaving the box, not while typing: rounding after the first minute digit would undo the second.
+    input.addEventListener("blur", () => {
+      input.value = snapTime(input.value);
+    });
+  }
   document.getElementById("avail-clear").addEventListener("click", () => {
     resetAvailabilityForm();
     render();
@@ -2274,7 +2313,7 @@ const GROUP_LABELS = {
   off: "✕ Can't work",
 };
 
-// The label under a name. Can't work also says when and why: "✕ Can't work 9–12 · Class".
+// The label under a name. Can't work also says when and why: "✕ Can't work Until 3 PM · Class".
 function matchText(person, group, shift) {
   if (group !== "off") {
     return GROUP_LABELS[group];
@@ -2282,10 +2321,10 @@ function matchText(person, group, shift) {
   return `${GROUP_LABELS.off} ${cantWorkTimes(person, shift.date)}`;
 }
 
-// "9–12 · Class", "all day", or "" if they can work that day.
+// "Until 3 PM · Class", "All day", or "" if they can work that day.
 function cantWorkTimes(person, dateText) {
   return uniqueTimes(entriesOn(person, dateText).off)
-    .map((e) => `${e.start === null ? "all day" : shortTimeRange(e.start, e.end)}${e.note ? ` · ${e.note}` : ""}`)
+    .map((e) => `${panelTime(e, dateText)}${e.note ? ` · ${e.note}` : ""}`)
     .join(", ");
 }
 
@@ -2425,11 +2464,33 @@ function finishPendingRemoval() {
   }
 }
 
-// " · ✕ Can't work 9–12", or "" if nothing is marked or nobody is named.
-function cantWorkNote(name, dateText) {
-  const person = employees.find((e) => e.name === name);
-  const times = person ? cantWorkTimes(person, dateText) : "";
-  return times ? ` · ✕ Can't work ${times}` : "";
+// Everything each picked person marked on the form's date, with notes. The grid only has a short summary.
+function renderShiftMarks() {
+  const box = document.getElementById("shift-marks");
+  box.replaceChildren();
+  const date = document.getElementById("shift-date").value;
+  if (!date) {
+    return;
+  }
+  for (const name of readPersonPicks().filter(Boolean)) {
+    const person = employees.find((e) => e.name === name);
+    const entries = entriesOn(person, date);
+    const lines = [[entries.off, "tag-off", "✕ Can't work"], [entries.preferred, "tag-preferred", "✓ Prefer"]]
+      .flatMap(([list, tag, label]) => list.map((entry) => {
+        const line = make("p", "mark-line");
+        line.append(make("span", `tag ${tag}`, label),
+          ` ${[panelTime(entry, date), entry.note, entry.late ? "Late" : ""].filter(Boolean).join(" · ")}`);
+        return line;
+      }));
+    if (lines.length > 0) {
+      box.append(make("p", "field-label", `${name} marked`), ...lines);
+    }
+  }
+}
+
+// A marked time in the manager's panels: worded like the grid, or as typed if it's outside the hours.
+function panelTime(entry, dateText) {
+  return clipToHours(entry, daySpan(dateText))?.text ?? capitalize(entryTimeText(entry));
 }
 
 // Opens the panel in "add" mode with the date filled in, e.g. openAddShiftForm("2026-12-22").
@@ -2440,7 +2501,7 @@ function openAddShiftForm(dateText, name = null) {
   shiftIdBeingEdited = null;
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Add shift";
-  document.getElementById("shift-subtitle").textContent = name ? `For ${name}${cantWorkNote(name, dateText)}` : "";
+  document.getElementById("shift-subtitle").textContent = name ? `For ${name}` : "";
   document.getElementById("shift-drop-info").replaceChildren();
   document.getElementById("shift-remove").hidden = true;
   document.getElementById("shift-date-label").textContent = "Date";
@@ -2474,8 +2535,7 @@ function openEditShiftForm(shiftId) {
   document.getElementById("shift-form").reset();
   document.getElementById("shift-title").textContent = "Edit shift";
   document.getElementById("shift-subtitle").textContent =
-    parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }) +
-    cantWorkNote(shift.assignedTo, shift.date);
+    parseDate(shift.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   // Who dropped it and why, if someone did. The manager needs that to decide who takes it.
   const dropped = dropDetails(shift);
   const claim = claimNotice(shift, () => {
@@ -2554,6 +2614,7 @@ function updateSubmitButton(hasWarnings) {
 
 function updateShiftWarnings() {
   syncPersonOptions();
+  renderShiftMarks();
   const formDate = document.getElementById("shift-date").value;
   document.getElementById("shift-draft-note").hidden = !formDate || isPublishedDate(formDate);
   const summary = document.getElementById("shift-dates-summary");
@@ -2590,6 +2651,13 @@ function updateShiftWarnings() {
       warnings.push(`${assignee} no longer works ${base.role}, so saving leaves this shift open`);
     }
   }
+  // A claim stays only if the same person stays on the shift.
+  if (shiftFormMode === "edit") {
+    const shift = findShift(shiftIdBeingEdited);
+    if (base.assignedTo[0] === shift.assignedTo) {
+      warnings.push(...claimWarnings(shift, base));
+    }
+  }
   for (const date of dates) {
     // { ...base, date } copies base with a different date.
     warnings = warnings.concat(shiftWarnings({ ...base, date }, shifts, employees, ignoreId));
@@ -2621,20 +2689,36 @@ function hideShiftFormError() {
 
 // Runs when the panel's main button is pressed.
 // Edit is done here; Add goes to your handleAddShiftSubmit (bottom of file).
-function handleShiftFormSubmit(event) {
+async function handleShiftFormSubmit(event) {
   event.preventDefault(); // stop the page from reloading
   if (shiftFormMode === "add") {
-    handleAddShiftSubmit();
+    await handleAddShiftSubmit();
     return;
   }
-  try {
-    editShift(findShift(shiftIdBeingEdited), readShiftForm(), employees, roles);
-    // TODO (phase 6): if the period is published, notify the affected people and label the shift "Changed".
+  const id = shiftIdBeingEdited;
+  const { saved } = await saveAsManager(
+    (data) => editShift(shiftIn(data, id), readShiftForm(), data.employees, data.roles),
+    (message) => showShiftFormError(editErrorText(message, id)));
+  // TODO (phase 6): if the period is published, notify the affected people and label the shift "Changed".
+  if (saved) {
     closeShiftForm();
     render();
-  } catch (error) {
-    showShiftFormError(error.message);
   }
+}
+
+// If the save was refused because the shift changed meanwhile, the new data is already loaded, so say what
+// happened. Otherwise saving again could cancel a claim the manager never heard about.
+function editErrorText(message, id) {
+  if (!message.includes("another device")) {
+    return message;
+  }
+  const shift = shifts.find((s) => s.id === id);
+  if (!shift) {
+    return "This shift was removed on another device.";
+  }
+  return shift.claimedBy
+    ? `${shift.claimedBy} claimed this shift while you were editing. Close this to approve or decline it, or save again to keep your changes.`
+    : message;
 }
 
 
@@ -2734,7 +2818,8 @@ function showStaffView(mode) {
   staffMode = mode;
   document.getElementById("staff-form-view").hidden = mode === "invite";
   document.getElementById("staff-invite-view").hidden = mode !== "invite";
-  const titles = { add: "Add employee", edit: "Edit employee", invite: "Invite link" };
+  const titles = { add: "Add employee", edit: "Edit employee", newlink: "New invite link",
+    deactivate: "Deactivate", reactivate: "Reactivate", invite: "Invite link" };
   document.getElementById("staff-title").textContent = titles[mode];
   const dialog = document.getElementById("staff-dialog");
   if (!dialog.open) {
@@ -2746,25 +2831,39 @@ function closeStaffPanel() {
   document.getElementById("staff-dialog").close();
 }
 
-// The Staff page: a card per employee with their roles, Active or Invited, and an Edit button.
+// The Staff page: a card per employee with their roles, status and buttons. People who've left are last.
 function renderStaffList() {
-  const staff = availabilityStaff();
-  const invited = staff.filter((e) => e.status === "invited").length;
-  document.getElementById("staff-count").textContent =
-    `${countText(staff.length, "employee")}${invited > 0 ? `, ${invited} with an invite pending` : ""}`;
+  const current = availabilityStaff();
+  const gone = employees.filter((e) => e.status === "inactive");
+  const invited = current.filter((e) => e.status === "invited").length;
+  document.getElementById("staff-count").textContent = [
+    countText(current.length, "employee"),
+    invited > 0 ? `${invited} with an invite pending` : "",
+    gone.length > 0 ? `${gone.length} inactive` : "",
+  ].filter(Boolean).join(", ");
   const list = document.getElementById("staff-list");
   list.replaceChildren();
-  for (const person of staff) {
+  const tags = { invited: ["tag-invited", "Invited"], active: ["tag-active", "Active"], inactive: ["tag-inactive", "Inactive"] };
+  for (const person of [...current, ...gone]) {
     const item = make("li", "card staff-card");
     const info = make("div", "staff-person");
     const chips = make("div", "chip-line");
     chips.append(...person.roles.map(roleChip));
     const nameLine = make("div", "staff-name-line");
-    nameLine.append(make("strong", "", person.name),
-      make("span", person.status === "invited" ? "tag tag-invited" : "tag tag-active", person.status === "invited" ? "Invited" : "Active"));
+    const [tagClass, tagText] = tags[person.status];
+    nameLine.append(make("strong", "", person.name), make("span", `tag ${tagClass}`, tagText));
     info.append(nameLine, chips);
-    item.append(avatar(person.name), info);
-    addButton(item, "Edit", () => showEditEmployeeForm(person.name), false);
+    const actions = make("div", "staff-actions");
+    if (person.status === "inactive") {
+      addButton(actions, "Reactivate", () => showReactivateForm(person.name), false);
+    } else {
+      addButton(actions, "Edit", () => showEditEmployeeForm(person.name), false);
+      if (person.status === "invited") {
+        addButton(actions, "New link", () => showNewLinkForm(person.name), false);
+      }
+      addButton(actions, "Deactivate", () => showDeactivateForm(person.name), false);
+    }
+    item.append(avatar(person.name), info, actions);
     list.appendChild(item);
   }
 }
@@ -2786,32 +2885,75 @@ function fillRoleCheckboxes(checkedRoles) {
   }
 }
 
+// Gets the panel's form ready for one job. show says which parts it needs.
+function prepareStaffForm(mode, name, show) {
+  employeeBeingEdited = name;
+  const person = employees.find((e) => e.name === name);
+  document.getElementById("staff-new-fields").hidden = !show.email;
+  document.getElementById("staff-name-field").hidden = !show.name;
+  document.getElementById("staff-role-field").hidden = !show.roles;
+  document.getElementById("staff-note").hidden = true;
+  const who = document.getElementById("staff-who");
+  who.hidden = !person || Boolean(show.email); // the email box already shows it
+  who.textContent = person ? `${person.name} · ${person.email}` : "";
+  hideStaffMessages();
+  const save = document.getElementById("staff-save");
+  save.textContent = show.button;
+  save.className = mode === "deactivate" ? "btn-danger" : "btn-primary";
+  showStaffView(mode);
+}
+
 function showAddEmployeeForm() {
-  employeeBeingEdited = null;
-  document.getElementById("staff-new-fields").hidden = false;
-  document.getElementById("staff-who").hidden = true;
   document.getElementById("staff-name").value = "";
   document.getElementById("staff-email").value = "";
   fillRoleCheckboxes([]);
-  hideStaffMessages();
-  document.getElementById("staff-save").textContent = "Add employee";
-  showStaffView("add");
+  prepareStaffForm("add", null, { name: true, email: true, roles: true, button: "Add employee" });
   document.getElementById("staff-name").focus();
 }
 
 // Edit changes roles only. Name and email are shown but can't change, because shifts
 // refer to people by name.
 function showEditEmployeeForm(name) {
-  const person = employees.find((e) => e.name === name);
-  employeeBeingEdited = name;
-  document.getElementById("staff-new-fields").hidden = true;
-  const who = document.getElementById("staff-who");
-  who.textContent = `${person.name} · ${person.email}`;
-  who.hidden = false;
-  fillRoleCheckboxes(person.roles);
-  hideStaffMessages();
-  document.getElementById("staff-save").textContent = "Save changes";
-  showStaffView("edit");
+  fillRoleCheckboxes(employees.find((e) => e.name === name).roles);
+  prepareStaffForm("edit", name, { roles: true, button: "Save changes" });
+}
+
+// For someone who hasn't joined: a fresh link, and a chance to fix a mistyped email.
+function showNewLinkForm(name) {
+  document.getElementById("staff-email").value = employees.find((e) => e.name === name).email;
+  prepareStaffForm("newlink", name, { email: true, button: "Make new link" });
+  showStaffNote(`For ${name}. The old link stops working.`);
+}
+
+function showReactivateForm(name) {
+  fillRoleCheckboxes([]);
+  prepareStaffForm("reactivate", name, { roles: true, button: "Reactivate" });
+  showStaffNote("Pick their roles again. Shifts they used to have don't come back.");
+}
+
+// Asks first, saying how many shifts will need someone.
+function showDeactivateForm(name) {
+  prepareStaffForm("deactivate", name, { button: `Deactivate ${name}` });
+  showStaffNote(`${name} won't be able to see or do anything. ${openedShiftsText(name)} ` +
+    "Their claims are cancelled and their template spots become open. Past shifts keep their name.");
+}
+
+// Tries the rule on a copy and counts the shifts that turn open.
+function openedShiftsText(name) {
+  const after = copyState();
+  try {
+    deactivateEmployee(after, name, todayText(), nowTimeText()); // yours (js/staff.js)
+  } catch (error) {
+    return "Their upcoming shifts will become open."; // it can't be counted, but the database still does it
+  }
+  const count = after.shifts.filter((s, i) => s.status === "open" && shifts[i].status !== "open").length;
+  return count === 0 ? "No shifts will become open." : `${countText(count, "upcoming shift")} will become open.`;
+}
+
+function showStaffNote(text) {
+  const note = document.getElementById("staff-note");
+  note.textContent = text;
+  note.hidden = false;
 }
 
 // The roles whose boxes are ticked, e.g. ["kitchen"].
@@ -2826,17 +2968,7 @@ function readEmployeeForm() {
     name: document.getElementById("staff-name").value,
     email: document.getElementById("staff-email").value,
     roles: checkedRoles(),
-    inviteToken: makeInviteToken(),
   };
-}
-
-// A random code for the invite link. crypto.randomUUID() makes one like
-// "3b241101-e2bb-4255-8caf-4136c566a962". Older browsers may not have it, so there's a fallback.
-function makeInviteToken() {
-  if (window.crypto && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
 // Edit only: warn if a role being removed still has shifts. Saving is still allowed.
@@ -2877,16 +3009,17 @@ function hideStaffMessages() {
   document.getElementById("staff-warning").hidden = true;
 }
 
-// After adding someone: show their (placeholder) invite link with a Copy button.
-function showInviteLink(employee) {
-  // location.href is this page's address; the part after # is ignored by the page for now.
-  const pageAddress = location.href.split("#")[0];
-  document.getElementById("staff-invite-link").value = `${pageAddress}#invite=${employee.inviteToken}`;
+// Shows a link that was just made. invite is { token, expiresAt }. This is the only chance to copy it.
+function showInviteLink(name, invite) {
+  // The page's address without anything after #, then the code.
+  document.getElementById("staff-invite-link").value = `${location.origin}${location.pathname}#invite=${invite.token}`;
   document.getElementById("staff-invite-intro").textContent =
-    `${employee.name} was added with status Invited. They can be given shifts now.`;
+    `Send this to ${name} by text or email. The app doesn't send it.`;
+  document.getElementById("staff-invite-note").textContent = store.isDemo
+    ? "Demo: this link doesn't open anything."
+    : `Works once, until ${formatDay(new Date(invite.expiresAt))}. You can't see it again after closing this.`;
   document.getElementById("staff-copy-status").textContent = "";
   showStaffView("invite");
-  // TODO (phase 5): send this link to employee.email instead of only showing it here.
 }
 
 // Copies the link. navigator.clipboard isn't available everywhere (for example some
@@ -2904,13 +3037,19 @@ async function copyInviteLink() {
   }
 }
 
-// Runs when Save is pressed (or Enter in the form). Adding and editing are your handlers.
+// Runs when the panel's main button is pressed (or Enter in the form).
 function handleStaffFormSubmit(event) {
   event.preventDefault();
   if (staffMode === "add") {
     handleAddEmployeeSubmit();
   } else if (staffMode === "edit") {
     handleEditEmployeeSubmit();
+  } else if (staffMode === "newlink") {
+    handleNewLinkSubmit();
+  } else if (staffMode === "deactivate") {
+    handleDeactivateSubmit();
+  } else if (staffMode === "reactivate") {
+    handleReactivateSubmit();
   }
   // In the invite view, Enter does nothing.
 }
@@ -2921,7 +3060,7 @@ function handleStaffFormSubmit(event) {
 // The date, time and role at the top of a panel.
 function fillShiftPreview(container, shift) {
   const words = make("div", "week-row-words");
-  words.append(make("span", "row-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`), roleChip(shift.role));
+  words.append(make("span", "row-time", timeRangeText(shift.start, shift.end)), roleChip(shift.role));
   container.replaceChildren(dateBlock(shift.date), words); // dateBlock is in js/my-pages.js
   container.setAttribute("aria-label", dayText(shift.date));
 }
@@ -2946,32 +3085,7 @@ function setUp() {
   document.addEventListener("pointerdown", () => root.classList.add("using-pointer"), true);
   document.addEventListener("keydown", () => root.classList.remove("using-pointer"), true);
 
-  const select = document.getElementById("user-select");
-  // Only Active employees can be picked: Invited ones have no account yet.
-  for (const person of employees.filter((e) => e.status === "active")) {
-    const option = document.createElement("option");
-    option.value = person.name;
-    option.textContent = person.name;
-    select.appendChild(option);
-  }
-  select.value = currentUser;
-  select.addEventListener("change", () => {
-    currentUser = select.value;
-    // Groups opened for the last person shouldn't stay open for the next one.
-    openGroupKeys.clear();
-    closedGroupKeys.clear();
-    // Undo is a manager's tool: switching away makes the removal final.
-    if (!isManager()) {
-      finishPendingRemoval();
-    }
-    hideBuilderMessages();
-    // Whatever is typed on Availability belongs to the last person.
-    resetAvailabilityForm();
-    availDay = null;
-    mySelectedDate = null;
-    document.getElementById("avail-list-error").hidden = true;
-    render();
-  });
+  document.getElementById("user-select").addEventListener("change", (event) => switchViewer(event.target.value));
 
   // Crossing 768px (resizing, or turning a tablet) switches between the two layouts.
   laptopQuery.addEventListener("change", () => {
@@ -3090,8 +3204,234 @@ function setUp() {
   setUpMyPages();
 }
 
-setUp();
-render();
+// ===== Starting, loading and saving =====
+
+let isSetUp = false; // the buttons only need connecting once
+
+// Shows the app with the data from a store. userName is who to view as, for the demo only: with real
+// accounts, the store knows who signed in.
+async function startApp(newStore, userName) {
+  store = newStore;
+  if (store.isDemo) {
+    store.viewAs(userName);
+  }
+  await reload();
+  currentUser = store.isDemo ? userName : store.userName;
+  // The window may have changed size on the sign-in screen, before setUp() was there to notice.
+  isLaptop = laptopQuery.matches;
+  // Now that there's data, pick the dates to start on. The calendars start on the month most of the
+  // upcoming period is in.
+  focusDate = pickStartDate();
+  upcomingPeriod = findUpcomingPeriod(periods, scheduleSettings, todayText());
+  myAvailMonth = parseDate(`${mainMonth(upcomingPeriod)}-01`);
+  teamMonth = myAvailMonth;
+  fillUserPicker();
+  if (!isSetUp) {
+    setUp();
+    setUpRefreshing();
+    isSetUp = true;
+  }
+  render();
+}
+
+// Gets the data again. It doesn't redraw: call render() afterwards.
+async function reload() {
+  showLoadedData(await store.load());
+}
+
+let loadCount = 0;      // goes up each time new data is shown
+let lastLoaded = null;  // that data as text, to see if the next load is any different
+let lastLoadDay = null; // the page redraws after midnight even if nothing changed, because "today" moved
+
+function showLoadedData(data) {
+  loadCount++;
+  lastLoaded = JSON.stringify(data);
+  lastLoadDay = todayText();
+  replaceState(data);
+  loadedState = copyState();
+}
+
+// ----- Keeping up with other people's changes -----
+
+const REFRESH_EVERY = 60 * 1000; // a minute, in milliseconds
+
+function setUpRefreshing() {
+  setInterval(refresh, REFRESH_EVERY);
+  document.addEventListener("visibilitychange", refresh); // back from another tab or app
+  document.getElementById("offline-retry").addEventListener("click", refresh);
+  // Closing the page in the middle of a save: the browser asks first.
+  window.addEventListener("beforeunload", (event) => {
+    if (isSaving) {
+      event.preventDefault();
+    }
+  });
+}
+
+// Is the person in the middle of something that new data could wipe or change under them?
+function isBusy() {
+  const isTyping = document.activeElement?.matches('main :is(textarea, select, input:not([type="checkbox"], [type="radio"]))');
+  return isSaving || isTyping || document.querySelector("dialog[open]") !== null ||
+    isAvailFormOpen || roleBeingRenamed !== null || undoShift !== null;
+}
+
+// Loads quietly in the background and redraws if something is different.
+async function refresh() {
+  if (store.isDemo || document.hidden || isBusy()) {
+    return;
+  }
+  const countBefore = loadCount;
+  let data;
+  try {
+    data = await store.load();
+  } catch (error) {
+    showLoadProblem(error);
+    return;
+  }
+  document.getElementById("offline-bar").hidden = true;
+  // They may have started something while it loaded, or a save may have loaded newer data. Then skip this one.
+  if (isBusy() || loadCount !== countBefore) {
+    return;
+  }
+  if (JSON.stringify(data) !== lastLoaded || lastLoadDay !== todayText()) {
+    showLoadedData(data);
+    render();
+  }
+}
+
+// No connection: keep what's on screen and say it may be old. Anything else, like a deactivated account,
+// means this person may not see it any more, so take it away.
+function showLoadProblem(error) {
+  if (isConnectionError(error)) {
+    document.getElementById("offline-text").textContent = "Can't connect. This may be out of date.";
+    document.getElementById("offline-bar").hidden = false;
+  } else {
+    showAuthProblem(error, () => location.reload());
+    document.getElementById("problem-sign-out").hidden = false;
+  }
+}
+
+// ----- Saving -----
+
+let isSaving = false;
+
+// Saves something, then loads the data again. work is a function that calls the store. If it goes wrong,
+// showError gets the message and nothing else happens, so the form stays as it was.
+// Returns true if it was saved. Only one save runs at a time.
+async function saveAction(work, showError) {
+  if (isSaving) {
+    showError("Still saving the last change. Try again in a moment.");
+    return false;
+  }
+  showSaving(true);
+  try {
+    await work();
+  } catch (error) {
+    // The database said no, so what's on screen may be old: someone else got there first. Load it again,
+    // or trying again would go wrong the same way.
+    if (!store.isDemo && !isConnectionError(error)) {
+      await reloadAfterRefusal();
+    }
+    showSaving(false);
+    showError(error.message);
+    return false;
+  }
+  // From here on it IS saved, so a problem with loading must not look like a problem with saving.
+  try {
+    await reload();
+  } catch (error) {
+    showLoadProblem(error);
+    document.getElementById("offline-text").textContent = "Saved, but the page can't load the change. It may be out of date.";
+  }
+  showSaving(false);
+  return true;
+}
+
+// For the manager's changes. change is a function that gets a copy of all the data and changes it, using the
+// same rules as always. Then only the differences are saved, all of them or none.
+// Returns { saved, result }: whether it worked, and whatever change returned.
+// The page's own lists are never changed directly, so if the save fails there's nothing to undo.
+async function saveAsManager(change, showError) {
+  const after = copyState();
+  let result;
+  try {
+    result = change(after);
+  } catch (error) {
+    showError(error.message); // a rule said no, so there's nothing to send
+    return { saved: false };
+  }
+  const saved = await saveAction(() => store.saveChanges(loadedState, after), showError);
+  return { saved, result };
+}
+
+// Finds a shift, or a period by its start date, in that copy.
+function shiftIn(data, id) {
+  const shift = data.shifts.find((s) => s.id === id);
+  if (!shift) {
+    throw new Error("Shift not found");
+  }
+  return shift;
+}
+
+function periodIn(data, start) {
+  return data.periods.find((p) => p.start === start);
+}
+
+// While saving, css/styles.css fades the buttons and ignores taps, and a small note says "Saving…".
+function showSaving(isOn) {
+  isSaving = isOn;
+  document.body.classList.toggle("is-saving", isOn);
+  document.getElementById("saving-note").textContent = isOn ? "Saving…" : "";
+}
+
+async function reloadAfterRefusal() {
+  try {
+    await reload();
+  } catch (error) {
+    return; // the refusal is the message that matters
+  }
+  // The entry being edited is now a different object with the same contents. If it's gone, they're adding.
+  if (availabilityEdit) {
+    const { entry, kind } = availabilityEdit;
+    const same = currentEmployee()[kind].find((e) => JSON.stringify(e) === JSON.stringify(entry));
+    availabilityEdit = same ? { entry: same, kind } : null;
+  }
+  render();
+}
+
+// ----- The demo's "Viewing as" -----
+
+function fillUserPicker() {
+  // Only Active employees can be picked: Invited ones have no account yet.
+  const options = employees.filter((e) => e.status === "active").map((person) => {
+    const option = make("option", "", person.name);
+    option.value = person.name;
+    return option;
+  });
+  const select = document.getElementById("user-select");
+  select.replaceChildren(...options);
+  select.value = currentUser;
+}
+
+async function switchViewer(name) {
+  if (isManager()) {
+    finishPendingRemoval(); // Undo is a manager's tool: switching away makes the removal final
+  }
+  currentUser = name;
+  store.viewAs(name);
+  await reload();
+  // Groups opened for the last person shouldn't stay open for the next one.
+  openGroupKeys.clear();
+  closedGroupKeys.clear();
+  hideBuilderMessages();
+  // Whatever is typed on Availability belongs to the last person.
+  resetAvailabilityForm();
+  availDay = null;
+  mySelectedDate = null;
+  document.getElementById("avail-list-error").hidden = true;
+  render();
+}
+
+startPage(); // js/auth.js: sign in first, or try the demo
 
 
 // =====================================================================
@@ -3102,127 +3442,139 @@ render();
 
 // Runs when "Drop shift" is pressed in the Drop panel.
 // (The Drop button itself now opens the panel: openDropPanel above.)
-function handleDropSubmit(event) {
+async function handleDropSubmit(event) {
   event.preventDefault();
-  const shift = findShift(shiftIdBeingDropped);
+  const shiftId = shiftIdBeingDropped;
   const reason = document.getElementById("drop-reason").value.trim();
   const isEmergency = document.getElementById("drop-emergency").checked;
-  try {
-    dropShift(shift, reason, isEmergency);
+  if (await saveAction(() => store.dropShift(shiftId, reason, isEmergency), showDropError)) {
     closeDropPanel();
     render();
-  } catch (error) {
-    showDropError(error.message);
   }
 }
 
 // Runs when "Cancel drop" is pressed on a shift you dropped that nobody has claimed.
-function handleCancelDropClick(shiftId) {
-  const shift = findShift(shiftId);
-  try {
-    cancelDrop(shift);
-    render();
-  } catch (error) {
-    alert(error.message);
-  }
-} 
-
-function handleClaimClick(shiftId) {
-  const shift = findShift(shiftId);
-  try {
-    claimShift(shift, currentUser, employees, shifts);
-    // Approval is off in Settings: confirm the claim straight away.
-    if (!scheduleSettings.claimsNeedApproval) {
-      approveClaim(shift, shifts);
-      // TODO (phase 6): tell the manager.
-    }
-    render();
-  } catch (error) {
-    alert(error.message);
-  }
+async function handleCancelDropClick(shiftId) {
+  await saveAction(() => store.cancelDrop(shiftId), alert);
+  render();
 }
 
-function handleApproveClick(shiftId) {
-  const shift = findShift(shiftId);
-  try {
-    approveClaim(shift, shifts);
-    render();
-  } catch (error) {
-    alert(error.message);
-  }
+// If approval is off in Settings, the store confirms the claim straight away.
+// TODO (phase 6): tell the manager.
+async function handleClaimClick(shiftId) {
+  await saveAction(() => store.claimShift(shiftId), alert);
+  render();
+}
+
+async function handleApproveClick(shiftId) {
+  await saveAsManager((data) => approveClaim(shiftIn(data, shiftId), data.shifts), alert);
+  render();
 }
 
 // Runs when "Add shift" is pressed in the Add shift panel.
 // (handleShiftFormSubmit calls this; Edit is already handled there.)
-function handleAddShiftSubmit() {
-  try {
+async function handleAddShiftSubmit() {
+  const { saved } = await saveAsManager((data) => {
     const dates = readShiftDates();   // e.g. ["2026-12-21", "2026-12-22", ...]; throws if the range is bad
     const base = readShiftForm();     // { date, start, end, role, assignedTo: ["Ben", null] }
-  // 1. Check every date first, so a problem adds nothing at all:
+    // { ...base, date } is a copy of base with a different date. If one date has a problem, nothing is
+    // saved, because all of this happens on a copy.
     for (const date of dates) {
-      checkShiftDetails({ ...base, date }, employees, roles);
+      addShift(data.shifts, { ...base, date }, data.employees, data.roles);
     }
-  // 2. Add shifts, { ...base, date } is a copy of base with a different date.
-    for (const date of dates) {
-      addShift(shifts, { ...base, date }, employees, roles);
-    }
+  }, showShiftFormError);             // e.g. "Amy is picked twice"
+  if (saved) {
     closeShiftForm();
     render();
-  } catch (error) {
-    showShiftFormError(error.message);   // e.g. "Amy is picked twice"
   }
   // Warnings (unavailable, overlapping) are already shown by the form and don't block saving.
 }
 
 // Runs when "Remove shift" is pressed in the Remove panel.
-function handleRemoveConfirm() {
+async function handleRemoveConfirm() {
   // shiftIdBeingRemoved holds the id of the shift the panel is showing.
-  // removeShift returns the shift it took out; keep it so Undo can put it back.
-  try {
-    const removed = removeShift(shifts, shiftIdBeingRemoved);
+  // removeShift returns the shift it took out; keep it so Undo knows which one to put back.
+  const id = shiftIdBeingRemoved;
+  const { saved, result: removed } = await saveAsManager((data) => removeShift(data.shifts, id), showRemoveError);
+  if (saved) {
     closeRemovePanel();
     render();
-    showUndoToast(removed);   // "Removed ..." with Undo for a few seconds
-  } catch (error) {
-    showRemoveError(error.message);   // shows inside the panel
+    showUndoToast(removed);   // "Removed ..." with Undo for a few seconds. It's already saved.
   }
 }
 
 // Runs when "Add employee" is pressed in the Staff panel.
-function handleAddEmployeeSubmit() {
-  try {
-    const newEmployee = addEmployee(employees, readEmployeeForm(), roles);
-    showInviteLink(newEmployee);   // shows the placeholder link and Copy button
+async function handleAddEmployeeSubmit() {
+  const details = readEmployeeForm();
+  let invite;
+  if (await saveAction(async () => { invite = await store.addEmployee(details); }, showStaffError)) {
+    showInviteLink(details.name.trim(), invite);
     render();
-  } catch (error) {
-    showStaffError(error.message); // e.g. "Enter a valid email address"
   }
 }
 
+// The person the Staff panel is about. Their id is what the store needs.
+function staffBeingEdited() {
+  return employees.find((e) => e.name === employeeBeingEdited);
+}
+
+async function handleNewLinkSubmit() {
+  const person = staffBeingEdited();
+  const email = document.getElementById("staff-email").value;
+  let invite;
+  if (await saveAction(async () => { invite = await store.newInvite(person.id, email); }, showStaffError)) {
+    showInviteLink(person.name, invite);
+    render();
+  }
+}
+
+async function handleDeactivateSubmit() {
+  const { id } = staffBeingEdited();
+  if (await saveAction(() => store.deactivate(id), showStaffError)) {
+    finishStaffChange();
+  }
+}
+
+async function handleReactivateSubmit() {
+  const { id } = staffBeingEdited();
+  if (await saveAction(() => store.reactivate(id, checkedRoles()), showStaffError)) {
+    finishStaffChange();
+  }
+}
+
+// Someone left or came back: close the panel and redraw. The demo's "Viewing as" list changes too.
+function finishStaffChange() {
+  closeStaffPanel();
+  if (store.isDemo) {
+    fillUserPicker();
+  }
+  render();
+}
+
 // Runs when "Save changes" is pressed while editing an employee's roles.
-function handleEditEmployeeSubmit() {
+async function handleEditEmployeeSubmit() {
   // employeeBeingEdited holds the name of the person being edited.
-  try {
-    const person = employees.find((e) => e.name === employeeBeingEdited);
+  const { saved } = await saveAsManager((data) => {
+    const person = data.employees.find((e) => e.name === employeeBeingEdited);
     if (!person) {
       throw new Error("Employee not found");
     }
-    setEmployeeRoles(person, checkedRoles(), roles);
+    setEmployeeRoles(person, checkedRoles(), data.roles);
+  }, showStaffError);
+  if (saved) {
     closeStaffPanel(); // back to the list
     render();          // the list, person lists and Claim buttons use roles, so redraw
-  } catch (error) {
-    showStaffError(error.message);
   }
 }
 
 // Runs when Undo is pressed. shift is the one removeShift returned.
-function handleUndoRemove(shift) {
-  try {
-    restoreShift(shifts, shift);   // puts it back (from js/shifts.js)
-    hideUndoToast();               // also cancels the timer, so nobody is notified
+async function handleUndoRemove(shift) {
+  clearTimeout(undoTimer); // don't let the message go away while it's saving
+  if (await saveAction(() => store.restoreShift(shift.id), showUndoError)) { // e.g. "That shift is already back"
+    hideUndoToast();
     render();
-  } catch (error) {
-     showUndoError(error.message);  // e.g. "That shift is already back"
+  } else {
+    undoTimer = setTimeout(hideUndoToast, UNDO_SECONDS * 1000); // time to read what went wrong
   }
 }
 
@@ -3246,38 +3598,44 @@ function handleMarkAvailabilitySubmit() {
 
 // Runs when "Confirm changes" is pressed in the preview.
 // availabilityPlan is the plan the preview is showing: { unavailable, preferred, changes, skipped }.
-function handleConfirmPreviewClick() {
-  try {
-    const plan = availabilityPlan;
-    applyPlan(currentEmployee(), plan);
-    const skipped = plan.skipped;
+async function handleConfirmPreviewClick() {
+  const plan = availabilityPlan;
+  if (await saveAction(() => store.saveAvailability(plan, plan.version), showPreviewError)) {
+    // Show the month they just marked, in case the calendar was on another one.
+    const from = document.getElementById("avail-from").value;
+    myAvailMonth = parseDate(`${from.slice(0, 7)}-01`);
     closePreview();
     finishAvailabilityForm();
     render();
-    showSkippedDates(skipped);
-  } catch (error) {
-    showPreviewError(error.message);
+    showSkippedDates(plan.skipped);
   }
 }
 
+// Removes one entry. remove is the rule for its list: removeUnavailable or removePreferred.
+async function removeAvailabilityEntry(entry, remove) {
+  const person = structuredClone(currentEmployee()); // try it on a copy, and save the copy's lists
+  let skipped = [];
+  const saved = await saveAction(async () => {
+    skipped = remove(person, entry, availabilityPeriods(), availabilitySettings, todayText());
+    await store.saveAvailability({ unavailable: person.unavailable, preferred: person.preferred }, person.availabilityVersion);
+  }, showAvailListError); // shows above the list
+  if (saved) {
+    document.getElementById("avail-list-error").hidden = true;
+    resetAvailabilityForm();   // in case this entry was being edited
+    render();
+    showSkippedDates(skipped); // closed dates of a repeat stay; say which
+  }
+}
 
 // Runs when Remove is pressed next to an unavailable time in the Availability list.
 // entry is that item from currentEmployee().unavailable.
 function handleRemoveUnavailableClick(entry) {
-  try {
-    const skipped = removeUnavailable(currentEmployee(), entry, availabilityPeriods(), availabilitySettings, todayText());
-    document.getElementById("avail-list-error").hidden = true;
-    resetAvailabilityForm();      // in case this entry was being edited
-    render();
-    showSkippedDates(skipped);    // closed dates of a repeat stay; say which
-  } catch (error) {
-    showAvailListError(error.message);   // shows above the list
-  }
+  return removeAvailabilityEntry(entry, removeUnavailable);
 }
 
 // Runs when "Confirm availability for ..." is pressed on Availability.
-function handleConfirmAvailabilityClick() {
-  confirmAvailability(currentEmployee(), upcomingPeriod, availabilitySettings, todayText());
+async function handleConfirmAvailabilityClick() {
+  await saveAction(() => store.confirmAvailability(upcomingPeriod.start), alert);
   render(); // the button and the reminder disappear, because confirmationStatus changed
 }
 
@@ -3294,20 +3652,20 @@ function handleTeamShiftClick(shiftIds) {
 }
 
 // Runs when the manager changes the due days or flips "Allow changes after the due date".
-function handleAvailabilitySettingsChange() {
-  const daysText = document.getElementById("avail-due-days").value;
-  const days = Number(daysText);
-  const allowLate = document.getElementById("avail-allow-late").checked;
-
-  if (daysText === "" || !Number.isInteger(days) || days < 0) {
-    showAvailSettingsError("Enter a whole number of days, 0 or more");
-    return;
+async function handleAvailabilitySettingsChange() {
+  const { saved } = await saveAsManager((data) => {
+    const daysText = document.getElementById("avail-due-days").value;
+    const days = Number(daysText);
+    if (daysText === "" || !Number.isInteger(days) || days < 0) {
+      throw new Error("Enter a whole number of days, 0 or more");
+    }
+    data.availabilitySettings.dueDaysBefore = days;
+    data.availabilitySettings.allowLateChanges = document.getElementById("avail-allow-late").checked;
+  }, showAvailSettingsError);
+  if (saved) {
+    hideAvailSettingsError();
+    render();
   }
-
-  availabilitySettings.dueDaysBefore = days;
-  availabilitySettings.allowLateChanges = allowLate;
-  hideAvailSettingsError();
-  render();
 }
 
 
@@ -3317,95 +3675,117 @@ function handleAvailabilitySettingsChange() {
 // =====================================================================
 
 // Runs when "Start period" is pressed, with one of the three ways picked.
-function handleStartPeriodClick() {
+async function handleStartPeriodClick() {
   const how = document.querySelector('input[name="start-how"]:checked').value; // "copy", "templates" or "empty"
   finishPendingRemoval();
-  try {
-    const result = startPeriod(periods, shifts, how, { templates, employees, roles, settings: scheduleSettings });
+  const { saved, result } = await saveAsManager(
+    (data) => startPeriod(data.periods, data.shifts, how,
+      { templates: data.templates, employees: data.employees, roles: data.roles, settings: data.scheduleSettings }),
+    showBuilderError); // e.g. "Add a template first, in Settings"
+  if (saved) {
     showBuilderPeriod(result.period.start);
     render();
     showBuilderMessage(startedText(result));
-  } catch (error) {
-    showBuilderError(error.message); // e.g. "Add a template first, in Settings"
   }
 }
 
 // Runs when "Clear draft" is pressed in the Start over panel. Then the three ways show again.
-function handleStartOverConfirm() {
+async function handleStartOverConfirm() {
   finishPendingRemoval(); // or Undo could put a shift back into the cleared draft
-  try {
-    const period = builderPeriod();
-    startOver(periods, shifts, period);
-    // New shifts can reuse the cleared ones' ids, so forget which ones Auto-fill filled.
+  const period = builderPeriod();
+  const { saved } = await saveAsManager((data) => startOver(data.periods, data.shifts, periodIn(data, period.start)),
+    (message) => {
+      closeClearPanel();
+      showBuilderError(message);
+    });
+  if (saved) {
+    // In the demo, new shifts can reuse the cleared ones' ids, so forget which ones Auto-fill filled.
     autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period));
     closeClearPanel();
     showBuilderPeriod(null);
     openStartPanel(); // this also calls render()
-  } catch (error) {
-    closeClearPanel();
-    showBuilderError(error.message);
   }
 }
 
 // Runs when the manager changes the period length or the release day in Settings.
-function handlePeriodSettingsChange() {
+async function handlePeriodSettingsChange() {
   // An empty box would become 0 (Number("") is 0), so turn it into NaN, "not a number".
   const readNumber = (id) => {
     const text = document.getElementById(id).value;
     return text === "" ? NaN : Number(text);
   };
-  try {
-    setPeriodSettings(scheduleSettings, { weeks: readNumber("period-weeks"), releaseDaysBefore: readNumber("release-days") });
+  const { saved } = await saveAsManager(
+    (data) => setPeriodSettings(data.scheduleSettings, { weeks: readNumber("period-weeks"), releaseDaysBefore: readNumber("release-days") }),
+    showPeriodSettingsError);
+  if (saved) {
     hidePeriodSettingsError();
     render();
-  } catch (error) {
-    showPeriodSettingsError(error.message);
   }
 }
 
 // Runs when the template panel's main button is pressed, to add or to save changes.
-function handleTemplateSubmit() {
-  try {
-    if (templateIdBeingEdited === null) {
-      addTemplate(templates, readTemplateForm(), employees, roles);
+async function handleTemplateSubmit() {
+  const id = templateIdBeingEdited;
+  const { saved } = await saveAsManager((data) => {
+    if (id === null) {
+      addTemplate(data.templates, readTemplateForm(), data.employees, data.roles);
     } else {
-      updateTemplate(templates, templateIdBeingEdited, readTemplateForm(), employees, roles);
+      updateTemplate(data.templates, id, readTemplateForm(), data.employees, data.roles);
     }
+  }, showTemplateError);
+  if (saved) {
     closeTemplatePanel();
     render();
-  } catch (error) {
-    showTemplateError(error.message);
   }
 }
 
-function handleRemoveTemplateClick(id) {
-  removeTemplate(templates, id);
+async function handleRemoveTemplateClick(id) {
+  await saveAsManager((data) => removeTemplate(data.templates, id), alert);
   render();
+}
+
+// Runs when Save is pressed under the people in the spot panel.
+async function handleSpotEditSubmit(event) {
+  event.preventDefault(); // stop the page from reloading
+  const id = spotShiftId;
+  const { saved } = await saveAsManager((data) => editShift(shiftIn(data, id), readSpotEdit(), data.employees, data.roles),
+    (message) => showSpotError(editErrorText(message, id)));
+  if (saved) {
+    closeSpotPanel();
+    render();
+  }
+}
+
+// Remove, in the spot panel: the same confirmation and Undo as in the Edit shift panel.
+function handleSpotRemoveClick() {
+  closeSpotPanel();
+  openRemovePanel(spotShiftId);
 }
 
 // Runs when a person is tapped in the spot panel. Someone who's off can still be picked:
 // the grid then flags it.
-function handlePickPersonClick(shiftId, name) {
-  const shift = findShift(shiftId);
-  try {
-    // { ...shift, assignedTo: [name] } copies the shift with the new person, as the Edit form would.
-    editShift(shift, { ...shift, assignedTo: [name] }, employees, roles);
-  } catch (error) {
-    showSpotError(error.message);
+async function handlePickPersonClick(shiftId, name) {
+  if (isSpotEdited()) {
+    showSpotError("Save your changes to the shift first, then pick someone.");
     return;
   }
-  goToNextSpot();
+  const { saved } = await saveAsManager((data) => {
+    const shift = shiftIn(data, shiftId);
+    // { ...shift, assignedTo: [name] } copies the shift with the new person, as the Edit form would.
+    editShift(shift, { ...shift, assignedTo: [name] }, data.employees, data.roles);
+  }, showSpotError);
+  if (saved) {
+    goToNextSpot();
+  }
 }
 
 // Runs when "Approve Amy" is pressed in the spot panel, for a spot someone has claimed.
-function handleApproveInBuilderClick(shiftId) {
-  try {
-    approveClaim(findShift(shiftId), shifts);
-  } catch (error) {
-    showSpotError(error.message); // e.g. "Amy already works at that time"
-    return;
+async function handleApproveInBuilderClick(shiftId) {
+  const { saved } = await saveAsManager((data) => approveClaim(shiftIn(data, shiftId), data.shifts),
+    showSpotError); // e.g. "Amy already works at that time"
+  if (saved) {
+    goToNextSpot();
   }
-  goToNextSpot();
 }
 
 // Redraws the page. If the spot came from a day with more open spots, goes on to the next one.
@@ -3420,94 +3800,95 @@ function goToNextSpot() {
 
 // Runs when "Auto-fill open spots" is pressed. canWork is yours (js/shifts.js): it decides who
 // can take a spot. Until it's written, this shows its message and changes nothing.
-function handleAutoFillClick() {
-  try {
-    const { filled, openCount } = autoFill(shifts, builderPeriod(), availabilityStaff(), todayText(), canWork);
-    autoFilled = [...autoFilled, ...filled]; // keep earlier ones, so their * and Undo still work
+async function handleAutoFillClick() {
+  const { start } = builderPeriod();
+  const { saved, result } = await saveAsManager((data) => {
+    const staff = data.employees.filter((e) => !e.isManager);
+    return autoFill(data.shifts, periodIn(data, start), staff, todayText(), canWork);
+  }, showBuilderError);
+  if (!saved) {
+    return;
+  }
+  const { filled, openCount } = result;
+  autoFilled = [...autoFilled, ...filled]; // keep earlier ones, so their * and Undo still work
+  render();
+  if (openCount === 0) {
+    showBuilderMessage("There are no open spots to fill.");
+    return;
+  }
+  const left = openCount - filled.length;
+  showBuilderMessage(`Filled ${filled.length} of ${countText(openCount, "open spot")}. ` +
+    (left > 0 ? `Nobody is free for the other ${left}. ` : "") + "Check the ones marked * before you publish.");
+}
+
+async function handleUndoAutoFillClick() {
+  const inPeriod = autoFilled.filter((item) => isInPeriod(item.date, builderPeriod()));
+  const { saved } = await saveAsManager((data) => undoAutoFill(data.shifts, inPeriod), showBuilderError);
+  if (saved) {
+    autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
     render();
-    if (openCount === 0) {
-      showBuilderMessage("There are no open spots to fill.");
-      return;
-    }
-    const left = openCount - filled.length;
-    showBuilderMessage(`Filled ${filled.length} of ${countText(openCount, "open spot")}. ` +
-      (left > 0 ? `Nobody is free for the other ${left}. ` : "") + "Check the ones marked * before you publish.");
-  } catch (error) {
-    showBuilderError(error.message);
+    showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
   }
 }
 
-function handleUndoAutoFillClick() {
-  const inPeriod = autoFilled.filter((item) => isInPeriod(item.date, builderPeriod()));
-  undoAutoFill(shifts, inPeriod);
-  autoFilled = autoFilled.filter((item) => !inPeriod.includes(item));
-  render();
-  showBuilderMessage("Undid Auto-fill. Spots you changed yourself were left as they are.");
-}
-
 // Runs when "Publish" (or "Publish anyway") is pressed in the checklist.
-function handlePublishClick() {
+async function handlePublishClick() {
   const period = builderPeriod();
-  try {
-    publishPeriod(period, todayText());
+  const { saved } = await saveAsManager((data) => publishPeriod(periodIn(data, period.start), todayText()), showPublishError);
+  if (saved) {
     // TODO (phase 6): send each person ONE notification for the period, not one per shift.
     autoFilled = autoFilled.filter((item) => !isInPeriod(item.date, period)); // the review is over
     closePublishPanel();
     showBuilderPeriod(period.start); // stay on this period; the page would move to the next draft
     render();
     showBuilderMessage(`Published ${shortPeriodText(period)}. Employees can see it now.`);
-  } catch (error) {
-    showPublishError(error.message);
   }
 }
 
 // Runs when "Decline" is pressed on a claim. The shift needs cover again.
-function handleDeclineClick(shiftId) {
-  // The button only shows on pending shifts, which is all declineClaim checks for.
-  declineClaim(findShift(shiftId));
+async function handleDeclineClick(shiftId) {
+  await saveAsManager((data) => declineClaim(shiftIn(data, shiftId)), alert);
   // TODO (phase 6): tell the person who claimed it.
   render();
 }
 
-function handleAddRoleClick() {
+async function handleAddRoleClick() {
   const input = document.getElementById("role-new");
-  try {
-    addRole(roles, input.value);
+  const { saved } = await saveAsManager((data) => addRole(data.roles, input.value), showRoleError);
+  if (saved) {
     input.value = "";
     hideRoleError();
     render();
-  } catch (error) {
-    showRoleError(error.message);
   }
 }
 
 // Runs when Save is pressed next to a role's new name.
-function handleRenameRoleClick(role) {
+async function handleRenameRoleClick(role) {
   finishPendingRemoval(); // a removed shift waiting for Undo would come back with the old name
-  try {
-    renameRole(roles, role, document.getElementById("role-rename").value, employees, shifts, templates);
+  const newName = document.getElementById("role-rename").value.trim();
+  const { saved } = await saveAsManager(
+    (data) => renameRole(data.roles, role, newName, data.employees, data.shifts, data.templates), showRoleError);
+  if (saved) {
     // Auto-fill's notes about what it filled keep the role too. Without this, their * would go away.
-    const newName = document.getElementById("role-rename").value.trim();
     autoFilled = autoFilled.map((item) => (item.role === role ? { ...item, role: newName } : item));
     startRenamingRole(null);
     render();
-  } catch (error) {
-    showRoleError(error.message);
   }
 }
 
-function handleRemoveRoleClick(role) {
+async function handleRemoveRoleClick(role) {
   finishPendingRemoval(); // or Undo could bring back a shift whose role is gone
-  try {
-    removeRole(roles, role, employees, shifts, templates, todayText());
+  const { saved } = await saveAsManager(
+    (data) => removeRole(data.roles, role, data.employees, data.shifts, data.templates, todayText()), showRoleError);
+  if (saved) {
     hideRoleError();
     render();
-  } catch (error) {
-    showRoleError(error.message);
   }
 }
 
-function handleApprovalSettingChange() {
-  scheduleSettings.claimsNeedApproval = document.getElementById("claims-need-approval").checked;
-  render();
+async function handleApprovalSettingChange() {
+  await saveAsManager((data) => {
+    data.scheduleSettings.claimsNeedApproval = document.getElementById("claims-need-approval").checked;
+  }, alert);
+  render(); // if it wasn't saved, this puts the checkbox back
 }

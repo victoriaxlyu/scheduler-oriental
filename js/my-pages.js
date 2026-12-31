@@ -47,7 +47,10 @@ function renderMySchedule() {
     main.append(head, weekColumns(week), shiftLegend(week.flatMap((day) => day.shifts)),
       make("p", "page-help", weekTotalText(week)));
     const side = make("aside", "my-side");
-    side.append(nextShiftCard(), openShiftsCard(), availabilityCard());
+    side.append(nextShiftCard(), openShiftsCard());
+    if (hasScheduleDates()) {
+      side.append(availabilityCard());
+    }
     page.replaceChildren(main, side);
   } else if (myShiftsView === "month") {
     page.replaceChildren(myViewToggle(), ...myMonth());
@@ -233,7 +236,7 @@ function nextShiftCard() {
   }
   const head = make("div", "card-head");
   head.append(make("h2", "section-label", `Next shift · ${whenText(shift.date)}`), roleChip(shift.role));
-  card.append(head, make("div", "big-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`),
+  card.append(head, make("div", "big-time", timeRangeText(shift.start, shift.end)),
     make("div", "muted", `${dayText(shift.date)} · ${shiftHoursText(shift)}`));
   addShiftState(card, shift);
   addMyShiftButtons(card, shift);
@@ -274,7 +277,7 @@ function weekList(week) {
     for (const shift of dayShifts) {
       const summary = make("summary", "week-row");
       const words = make("span", "week-row-words");
-      words.append(make("span", "row-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`), roleChip(shift.role));
+      words.append(make("span", "row-time", timeRangeText(shift.start, shift.end)), roleChip(shift.role));
       addShiftState(words, shift);
       const block = dateBlock(date);
       if (date === todayText()) {
@@ -320,7 +323,7 @@ function weekColumns(week) {
     for (const shift of dayShifts) {
       const block = make("details", `shift-block ${roleClass(shift.role)}`);
       const summary = make("summary", "");
-      summary.append(make("span", "shift-block-time", plainTimeRange(shift.start, shift.end)), make("span", "shift-block-role role", shift.role));
+      summary.append(make("span", "shift-block-time", timeRangeText(shift.start, shift.end)), make("span", "shift-block-role role", shift.role));
       if (shift.status !== "scheduled") {
         summary.appendChild(make("span", shift.status === "offered" ? "tag tag-need" : "tag tag-pending", STATUS_LABELS[shift.status]));
       }
@@ -412,7 +415,7 @@ function availabilityCard() {
 
 // Dropped by someone who may be named, or just an open spot. droppedByFor hides sick calls.
 function openReasonText(shift) {
-  const name = droppedByFor(shift, currentUser);
+  const name = droppedByFor(shift, viewerName());
   return name && shift.status === "offered" ? `Dropped by ${name}` : "Open spot";
 }
 
@@ -446,7 +449,7 @@ function openShiftCard(shift, reason) {
   const card = make("section", "card open-card");
   const head = make("div", "card-head");
   const when = make("div", "");
-  when.append(make("div", "card-date", headingDay(shift.date)), make("div", "card-time", `${formatTime(shift.start)} – ${formatTime(shift.end)}`));
+  when.append(make("div", "card-date", headingDay(shift.date)), make("div", "card-time", timeRangeText(shift.start, shift.end)));
   head.append(when, roleChip(shift.role));
 
   const line = make("div", "tag-line");

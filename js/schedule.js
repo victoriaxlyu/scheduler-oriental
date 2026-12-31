@@ -29,11 +29,44 @@ function periodDates(period) {
   return dates;
 }
 
+// The month most of the period's days are in, like "2027-01". A tie goes to the earlier month.
+// The Availability calendars open on it: a period from Dec 28 to Jan 10 is mostly about January.
+function mainMonth(period) {
+  const counts = {}; // how many days are in each month, like { "2026-12": 4, "2027-01": 10 }
+  for (const date of periodDates(period)) {
+    const month = date.slice(0, 7);
+    counts[month] = (counts[month] || 0) + 1;
+  }
+  return Object.keys(counts).reduce((best, month) => (counts[month] > counts[best] ? month : best));
+}
+
+// The first Monday after dateText.
+function nextMonday(dateText) {
+  const weekday = dateFromText(dateText).getDay(); // Sunday is 0
+  return dateAfter(dateText, (8 - weekday) % 7 || 7); // on a Monday, a whole week later
+}
+
+// The Monday of dateText's week (Monday to Sunday).
+function mondayOf(dateText) {
+  const daysSinceMonday = (dateFromText(dateText).getDay() + 6) % 7;
+  return dateAfter(dateText, -daysSinceMonday);
+}
+
+// The first period's start date, asked once when the cafe is new. Weeks start on Monday everywhere in the app,
+// so another day means the Monday of that week.
+function setFirstPeriodStart(settings, dateText) {
+  if (!dateText) {
+    throw new Error("Pick the date your first schedule starts");
+  }
+  settings.firstPeriodStart = mondayOf(dateText);
+}
+
 // The draft that would come after the last period. It isn't added to the list.
-function nextPeriod(periods, settings) {
+// With no periods yet, it's the first one: on the date the manager picked, or next Monday until they do.
+function nextPeriod(periods, settings, todayText = textFromDate(new Date())) {
   const last = periods[periods.length - 1]; // the list is in date order
   return {
-    start: dateAfter(last.start, last.days),
+    start: last ? dateAfter(last.start, last.days) : settings.firstPeriodStart || nextMonday(todayText),
     days: settings.periodDays,
     status: "draft",
     publishedOn: null,
@@ -43,7 +76,7 @@ function nextPeriod(periods, settings) {
 // The period employees mark availability for: the first one after today whose schedule isn't
 // out yet. If the manager hasn't started it, it's the one that would come next.
 function findUpcomingPeriod(periods, settings, todayText) {
-  return periods.find((period) => period.start > todayText && period.status === "draft") || nextPeriod(periods, settings);
+  return periods.find((period) => period.start > todayText && period.status === "draft") || nextPeriod(periods, settings, todayText);
 }
 
 // The period a date is in, or null.
@@ -405,8 +438,11 @@ function releaseDate(period, settings) {
 // Is a schedule due out? Returns null if not, or { period, dueOn, daysLate, started }.
 // It looks at the earliest period that isn't published, even if it hasn't been started yet.
 function publishReminder(periods, settings, todayText) {
+  if (periods.length === 0 && !settings.firstPeriodStart) {
+    return null; // a new cafe that hasn't picked its first date yet
+  }
   const draft = periods.find((period) => period.status === "draft");
-  const period = draft || nextPeriod(periods, settings);
+  const period = draft || nextPeriod(periods, settings, todayText);
   const dueOn = releaseDate(period, settings);
   if (todayText < dueOn) {
     return null;
@@ -440,7 +476,7 @@ function publishPeriod(period, todayText) {
 // Lets Node's require() use these functions. Browsers skip this.
 if (typeof module !== "undefined") {
   module.exports = {
-    dateAfter, periodDates, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
+    dateAfter, periodDates, mainMonth, nextMonday, mondayOf, setFirstPeriodStart, nextPeriod, findUpcomingPeriod, periodForDate, shiftsInPeriod, setPeriodSettings,
     checkTemplate, addTemplate, updateTemplate, removeTemplate,
     shiftsFromTemplates, copyDetails, startPeriod, startOver,
     hoursInPeriod, shiftProblems, pickForSpot, autoFill, isStillAutoFilled, undoAutoFill,
